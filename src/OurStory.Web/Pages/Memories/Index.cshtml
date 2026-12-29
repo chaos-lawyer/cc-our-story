@@ -69,7 +69,7 @@
                 <div class="mem-story-grid">
                     @foreach (var entry in Model.Entries)
                     {
-                        <partial name="_MemoryStory" model="entry" />
+                        <partial name="_MemoryStory" model="@((entry, Model.Site))" />
                     }
                 </div>
             }

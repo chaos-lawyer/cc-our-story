@@ -8,6 +8,52 @@ const users = [...readFileSync(process.env.OURSTORY_TEST_LOG, 'utf8').matchAll(/
 const engine = process.env.OURSTORY_TEST_ENGINE === 'webkit' ? webkit : chromium;
 const story = '/moments/story-0', attachment = '/uploads/example.png', secret = '保留在日记里的正文';
 
+// 两人同名，只有男方设置头像。以对方或访客身份查看，排除按昵称或登录人判断作者。
+const nickname = '一起看星星'.repeat(6), avatar = '/assets/icons/icon-192.png';
+async function checkByline(page, container, role) {
+  const author = page.locator(container + ' .story-author');
+  assert.equal(await author.getAttribute('data-author'), role);
+  assert.equal(await author.locator('.story-author-name').innerText(), nickname);
+  const portrait = author.locator('.story-author-avatar');
+  assert.ok(await portrait.isVisible());
+  if (role === 'boy') assert.equal(await portrait.locator('img').getAttribute('src'), avatar);
+  else {
+    assert.equal(await portrait.locator('img').count(), 0);
+    assert.equal((await portrait.innerText()).trim(), '一');
+  }
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+}
+
+async function diaryAuthors(boy, girl) {
+  for (const page of [boy, girl]) {
+    await page.goto('/admin/account');
+    await page.fill('[name=Nickname]', nickname);
+    await Promise.all([page.waitForEvent('load'), page.click('#nickname button[type=submit]')]);
+  }
+  const link = boy.locator('#avatar details:has([data-avatar-link])');
+  await link.locator('summary').click();
+  await link.locator('[data-avatar-link]').fill(avatar);
+  await Promise.all([boy.waitForEvent('load'), link.locator('button[type=submit]:not([name])').click()]);
+  for (const [reader, slug, role] of [[girl, 'story-0', 'boy'], [boy, 'story-1', 'girl']]) {
+    await reader.setViewportSize({width:320, height:680});
+    await reader.goto('/');
+    await checkByline(reader, `.recent-card[href="/moments/${slug}"]`, role);
+    await reader.goto('/memories/calendar?year=2026&month=12');
+    await checkByline(reader, `.mem-story[href="/moments/${slug}"]`, role);
+    await reader.goto('/moments?author=' + role);
+    await checkByline(reader, '#entry-' + slug, role);
+    assert.equal(await reader.locator(`.moment-entry .story-author:not([data-author="${role}"])`).count(), 0);
+    await reader.goto('/moments/' + slug);
+    await checkByline(reader, '.article-byline', role);
+    await reader.setViewportSize({width:390, height:844});
+  }
+  await girl.route('**' + avatar, route => route.fulfill({status:404}));
+  await girl.goto(story);
+  await girl.waitForSelector('.article-byline .story-author-avatar .is-failed', {state:'attached'});
+  assert.equal((await girl.innerText('.article-byline .story-author-avatar')).trim(), '一');
+  await girl.unroute('**' + avatar);
+}
+
 async function run() {
   const browser = await engine.launch();
   const errors = [];
@@ -34,6 +80,7 @@ async function run() {
   };
   try {
     const boy = await tab('boy'), girl = await tab('girl'), guest = await tab();
+    await diaryAuthors(boy, girl);
     const edit = async () => {
       await boy.goto('/admin/moments');
       const row = boy.locator('.admin-moment-item').filter({hasText:'一起散步的日子 0'});
@@ -76,6 +123,7 @@ async function run() {
     await boy.click('[data-dialog-ok]');
     await boy.waitForSelector('[name=makePrivate][value=true]',{state:'attached'});
     await guest.goto(story);
+    await checkByline(guest, '.article-byline', 'boy');
     assert.ok(!(await guest.content()).includes(secret));
     assert.equal((await guest.request.get(attachment)).status(),200);
     await denied(guest);

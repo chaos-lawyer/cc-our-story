@@ -83,6 +83,12 @@ public class MomentCard {
     /// </summary>
     public string AuthorName { get; init; } = string.Empty;
 
+    /// <summary>原作者的身份，不随首页的左右顺序改变。</summary>
+    public UserRole AuthorRole { get; init; }
+
+    /// <summary>原作者的当前头像地址，未设置时为空串。</summary>
+    public string AuthorAvatar { get; init; } = string.Empty;
+
     /// <summary>
     /// 评论数量
     /// </summary>
@@ -174,6 +180,12 @@ public class MomentDetail {
     /// 作者显示名称
     /// </summary>
     public string AuthorName { get; init; } = string.Empty;
+
+    /// <summary>原作者的身份，不随首页的左右顺序改变。</summary>
+    public UserRole AuthorRole { get; init; }
+
+    /// <summary>原作者的当前头像地址，未设置时为空串。</summary>
+    public string AuthorAvatar { get; init; } = string.Empty;
 
     /// <summary>
     /// 点滴发生在相恋后的第几天

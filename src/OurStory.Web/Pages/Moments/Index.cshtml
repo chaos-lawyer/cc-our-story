@@ -13,13 +13,6 @@
         <p>OUR MOMENTS</p>
         <h1>点点滴滴</h1>
         <span>日子没有大小，和你有关的每一刻都值得收藏。</span>
-        <div class="moments-stats">
-            <span>@Icon("camera")@Model.TotalCount 个瞬间</span>
-            @if (Model.LoveDays > 0)
-            {
-                <span>@Icon("heart")相恋第 @Model.LoveDays 天</span>
-            }
-        </div>
         @if (User.IsOwner())
         {
             <a class="write-moment" href="/memories">@Icon("image")共同相册</a>
@@ -28,7 +21,16 @@
     </header>
 
     <details class="moment-filters" open="@(Model.Year != null || Model.Author != null)">
-        <summary>@Icon("calendar-days") 按年份和作者筛选</summary>
+        <summary>
+            <span class="moments-stats">
+                <span>@Icon("camera")@Model.TotalCount 个瞬间</span>
+                @if (Model.LoveDays > 0)
+                {
+                    <span>@Icon("heart")相恋第 @Model.LoveDays 天</span>
+                }
+            </span>
+            <span class="filter-label" aria-label="按年份和作者筛选">@Icon("calendar-days")<span>按年份和作者</span>筛选 @Icon("chevron-down")</span>
+        </summary>
         <form method="get" action="/moments">
             <input type="number" name="year" inputmode="numeric" min="2" max="9998" placeholder="全部年份" value="@Model.Year" aria-label="发生年份">
             <select name="author" aria-label="记录人">
@@ -47,43 +49,41 @@
             @foreach (var moment in Model.Items.Items)
             {
                 var year = moment.MomentDate.ToString("yyyy");
-                if (year != lastYear)
+                if (lastYear != null && year != lastYear)
                 {
-                    lastYear = year;
                     <p class="timeline-year"><span>@year</span></p>
                 }
+                lastYear = year;
 
                 <article class="moment-entry" id="entry-@moment.Slug">
-                    <div class="moment-date">
-                        <strong>@moment.MomentDate.ToString("dd")</strong>
-                        <span>@moment.MomentDate.ToString("MMM", System.Globalization.CultureInfo.InvariantCulture).ToUpperInvariant()</span>
-                        <small>@moment.MomentDate.ToString("yyyy")</small>
-                    </div>
-                    <span class="timeline-dot" aria-hidden="true"></span>
+                    <header class="story-byline">
+                        <partial name="_StoryAuthor" model="@((moment.AuthorRole, moment.AuthorName, moment.AuthorAvatar))" />
+                        <time datetime="@moment.MomentDate.ToString("yyyy-MM-dd")">@moment.MomentDate.ToString("dd MMM yyyy", System.Globalization.CultureInfo.InvariantCulture).ToUpperInvariant()</time>
+                    </header>
                     <a class="moment-card@(moment.CoverUrl.Length > 0 ? " has-cover" : "")@(moment.IsLocked ? " is-locked" : "")" href="@moment.Url">
+                        <span class="moment-meta">
+                            <i>@Icon("heart")@moment.Mood</i>
+                            @if (moment.Location.Length > 0)
+                            {
+                                <em>@Icon("map-pin")@moment.Location</em>
+                            }
+                            @if (moment.LoveDay > 0)
+                            {
+                                <em class="love-day">@Icon("clock")第 @moment.LoveDay 天</em>
+                            }
+                            @if (moment.IsProtected)
+                            {
+                                <em class="locked-tag@(moment.IsLocked ? null : " is-unlocked")">@Icon("lock")@(moment.IsLocked ? "输入密码打开" : "已上锁")</em>
+                            }
+                        </span>
+                        @Icon("chevron-right", "moment-open")
                         @if (moment.CoverUrl.Length > 0)
                         {
                             <span class="moment-cover" data-cover><partial name="_MomentCover" model="moment" /></span>
                         }
                         <div class="moment-content">
-                            <span class="moment-meta">
-                                <i>@Icon("heart")@moment.Mood</i>
-                                @if (moment.Location.Length > 0)
-                                {
-                                    <em>@Icon("map-pin")@moment.Location</em>
-                                }
-                                @if (moment.LoveDay > 0)
-                                {
-                                    <em class="love-day">@Icon("clock")第 @moment.LoveDay 天</em>
-                                }
-                                @if (moment.IsProtected)
-                                {
-                                    <em class="locked-tag@(moment.IsLocked ? null : " is-unlocked")">@Icon("lock")已上锁</em>
-                                }
-                            </span>
                             <h2>@moment.Title</h2>
                             <span class="moment-excerpt">@moment.Excerpt</span>
-                            <span class="moment-footer"><span>@Icon("user-round")由 @moment.AuthorName 记录</span><b>@(moment.IsLocked ? "输入密码打开" : "查看这段回忆")@Icon("arrow-right")</b></span>
                         </div>
                     </a>
                 </article>

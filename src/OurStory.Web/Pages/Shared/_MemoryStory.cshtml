@@ -1,22 +1,35 @@
-@model MemoryEntry
-<a class="mem-story" href="@Model.Url">
-    <span class="mem-story-pic">
-        @if (Model.Thumbnail is { } image)
-        {
-            <partial name="_MemoryThumb" model="image" />
-        }
-        else
-        {
-            @Icon("book-heart")
-        }
+@model (MemoryEntry Entry, SiteSettings Site)
+@{
+    var story = Model.Entry;
+    var role = story.Author;
+}
+<a class="mem-story story-node" href="@story.Url">
+    <span class="story-byline">
+        <partial name="_StoryAuthor" model="@((role, Model.Site.RoleName(role), Model.Site.RoleAvatar(role)))" />
+        <time datetime="@story.Date.ToString("yyyy-MM-dd")">@story.Date.ToString("yyyy.MM.dd")</time>
     </span>
-    <span>
-        <small>@Model.Date.ToString("yyyy.MM.dd")@(Model.IsTrip ? " · 旅行" : "")</small>
-        <strong>@Model.Title</strong>
-        @if (Model.Location.Length > 0)
-        {
-            <small>@Icon("map-pin")@Model.Location</small>
-        }
+    <span class="mem-story-panel">
+        <span class="mem-story-pic">
+            @if (story.Thumbnail is { } image)
+            {
+                <partial name="_MemoryThumb" model="image" />
+            }
+            else
+            {
+                @Icon("book-heart")
+            }
+        </span>
+        <span class="mem-story-text">
+            @if (story.IsTrip)
+            {
+                <small>旅行</small>
+            }
+            <strong>@story.Title</strong>
+            @if (story.Location.Length > 0)
+            {
+                <small>@Icon("map-pin")@story.Location</small>
+            }
+        </span>
+        @Icon("arrow-right")
     </span>
-    @Icon("arrow-right")
 </a>

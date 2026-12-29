@@ -399,18 +399,76 @@ p > .article-figure-frame { display: inline-block; width: auto; max-width: 100%;
     :root.has-js [data-cover]:before { background: var(--surface-muted); animation: none !important }
 }
 
+/* 署名随原作者走。首页、回忆和日记详情共用，时间轴按需放大。 */
+.story-byline, .story-author { display: flex; align-items: center; min-width: 0; max-width: 100%; gap: 8px }
+.story-byline { flex-wrap: wrap; row-gap: 4px }
+.story-byline time { font: 12px/1.25 var(--sans); color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums }
+.story-author {
+    --ring: var(--line-strong);
+    color: var(--ink);
+    font: 600 var(--author-name-size, 14px)/1.45 var(--serif);
+    letter-spacing: normal;
+}
+.story-author[data-author=girl] { --ring: #e5a0af; --tint: var(--pink-soft) }
+.story-author[data-author=boy] { --ring: #97afc2; --tint: var(--card-blue) }
+.story-author-avatar {
+    --size: var(--author-size, 26px);
+    flex: none;
+    display: grid;
+    place-items: center;
+    position: relative;
+    width: var(--size);
+    height: var(--size);
+    font: 500 calc(var(--size) * .46)/1 var(--serif);
+    border: var(--author-border, 1px) solid var(--surface);
+    border-radius: 50%;
+    background: var(--tint, var(--surface-muted));
+    box-shadow: 0 0 0 1px var(--ring);
+}
+.story-author-avatar [data-cover], :root.has-js .story-author-avatar [data-cover] {
+    position: absolute; inset: 0; border-radius: inherit; overflow: hidden;
+}
+.story-author-avatar [data-cover].is-failed { visibility: hidden }
+.story-author-avatar img { width: 100%; height: 100%; object-fit: cover }
+.story-author-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.story-author-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
+
+/* 首页和回忆的紧凑时间轴，日期始终与作者同一行。 */
+.story-node {
+    --author-size: 34px;
+    --author-name-size: 16px;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    min-width: 0;
+}
+.story-node::before {
+    content: "";
+    position: absolute;
+    left: calc(var(--author-size) / 2);
+    top: var(--author-size);
+    bottom: 0;
+    border-left: 1px solid color-mix(in srgb, var(--pink) 40%, var(--line));
+}
+.story-node > .story-byline { flex-wrap: nowrap; gap: 10px; margin-bottom: 4px }
+.story-node time { padding-left: 10px; border-left: 1px solid var(--line-strong) }
+.story-node > :last-child { flex: 1; margin-left: var(--author-size) }
+@media (max-width: 640px) {
+    .story-node:not(:last-child)::before { bottom: -14px }
+}
+
 /* 登录后的回忆入口与日历、首页共用的日记卡片 */
 .mem-story-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,304px),1fr)); gap: 14px }
-.mem-story { display: flex; align-items: center; gap: 14px; background: var(--surface); padding: 12px; border-radius: 18px; border: 1px solid var(--line); overflow: hidden }
-.mem-story:hover { box-shadow: var(--shadow-sm) }
+.mem-story-panel { display: flex; align-items: center; gap: 14px; background: var(--surface); padding: 12px; border-radius: 18px; border: 1px solid var(--line); overflow: hidden }
+.mem-story:hover .mem-story-panel { box-shadow: var(--shadow-sm) }
 .mem-story-pic { width: 80px; height: 80px; flex: none; border-radius: 13px; overflow: hidden; background: var(--pink-soft); color: var(--pink-dark); display: grid; place-items: center }
 .mem-story-pic img { width: 100%; height: 100%; object-fit: cover; min-height: 0 }
 .mem-story-pic .icon { font-size: 24px }
-.mem-story > span:nth-child(2) { min-width: 0 }
+.mem-story-text { min-width: 0 }
 .mem-story small { font-size: 12px; color: var(--muted); line-height: 1.6 }
 .mem-story strong, .mem-story small { display: block; white-space: nowrap; text-overflow: ellipsis; overflow: hidden }
 .mem-story strong { margin: 3px 0; font: 600 17px/1.5 var(--serif) }
-.mem-story > .icon { color: var(--pink-dark); margin-left: auto; flex: none }
+.mem-story-panel > .icon { color: var(--pink-dark); margin-left: auto; flex: none }
 @media (max-width: 1140px) {
     .site-nav nav.with-memories a { padding-inline: 11px }
 }

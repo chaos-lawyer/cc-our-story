@@ -52,7 +52,8 @@
     color: var(--muted);
 }
 
-.article-byline span, .article-byline a { display: inline-flex; align-items: center; gap: 6px }
+.article-byline .story-author { --author-size: 34px; --author-name-size: 16px; --author-border: 2px }
+.article-byline a { display: inline-flex; align-items: center; gap: 6px }
 .article-byline a:hover { color: var(--pink-dark) }
 
 .article-body {
@@ -186,7 +187,7 @@ a.post-nav-item.is-next:hover .post-nav-label .icon { transform: translateX(3px)
     padding-right: max(24px, calc((100vw - 1120px)/2));
 }
 
-.moments-heading { margin-bottom: 38px }
+.moments-heading { margin-bottom: 22px }
 .moments-heading > p { margin: 0 0 8px; color: var(--pink-dark); font: 700 10px Arial, sans-serif; letter-spacing: .2em }
 .moments-heading h1 { margin: 12px 0; font: 400 clamp(38px, 6vw, 62px)/1.1 var(--serif); letter-spacing: -.04em }
 .moments-heading > span { display: block; color: var(--muted); font-size: 13px }
@@ -196,7 +197,7 @@ a.post-nav-item.is-next:hover .post-nav-label .icon { transform: translateX(3px)
     justify-content: center;
     flex-wrap: wrap;
     gap: 10px;
-    margin-top: 20px;
+    margin: 0;
 }
 
 .moments-stats span {
@@ -226,73 +227,71 @@ a.post-nav-item.is-next:hover .post-nav-label .icon { transform: translateX(3px)
 
 .write-moment:hover { transform: translateY(-2px) }
 
-.moment-timeline { position: relative; max-width: 920px; margin: auto }
-
+.moment-timeline {
+    --author-size: 54px;
+    --author-name-size: 19px;
+    --author-border: 2px;
+    position: relative;
+    max-width: 920px;
+    margin: auto;
+}
 .moment-timeline:before {
     content: "";
     position: absolute;
-    top: 0;
+    top: -9px;
     bottom: 0;
-    left: 101px;
+    left: calc(var(--author-size) / 2);
     width: 1px;
-    background: linear-gradient(transparent, var(--line-strong) 5%, var(--line-strong) 95%, transparent);
+    background: color-mix(in srgb, var(--pink) 40%, var(--line));
 }
-
-.timeline-year {
-    position: relative;
-    z-index: 2;
-    margin: 0 0 22px;
-    padding-left: 124px;
-}
-
+.timeline-year { margin: 0 0 20px var(--author-size) }
 .timeline-year span {
     display: inline-block;
     padding: 5px 14px;
     border-radius: 99px;
     background: var(--surface-muted);
     color: var(--muted);
-    font: 700 10px Arial;
-    letter-spacing: .18em;
+    font: 700 11px Arial;
+    letter-spacing: .15em;
 }
 
-.moment-entry { display: grid; grid-template-columns: 78px 46px 1fr; align-items: start; margin: 0 0 34px }
-.moment-date { text-align: right; padding-top: 20px }
-.moment-date strong { display: block; font: 400 31px Georgia, serif; color: var(--ink) }
-.moment-date span { display: block; font: 700 8px Arial; letter-spacing: .15em; color: var(--pink-dark); margin: 2px 0 }
-.moment-date small { font: 9px Arial; color: var(--faint) }
-
-.timeline-dot {
-    width: 12px;
-    height: 12px;
-    border-radius: 50%;
-    background: var(--paper);
-    border: 3px solid var(--pink);
-    margin: 31px auto 0;
-    position: relative;
-    z-index: 2;
-    box-shadow: 0 0 0 7px var(--paper);
+.moment-entry { margin-bottom: 34px }
+.moment-entry .story-byline { flex-wrap: nowrap; gap: 14px }
+.moment-entry .story-author { gap: 12px }
+.moment-entry time {
+    padding-left: 14px;
+    border-left: 1px solid var(--line-strong);
+    font-size: 14px;
+    letter-spacing: .04em;
 }
-
 .moment-card {
-    height: 250px;
+    margin-left: var(--author-size);
     display: grid;
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "meta arrow" "body body";
+    gap: 14px;
+    align-items: center;
+    padding: 24px;
     background: var(--surface);
     border: 1px solid var(--line);
-    border-radius: 25px;
-    overflow: hidden;
+    border-radius: 24px;
     box-shadow: var(--shadow-sm);
     transition: transform .25s, box-shadow .25s;
 }
-
-.moment-card.has-cover { grid-template-columns: minmax(180px, 36%) 1fr }
+.moment-card.has-cover {
+    grid-template-columns: minmax(180px, 36%) minmax(0, 1fr) auto;
+    grid-template-areas: "cover meta arrow" "cover body body";
+    column-gap: 22px;
+}
 .moment-card:hover { transform: translateY(-3px); box-shadow: var(--shadow-md) }
-.moment-cover { position: relative; overflow: hidden; background: var(--surface-muted) }
+.moment-cover { grid-area: cover; position: relative; align-self: stretch; min-height: 165px; overflow: hidden; border-radius: 15px; background: var(--surface-muted) }
 .moment-cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform .5s }
 .moment-card:hover .moment-cover img { transform: scale(1.035) }
-.moment-content { padding: 27px 30px; display: flex; flex-direction: column; min-width: 0; overflow: hidden }
-
-.moment-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 10px }
+.moment-content { grid-area: body; align-self: start; min-width: 0 }
+.moment-open { grid-area: arrow; color: var(--pink-dark); font-size: 20px; transition: transform .2s }
+.moment-card:hover .moment-open { transform: translateX(3px) }
+.moment-meta { grid-area: meta; display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; font-size: 13px }
+.moment-meta > * { min-width: 0; max-width: 100% }
 
 .moment-meta i {
     display: inline-flex;
@@ -308,7 +307,7 @@ a.post-nav-item.is-next:hover .post-nav-label .icon { transform: translateX(3px)
 .moment-meta em { display: inline-flex; align-items: center; gap: 5px; font-style: normal; color: var(--muted) }
 .moment-meta .locked-tag { padding: 6px 10px; border-radius: 99px; background: var(--surface-muted); color: var(--faint) }
 .moment-card.is-locked .moment-excerpt { color: var(--faint); font-style: italic }
-/* 标题和摘要都截断，保证内容永远塞得进固定高度 */
+/* 列表中为长标题和摘要保留两行 */
 .moment-content h2, .moment-excerpt {
     display: -webkit-box;
     -webkit-box-orient: vertical;
@@ -318,24 +317,8 @@ a.post-nav-item.is-next:hover .post-nav-label .icon { transform: translateX(3px)
     overflow-wrap: anywhere;
 }
 
-.moment-content h2 { font: 400 27px/1.3 var(--serif); margin: 15px 0 9px }
-.moment-excerpt { font-size: 12px; line-height: 1.8; color: var(--muted) }
-
-.moment-footer {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 14px;
-    margin-top: auto;
-    padding-top: 18px;
-    font-size: 9px;
-    color: var(--faint);
-}
-
-.moment-footer span, .moment-footer b { display: inline-flex; align-items: center; gap: 5px }
-.moment-footer b { color: var(--pink-dark); font-weight: 400 }
-.moment-footer b .icon { transition: transform .2s }
-.moment-card:hover .moment-footer b .icon { transform: translateX(3px) }
+.moment-content h2 { font: 500 26px/1.35 var(--serif); margin: 0 0 7px }
+.moment-excerpt { font-size: 15px; line-height: 1.7; color: var(--muted) }
 
 .moment-empty {
     text-align: center;
@@ -603,18 +586,16 @@ a.post-nav-item.is-next:hover .post-nav-label .icon { transform: translateX(3px)
     .comment-fields { grid-template-columns: 1fr }
     .comment-submit-row { align-items: stretch; flex-direction: column }
     .comment-form button { width: 100%; justify-content: center }
-    .moment-timeline:before { left: 7px }
-    .timeline-year { padding-left: 20px }
-    .moment-entry { grid-template-columns: 20px 1fr }
-    .moment-date { grid-column: 2; text-align: left; padding: 0 0 9px }
-    .moment-date strong, .moment-date span, .moment-date small { display: inline; font-size: 10px; margin-right: 4px }
-    .timeline-dot { grid-column: 1; grid-row: 1/3; margin: 7px 0 0 1px }
-    .moment-card, .moment-card.has-cover { grid-column: 2; grid-template-columns: 1fr; height: auto }
-    .moment-cover { height: 210px }
-    .moment-content { padding: 24px }
-    .moment-excerpt { -webkit-line-clamp: 3; line-clamp: 3 }
-    .moment-footer { display: block }
-    .moment-footer b { display: flex; margin-top: 9px }
+    .moment-timeline { --author-size: 50px; --author-name-size: 18px }
+    .moment-entry { margin-bottom: 28px }
+    .moment-card, .moment-card.has-cover { gap: 12px; padding: 17px; border-radius: 21px }
+    .moment-card.has-cover {
+        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-areas: "meta arrow" "cover cover" "body body";
+    }
+    .moment-cover { min-height: 0; width: 100%; aspect-ratio: 1.68; max-height: 300px; border-radius: 13px }
+    .moment-content h2 { font-size: 22px; margin-bottom: 5px }
+    .moment-excerpt { font-size: 15px; -webkit-line-clamp: 3; line-clamp: 3 }
 }
 
 @media (max-width: 700px) {
@@ -638,7 +619,15 @@ a.post-nav-item.is-next:hover .post-nav-label .icon { transform: translateX(3px)
 }
 
 .moment-filters { width: min(100%, 920px); margin: 0 auto 20px; font-size: 14px }
-.moment-filters summary { width: fit-content; padding: 12px 0; min-height: 44px; cursor: pointer; color: var(--pink-dark) }
+.moment-filters summary {
+    display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
+    list-style: none; min-height: 44px; gap: 6px; cursor: pointer; color: var(--pink-dark);
+}
+.moment-filters summary::-webkit-details-marker { display: none }
+.filter-label { display: inline-flex; align-items: center; white-space: nowrap; margin-left: auto }
+.filter-label .icon:first-child { margin-right: 5px }
+.filter-label .icon:last-child { margin-left: 4px }
+.moment-filters[open] .filter-label .icon:last-child { transform: rotate(180deg) }
 .moment-filters form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px }
 .moment-filters input, .moment-filters select { font: 16px var(--sans); color: var(--ink); background: var(--surface); border: 1px solid var(--line-strong); border-radius: 12px; height: 44px; padding: 0 8px; width: 130px; max-width: 100% }
 .moment-filters button, .moment-filters a { display: inline-flex; justify-content: center; align-items: center; min-width: 44px; min-height: 44px; padding: 6px 14px; border-radius: 12px; color: var(--pink-dark); cursor: pointer }
@@ -654,18 +643,29 @@ a.post-nav-item.is-next:hover .post-nav-label .icon { transform: translateX(3px)
 .comment, .respond, .moment-entry { scroll-margin-top: calc(var(--mobile-top, 74px) + 12px) }
 @media (max-width: 760px) {
     .content-page.moments-page, .article-page.moment-article { padding: calc(var(--mobile-top, 54px) + 18px) 16px 44px }
-    .moments-heading, .moment-article article > header { margin-bottom: 20px }
-    .moments-heading > p:first-child { display: none }
+    .moment-article article > header { margin-bottom: 20px }
+    .moments-heading { display: flex; flex-direction: column; align-items: center; margin-bottom: 0 }
+    .moments-heading h1 { order: -1; margin: 0 0 4px }
+    .moments-heading > p { margin: 0; font: 500 12px/1.5 Georgia, serif; letter-spacing: .24em }
+    .moments-heading > span { display: none }
+    /* 手机底栏已有“回忆”和“写一篇”，兼容布局仍保留原入口。 */
+    .dock-ready .use-dock .moments-heading .write-moment { display: none }
+    .moments-heading .write-moment { margin-top: 8px }
+    .moment-filters { margin-bottom: 12px }
+    .moment-filters summary { margin-inline: auto; font-size: 13px }
     .moments-heading h1, .article-page.moment-article article > header h1 { font-size: 30px; line-height: 1.35 }
     .moment-article .article-body { font-size: 17px; line-height: 1.78 }
     .moment-article .article-body img { margin-block: 18px }
     .moment-article .article-body .article-figure-frame img { margin: 0 }
     .moment-article .article-body blockquote { padding-left: 12px; margin-block: 18px }
-    .moments-stats { margin-top: 12px }
-    .moment-entry { grid-template-columns: 17px minmax(0,1fr); margin-bottom: 25px }
-    .moment-content { padding: 16px }
-    .moment-content h2 { font-size: 21px; margin: 10px 0 }
-    .moment-date strong, .moment-date span, .moment-date small { font-size: 13px }
+    .moments-stats { gap: 6px }
+    .moments-stats span { padding: 5px 8px; font-size: 12px; gap: 4px }
+    .filter-label > span { display: none }
+    .moment-filters summary { margin-top: 4px }
+    .moment-meta { gap: 6px 10px; font-size: 13px }
+    .moment-meta i, .moment-meta .locked-tag { padding: 5px 8px }
+    .moment-entry time { font-size: 13px; padding-left: 10px }
+    .moment-entry .story-byline { gap: 10px }
     .moment-article .article-byline, .respond-head { flex-wrap: wrap; gap: 8px }
     .write-moment, .comment-action, .back-moments, .cancel-comment-reply, .comment-more summary, .comment-form button { min-height: 44px; min-width: 44px; font-size: 14px }
     .comment-form input, .comment-form textarea, .article-body .protected input { min-width: 0; font-size: 16px; scroll-margin-bottom: calc(var(--mobile-bottom, 0px) + 72px) }
@@ -678,6 +678,10 @@ a.post-nav-item.is-next:hover .post-nav-label .icon { transform: translateX(3px)
 }
 @media (max-width: 360px) {
     .content-page.moments-page, .article-page.moment-article { padding-inline: 12px }
-    .moment-content { padding: 14px }
+    .filter-label .icon:first-child { display: none }
+    .moments-stats span { padding: 5px; font-size: 11px }
+    .moment-timeline { --author-size: 42px; --author-name-size: 17px }
+    .moment-card, .moment-card.has-cover { padding: 13px; gap: 10px }
+    .moment-entry .story-author { gap: 9px }
     .moment-filters :is(select,input) { flex: 1 1 100px; min-width: 0 }
 }

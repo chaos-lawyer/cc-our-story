@@ -1,0 +1,23 @@
+@model (UserRole Role, string Name, string Avatar)
+@{
+    var (key, label) = Model.Role switch
+    {
+        UserRole.Boy => ("boy", "男主"),
+        UserRole.Girl => ("girl", "女主"),
+        _ => ("guest", "我们")
+    };
+    var initial = System.Globalization.StringInfo.GetNextTextElement(Model.Name);
+}
+<span class="story-author" data-author="@key" title="@label · @Model.Name">
+    <span class="story-author-avatar" aria-hidden="true">
+        @initial
+        @if (!string.IsNullOrWhiteSpace(Model.Avatar))
+        {
+            <span data-cover>
+                <img src="@Model.Avatar" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+            </span>
+        }
+    </span>
+    <span class="story-author-label">记录人，@label，</span>
+    <bdi class="story-author-name" dir="auto">@Model.Name</bdi>
+</span>

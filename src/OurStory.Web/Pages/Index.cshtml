@@ -177,7 +177,7 @@
                 <div class="mem-story-grid">
                     @foreach (var entry in Model.Memories.Take(3))
                     {
-                        <partial name="_MemoryStory" model="entry" />
+                        <partial name="_MemoryStory" model="@((entry, Model.Site))" />
                     }
                 </div>
             </section>
@@ -196,23 +196,28 @@
                 <div class="recent-grid">
                     @foreach (var moment in Model.LatestMoments)
                     {
-                        <a class="recent-card" href="@moment.Url">
-                            @* 无封面时直接显示图标，不启用封面加载骨架。 *@
-                            <span class="recent-cover"@(moment.CoverUrl.Length > 0 ? Html.Raw(" data-cover") : null)>
+                        <a class="recent-card story-node" href="@moment.Url">
+                            <span class="story-byline">
+                                <partial name="_StoryAuthor" model="@((moment.AuthorRole, moment.AuthorName, moment.AuthorAvatar))" />
+                                <time datetime="@moment.MomentDate.ToString("yyyy-MM-dd")">@moment.MomentDate.ToString("yyyy.MM.dd")</time>
+                            </span>
+                            <span class="recent-panel">
                                 @if (moment.CoverUrl.Length > 0)
                                 {
-                                    <partial name="_MomentCover" model="moment" />
+                                    <span class="recent-cover" data-cover><partial name="_MomentCover" model="moment" /></span>
                                 }
                                 else
                                 {
-                                    @Icon(moment.IsLocked ? "lock" : "image", "cover-placeholder")
+                                    <span class="recent-cover is-empty">@Icon(moment.IsLocked ? "lock" : "image", "cover-placeholder")</span>
                                 }
-                            </span>
-                            <span class="recent-body">
-                                <span class="recent-meta">@Icon("calendar-days")@moment.MomentDate.ToString("yyyy.MM.dd")@if (moment.LoveDay > 0)
-                                    {<em>第 @moment.LoveDay 天</em>}</span>
-                                <strong>@moment.Title</strong>
-                                <span class="recent-excerpt">@moment.Excerpt</span>
+                                <span class="recent-body">
+                                    <strong>@moment.Title</strong>
+                                    <span class="recent-excerpt">@moment.Excerpt</span>
+                                    @if (moment.LoveDay > 0)
+                                    {
+                                        <span class="recent-meta"><em>第 @moment.LoveDay 天</em></span>
+                                    }
+                                </span>
                             </span>
                         </a>
                     }

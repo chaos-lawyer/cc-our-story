@@ -109,6 +109,7 @@ internal class MomentService(
 
         var commentCount = await db.Comments
             .CountAsync(comment => comment.MomentId == moment.Id && comment.IsApproved, cancellationToken);
+        var author = Byline(moment, site);
 
         return new MomentDetail {
             Id = moment.Id,
@@ -121,7 +122,9 @@ internal class MomentService(
             IsLocked = locked,
             IsProtected = moment.IsProtected,
             AllowComment = moment.AllowComment && !locked,
-            AuthorName = AuthorName(moment, site),
+            AuthorName = author.Name,
+            AuthorRole = author.Role,
+            AuthorAvatar = author.Avatar,
             LoveDay = LoveTimeline.ElapsedDays(localDate, site.LoveStartedAt),
             CommentCount = commentCount,
             Previous = previous,
@@ -417,6 +420,7 @@ internal class MomentService(
     private MomentCard ToCard(Moment moment, MomentViewer viewer, SiteSettings site, Dictionary<int, int> commentCounts) {
         var locked = viewer.IsLockedFor(moment);
         var localDate = clock.ToLocal(moment.MomentDate);
+        var author = Byline(moment, site);
 
         return new MomentCard {
             Id = moment.Id,
@@ -430,14 +434,18 @@ internal class MomentService(
             MomentDate = localDate,
             IsLocked = locked,
             IsProtected = moment.IsProtected,
-            AuthorName = AuthorName(moment, site),
+            AuthorName = author.Name,
+            AuthorRole = author.Role,
+            AuthorAvatar = author.Avatar,
             CommentCount = commentCounts.GetValueOrDefault(moment.Id),
             LoveDay = LoveTimeline.ElapsedDays(localDate, site.LoveStartedAt)
         };
     }
 
-    private static string AuthorName(Moment moment, SiteSettings site) =>
-        moment.Author is null ? "我们" : site.RoleName(moment.Author.Role);
+    private static (UserRole Role, string Name, string Avatar) Byline(Moment moment, SiteSettings site) =>
+        moment.Author is { Role: var role }
+            ? (role, site.RoleName(role), site.RoleAvatar(role))
+            : (UserRole.Guest, "我们", string.Empty);
 
     private static string Fallback(string? value, string fallback) =>
         string.IsNullOrWhiteSpace(value) ? fallback : value;

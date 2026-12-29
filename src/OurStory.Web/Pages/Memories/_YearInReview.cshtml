@@ -58,7 +58,7 @@
     <div class="mem-story-grid">
         @foreach (var trip in trips)
         {
-            <partial name="_MemoryStory" model="trip" />
+            <partial name="_MemoryStory" model="@((trip, Model.Site))" />
         }
     </div>
 </section>

@@ -29,7 +29,7 @@
             <time datetime="@detail.MomentDate.ToString("yyyy-MM-ddTHH:mm:ss")">@detail.MomentDate.ToString("yyyy 年 MM 月 dd 日")</time>
             <h1>@detail.Title</h1>
             <p class="article-byline">
-                <span>@Icon("user-round")由 @detail.AuthorName 记录</span>
+                <partial name="_StoryAuthor" model="@((detail.AuthorRole, detail.AuthorName, detail.AuthorAvatar))" />
                 <a href="#comments">@Icon("message-circle-heart")@(detail.CommentCount switch { 0 => "暂无留言", 1 => "1 条留言", var count => $"{count} 条留言" })</a>
             </p>
         </header>
