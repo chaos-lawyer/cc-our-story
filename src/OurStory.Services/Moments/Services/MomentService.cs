@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information.
 
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using OurStory.Core;
 using OurStory.Core.Entities;
 using OurStory.Core.Models;
@@ -16,6 +17,8 @@ using OurStory.Services.Settings;
 
 namespace OurStory.Services.Moments;
 
+public sealed class AudienceChangedException() : Exception("访客访问设置已变更，请重新核对可见范围。");
+
 internal class MomentService(
     OurStoryDbContext db,
     ISettingsService settings,
@@ -24,12 +27,22 @@ internal class MomentService(
     INotificationQueue notifications,
     ILlmAtmosphereScheduler atmosphere,
     SiteClock clock) : IMomentService {
-    public async Task<PagedList<MomentCard>> GetPageAsync(int page, MomentViewer viewer, CancellationToken cancellationToken = default) {
+    public async Task<PagedList<MomentCard>> GetPageAsync(int page, MomentViewer viewer, CancellationToken cancellationToken = default,
+        UserRole? author = null, int? year = null) {
         var site = await settings.GetAsync(cancellationToken);
         var pageSize = site.MomentsPageSize;
         page = page < 1 ? 1 : page;
 
         var query = Visible(viewer);
+        if (author is UserRole.Boy or UserRole.Girl) {
+            query = query.Where(m => m.Author != null && m.Author.Role == author);
+        }
+        if (year is >= 2 and <= 9998) {
+            var first = new DateTime(year.Value, 1, 1);
+            var start = clock.ToUtc(first);
+            var end = clock.ToUtc(first.AddYears(1));
+            query = query.Where(m => m.MomentDate >= start && m.MomentDate < end);
+        }
         var total = await query.CountAsync(cancellationToken);
 
         var moments = await query
@@ -128,11 +141,12 @@ internal class MomentService(
         return string.Equals(moment.Password, password, StringComparison.Ordinal) ? moment.Id : null;
     }
 
-    public async Task<PagedList<Moment>> ListForAdminAsync(int page, int pageSize, int? authorId = null, CancellationToken cancellationToken = default, int? viewerId = null) {
+    public async Task<PagedList<Moment>> ListForAdminAsync(int page, int pageSize, int? authorId = null, CancellationToken cancellationToken = default, int? viewerId = null, bool draftsOnly = false) {
         page = page < 1 ? 1 : page;
         pageSize = pageSize < 1 ? 20 : pageSize;
 
         var query = Readable(viewerId);
+        if (draftsOnly) query = query.Where(m => m.Status == MomentStatus.Draft && m.AuthorId == viewerId);
         if (authorId is { } id) query = query.Where(moment => moment.AuthorId == id);
 
         var total = await query.CountAsync(cancellationToken);
@@ -154,6 +168,7 @@ internal class MomentService(
     public async Task<Moment> CreateAsync(MomentEditModel model, int authorId, CancellationToken cancellationToken = default) {
         ArgumentNullException.ThrowIfNull(model);
 
+        await using var transaction = await BeginSubmissionAsync(model, cancellationToken);
         var draft = await FindDraftAsync(model, authorId, null, cancellationToken);
         var moment = new Moment {
             AuthorId = authorId,
@@ -163,8 +178,10 @@ internal class MomentService(
         await ApplyAsync(moment, model, cancellationToken);
         await SynologyPictures.AttachAsync(db, moment, authorId, false, cancellationToken, draft?.Id);
         _ = db.Moments.Add(moment);
+        RecordSubmission(model, moment, null);
         CompleteDraft(draft);
         _ = await db.SaveChangesAsync(cancellationToken);
+        if (transaction != null) await transaction.CommitAsync(cancellationToken);
         await AwardAsync(moment, cancellationToken);
         await NotifyAsync(moment, cancellationToken);
         Stir(moment);
@@ -174,6 +191,7 @@ internal class MomentService(
     public async Task<bool> UpdateAsync(int id, MomentEditModel model, CancellationToken cancellationToken = default) {
         ArgumentNullException.ThrowIfNull(model);
 
+        await using var transaction = await BeginSubmissionAsync(model, cancellationToken);
         var moment = await db.Moments.FirstOrDefaultAsync(item => item.Id == id, cancellationToken);
         if (moment is null) {
             return false;
@@ -197,6 +215,7 @@ internal class MomentService(
         await ApplyAsync(moment, model, cancellationToken);
         try {
             await SynologyPictures.AttachAsync(db, moment, model.EditorId, hadPhotos, cancellationToken, draft?.Id);
+            RecordSubmission(model, moment, id);
             CompleteDraft(draft);
         } catch (PhotoSelectionException) {
             var entry = db.Entry(moment);
@@ -204,6 +223,8 @@ internal class MomentService(
             throw;
         }
         _ = await db.SaveChangesAsync(cancellationToken);
+
+        if (transaction != null) await transaction.CommitAsync(cancellationToken);
 
         // 只有「草稿转正」才算一次发布
         if (wasDraft) {
@@ -232,6 +253,35 @@ internal class MomentService(
     }
 
     #region 私有方法
+
+    // SQLite 写事务中复核站点可见性，正式记录、照片归属、副本移交和回执一次提交。
+    // 奖励与通知只在回执落库后触发，输掉唯一键竞争的请求不能再触发副作用。
+    private async Task<IDbContextTransaction?> BeginSubmissionAsync(
+        MomentEditModel model, CancellationToken ct) {
+        if (!model.SubmissionId.HasValue) return null;
+        var transaction = db.Database.IsRelational() ? await db.Database.BeginTransactionAsync(ct) : null;
+        try {
+            if (model.Status == MomentStatus.Published) {
+                var isPrivate = !await db.Settings.AnyAsync(s => s.Key == "site.private" && s.Value == "false", ct);
+                if (isPrivate != model.ReviewedPrivate) throw new AudienceChangedException();
+            }
+            return transaction;
+        } catch {
+            if (transaction != null) await transaction.DisposeAsync();
+            throw;
+        }
+    }
+
+    private void RecordSubmission(MomentEditModel model, Moment moment, int? sourceId) {
+        if (model.SubmissionId is not { } id) return;
+        db.MomentSubmissions.Add(new MomentSubmission {
+            Id = id,
+            UserId = model.EditorId ?? throw new InvalidOperationException(),
+            SourceId = sourceId,
+            Moment = moment,
+            Intent = model.Intent ?? throw new InvalidOperationException()
+        });
+    }
 
     private async Task<EditorDraft?> FindDraftAsync(MomentEditModel model, int? editorId, int? momentId, CancellationToken ct) {
         if (model.EditorDraftId is not { } id) {

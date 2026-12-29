@@ -19,7 +19,7 @@
     }
     @if (Model.Items.Count == 0)
     {
-        <p class="mem-empty">还没有可以导入的日记。<a class="mem-link" href="/admin/moments/edit">写一篇日记 @Icon("arrow-right")</a></p>
+        <p class="mem-empty">还没有可以导入的日记。<a class="mem-link" href="/admin/moments/edit?from=memories">写一篇日记 @Icon("arrow-right")</a></p>
     }
     @foreach (var item in Model.Items)
     {

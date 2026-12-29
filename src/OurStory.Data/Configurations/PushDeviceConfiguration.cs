@@ -18,6 +18,7 @@ public class PushDeviceConfiguration : IEntityTypeConfiguration<PushDevice> {
     public void Configure(EntityTypeBuilder<PushDevice> builder) {
         _ = builder.ToTable("push_devices");
         _ = builder.HasKey(device => device.Id);
+        _ = builder.Property(device => device.ShowDetails).HasDefaultValue(false);
 
         _ = builder.Property(device => device.DeviceKey).HasMaxLength(64).IsRequired();
 

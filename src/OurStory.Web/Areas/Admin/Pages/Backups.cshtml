@@ -5,16 +5,19 @@
     ViewData["Eyebrow"] = "BACKUPS";
     ViewData["Title"] = "站点备份";
 }
-@if (Model.Error is not null)
-{
-    <p class="admin-error">@Icon("circle-alert")@Model.Error</p>
-}
 <section class="admin-panel">
-    <h2>@Icon("clock")@(Model.Busy ? "正在备份" : "自动备份")</h2>
-    <p class="admin-panel-hint">每天按站点时间 03:00 备份，错过后会补做。日常和手动备份保留 30 天，升级前另保留最近 5 份。</p>
-    <form method="post">
+    <h2>@Icon("clock")最近一次成功备份</h2>
+    <p class="backup-latest">@(Model.Records.FirstOrDefault() is { } last ? Model.LocalTime(last) : Model.Error is null ? "暂无成功记录" : "暂时无法确认")</p>
+    <p role="status" class="admin-panel-hint" data-backup-status>@(Model.Busy ? "正在备份，页面每 5 秒刷新。可以离开此页。" : "当前没有备份任务在运行。")</p>
+    <form method="post" data-request-backup>
         <button class="btn" type="submit" disabled="@Model.Busy">@Icon("history")@(Model.Busy ? "备份中，稍后自动刷新" : "立即备份")</button>
     </form>
+    @if (Model.Error is not null)
+    {
+        <p class="admin-error" role="alert">@Icon("circle-alert")@Model.Error</p>
+    }
+    <p class="admin-panel-hint">每天按站点时间 03:00 备份，错过后会补做。日常和手动备份保留 30 天，升级前另保留最近 5 份。</p>
+    <p class="admin-panel-hint"><strong>备份不包含群晖 Photos 和 OSS 的原图。</strong>请另行备份这些原图。</p>
 </section>
 <section class="admin-panel">
     <h2>@Icon("history")已完成的备份</h2>
@@ -25,14 +28,16 @@
     else
     {
         <div class="admin-table-wrap">
-            <table class="admin-table">
+            <table class="admin-table module-table">
                 <thead><tr><th>备份时间</th><th>类型</th><th>文件数</th><th>还原后大小</th></tr></thead>
                 <tbody>
                 @foreach (var record in Model.Records.Take(30))
                 {
                     <tr>
-                        <td>@Model.LocalTime(record)</td><td><span class="tag">@BackupsModel.Kind(record)</span></td>
-                        <td>@record.FileCount</td><td>@((record.Bytes / 1048576d).ToString("0.##")) MB</td>
+                        <td data-label="备份时间">@Model.LocalTime(record)</td>
+                        <td data-label="类型"><span class="tag">@BackupsModel.Kind(record)</span></td>
+                        <td data-label="文件数">@record.FileCount</td>
+                        <td data-label="还原后大小">@((record.Bytes / 1048576d).ToString("0.##")) MB</td>
                     </tr>
                 }
                 </tbody>

@@ -25,3 +25,56 @@
     });
   });
 }());
+
+(function () {
+  'use strict';
+  const page = document.querySelector('.memory-page');
+  if (!page) return;
+  const views = page.querySelector('#mem-view-choice');
+  const button = page.querySelector('.mem-more');
+  if (button && views?.showModal) {
+    page.classList.add('views-ready');
+    if (views.querySelector('[aria-current]')) button.classList.add('is-current');
+    const close = () => {
+      views.close();
+      button.setAttribute('aria-expanded', 'false');
+      window.storyLayers?.close(views);
+    };
+    button.addEventListener('click', () => {
+      views.showModal();
+      button.setAttribute('aria-expanded', 'true');
+      window.storyLayers?.open(views, close, button);
+    });
+    views.querySelector('[data-close-views]').addEventListener('click', close);
+    views.addEventListener('cancel', event => { event.preventDefault(); close(); });
+    views.addEventListener('click', event => { if (event.target === views) close(); });
+  }
+  const month = page.querySelector('.mem-period input');
+  if (month?.type === 'month') {
+    month.closest('nav').classList.add('js-period');
+    month.addEventListener('change', () => {
+      if (!month.checkValidity()) return;
+      const [year, number] = month.value.split('-').map(Number);
+      location.assign('/memories/calendar?year=' + year + '&month=' + number);
+    });
+  }
+  const highlightDay = () => page.querySelectorAll('.mem-day').forEach(day => {
+    day.classList.toggle('is-selected', day.hash === location.hash);
+  });
+  highlightDay();
+  window.addEventListener('hashchange', highlightDay);
+
+  const related = [...page.querySelectorAll('.mem-card-copy details')];
+  page.addEventListener('click', event => {
+    if (!event.target.closest('a[href^="/moments/"],a[href^="/admin/moments/edit"]')) return;
+    const expanded = related.flatMap((details, index) => details.open ? [index] : []);
+    history.replaceState({ ...history.state, memories: { expanded, y: scrollY } }, '');
+  });
+  window.addEventListener('pageshow', () => {
+    const saved = history.state?.memories;
+    if (!saved || !Array.isArray(saved.expanded)) return;
+    saved.expanded.forEach(index => { if (related[index]) related[index].open = true; });
+    if (Number.isFinite(saved.y)) window.scrollTo({ top: saved.y, behavior: 'instant' });
+    history.replaceState({ ...history.state, memories: null }, '');
+  });
+}());

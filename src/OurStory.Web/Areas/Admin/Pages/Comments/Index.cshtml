@@ -7,7 +7,7 @@
     var pager = new PaginationModel(Model.Items.Page, Model.Items.TotalPages, "/admin/comments");
 }
 <div class="admin-panel">
-    <p class="admin-panel-hint">一共 @Model.Items.TotalCount 条。压下去的留言前台不再显示</p>
+    <p class="admin-panel-hint">共 @Model.Items.TotalCount 条。隐藏后前台不再显示，可以再次公开。</p>
 
     @if (Model.Items.Items.Count > 0)
     {
@@ -26,7 +26,7 @@
                             }
                             @if (!comment.IsApproved)
                             {
-                                <span class="tag is-hidden">已压下</span>
+                                <span class="tag is-hidden">已隐藏</span>
                             }
                         </div>
 
@@ -42,7 +42,7 @@
                                 }
                                 else
                                 {
-                                    <a href="/moments/@comment.Moment.Slug" target="_blank" rel="noopener">@comment.Moment.Title</a>
+                                    <a href="/moments/@comment.Moment.Slug#comment-@comment.Id" target="_blank" rel="noopener">@comment.Moment.Title</a>
                                 }
                             </span>
                             <span>@Icon("clock")@Model.ToLocal(comment.CreatedAt).ToString("yyyy-MM-dd HH:mm")</span>
@@ -54,11 +54,11 @@
                             <input type="hidden" name="id" value="@comment.Id">
                             <input type="hidden" name="approved" value="@((!comment.IsApproved).ToString().ToLowerInvariant())">
                             <input type="hidden" name="page" value="@Model.Items.Page">
-                            <button class="btn btn-ghost btn-small" type="submit" title="@(comment.IsApproved ? "压下这条留言" : "把这条留言放出来")">
-                                @Icon(comment.IsApproved ? "eye-off" : "check")<span>@(comment.IsApproved ? "压下" : "放出")</span>
+                            <button class="btn btn-ghost btn-small" type="submit" title="@(comment.IsApproved ? "隐藏这条留言" : "恢复显示这条留言")">
+                                @Icon(comment.IsApproved ? "eye-off" : "check")<span>@(comment.IsApproved ? "隐藏" : "恢复")</span>
                             </button>
                         </form>
-                        <form method="post" asp-page-handler="Delete" data-confirm-title="删除留言" data-confirm="删掉之后找不回来了哦~" data-confirm-ok="删除">
+                        <form method="post" asp-page-handler="Delete" data-confirm-title="删除留言" data-confirm="将删除 @comment.AuthorName 于 @Model.ToLocal(comment.CreatedAt).ToString("yyyy-MM-dd HH:mm") 在「@(comment.Moment?.Title ?? "原日记")」的这条留言。删除后无法恢复，已有直接回复会保留并单独显示。" data-confirm-ok="删除">
                             <input type="hidden" name="id" value="@comment.Id">
                             <input type="hidden" name="page" value="@Model.Items.Page">
                             <button class="btn btn-danger btn-small" type="submit" title="删除这条留言">@Icon("trash-2")<span>删除</span></button>

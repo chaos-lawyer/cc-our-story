@@ -49,7 +49,7 @@
                     <div class="admin-moment-actions" aria-label="@item.Title 的操作">
                         <a class="btn btn-ghost btn-small" href="@item.Url" target="_blank" rel="noopener">@Icon("eye")<span>查看</span></a>
                         <a class="btn btn-ghost btn-small" href="/admin/anniversaries/edit/@item.Id">@Icon("pen-line")<span>编辑</span></a>
-                        <form method="post" asp-page-handler="Delete" data-confirm-title="删除纪念日" data-confirm="删除后无法恢复这个纪念日，确定继续吗？" data-confirm-ok="删除">
+                        <form method="post" asp-page-handler="Delete" data-confirm-title="删除纪念日" data-confirm="将删除「@item.Title」及它的年度提醒，删除后无法恢复。" data-confirm-ok="删除">
                             <input type="hidden" name="id" value="@item.Id">
                             <input type="hidden" name="page" value="@Model.Items.Page">
                             <button class="btn btn-danger btn-small" type="submit">@Icon("trash-2")<span>删除</span></button>

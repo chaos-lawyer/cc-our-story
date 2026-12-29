@@ -92,18 +92,21 @@
         </section>
     }
 
-    <section class="memory-overview" aria-labelledby="overview-title">
+    <section class="memory-overview @(User.IsOwner() ? null : "is-guest")" aria-labelledby="overview-title">
         <h2 id="overview-title" class="sr-only">纪念日总览</h2>
         <article class="overview-card overview-total">
             <span>全部回忆</span>
             <strong>@Model.Items.Count</strong>
             <small>个被记住的日子</small>
         </article>
-        <article class="overview-card overview-private">
-            <span>@Icon("lock")私密收藏</span>
-            <strong>@Model.PrivateCount</strong>
-            <small>个被珍藏起来的特别日子</small>
-        </article>
+        @if (User.IsOwner())
+        {
+            <article class="overview-card overview-private">
+                <span>@Icon("lock")私密收藏</span>
+                <strong>@Model.PrivateCount</strong>
+                <small>个被珍藏起来的特别日子</small>
+            </article>
+        }
         <article class="overview-card overview-next">
             <span>下一次日子</span>
             @if (next is not null)
@@ -124,6 +127,14 @@
         </article>
     </section>
 
+    @if (Model.Items.Count > 0)
+    {
+        <nav class="anniversary-jumps" aria-label="浏览纪念日">
+            <a href="#timeline-title">时间轴</a>
+            <a href="#upcoming-title">年度提醒</a>
+            <a href="#calendar-title">日历</a>
+        </nav>
+    }
     <div class="memory-columns">
         <section class="memory-section timeline-section" aria-labelledby="timeline-title">
             <header class="memory-section-header">
@@ -131,6 +142,10 @@
                     <p>TIMELINE</p>
                     <h2 id="timeline-title">时间轴</h2>
                 </div>
+                @if (Model.Items.Count > 0)
+                {
+                    <a class="anniversary-jump" href="#calendar-title">前往日历</a>
+                }
                 <span>共 @timelineItems.Length 个回忆</span>
             </header>
 
@@ -250,6 +265,7 @@
                 <div>
                     <p>CALENDAR</p>
                     <h2 id="calendar-title">纪念日日历</h2>
+                    <a class="anniversary-jump" href="#timeline-title">返回时间轴</a>
                 </div>
                 <div class="calendar-controls" aria-label="切换日历月份">
                     <div class="calendar-mode-switch" role="group" aria-label="日历历法">
@@ -271,6 +287,7 @@
                     <button class="calendar-today" type="button" data-calendar-today>回到今天</button>
                 </div>
             </header>
+            <div class="anniversary-loading" data-calendar-status role="status"></div>
             <div class="calendar-body">
                 <div class="calendar-month">
                     <div class="calendar-weekdays" aria-hidden="true">

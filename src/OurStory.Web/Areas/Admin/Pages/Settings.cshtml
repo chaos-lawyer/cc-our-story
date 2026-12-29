@@ -26,22 +26,45 @@
         new SelectListItem("不加密", "None")
     };
 }
-@{ var isPrivate = await Model.IsPrivateAsync(); }
+@{
+    var isPrivate = await Model.IsPrivateAsync();
+    var scopeNotice = isPrivate
+        ? "访客可查看已公开的日记、心愿和纪念日，也能访问旧本地附件和头像。单篇密码仍生效。私人副本、草稿、群晖日记照片和共同回忆不会开放。请核对旧附件是否适合公开。"
+        : "访客将需要登录才能访问本站。已下载的文件和站外链接不受影响。";
+}
 <form method="post" asp-page-handler="Privacy" class="admin-panel site-privacy"
-      data-confirm="@(isPrivate ? "访客将能访问公开日记、旧附件和头像，确定开启访客访问？" : "访客将需要登录才能访问本站，确定开启私密模式？")">
+      data-confirm-title="@(isPrivate ? "允许访客访问？" : "开启全站私密？")"
+      data-confirm-ok="@(isPrivate ? "确认允许访问" : "确认开启私密")"
+      data-confirm="@scopeNotice">
     <h2>@Icon("lock")@(isPrivate ? "全站私密" : "允许访客访问")</h2>
     <p>@(isPrivate ? "需要登录才能访问本站，旧附件和头像也受保护。" : "访客可以访问公开记录、旧附件和头像。")草稿始终仅作者可见，群晖日记照片只对你们开放。</p>
     <input type="hidden" name="makePrivate" value="@(isPrivate ? "false" : "true")">
+    <div data-privacy-consent>
+        <p>@scopeNotice</p>
+        <label class="field-check"><input type="checkbox" name="confirmed" value="true" required>我已了解访问范围变化，并保存了其他设置</label>
+    </div>
     <button class="btn btn-ghost" type="submit">@(isPrivate ? "允许访客访问" : "开启全站私密")</button>
 </form>
-<form method="post" data-dirty-guard>
+<form method="post" data-dirty-guard data-settings-form data-module-edit>
+    <nav class="module-nav" aria-label="设置分区">
+        <a href="#settings-site">站点</a>
+        <a href="#settings-people">两个人</a>
+        <a href="#settings-home">首页</a>
+        <a href="#settings-storage">附件</a>
+        <a href="#settings-email">邮件</a>
+        @if (Model.CanEditHeartRules)
+        {
+            <a href="#settings-hearts">心意规则</a>
+        }
+        <a href="#settings-comments">留言</a>
+    </nav>
     @if (!string.IsNullOrEmpty(Model.Error))
     {
         <p class="admin-error">@Icon("circle-alert")@Model.Error</p>
     }
 
     <div class="admin-panel">
-        <h2>@Icon("house")站点</h2>
+        <h2 id="settings-site">@Icon("house")站点</h2>
         <div class="field-grid">
             <label class="field">
                 <span>站点名称</span>
@@ -78,7 +101,7 @@
     </div>
 
     <div class="admin-panel">
-        <h2>@Icon("heart")两个人</h2>
+        <h2 id="settings-people">@Icon("heart")两个人</h2>
         <p class="admin-panel-hint">你们可以分别在<a href="/admin/account#avatar">账号 → 我的头像</a>里选图、裁剪或填写图片地址。</p>
         <div class="field-grid">
             <label class="field">
@@ -109,7 +132,7 @@
     </div>
 
     <div class="admin-panel">
-        <h2>@Icon("quote")首页文案</h2>
+        <h2 id="settings-home">@Icon("quote")首页文案</h2>
         <label class="field">
             <span>首页介绍</span>
             <textarea asp-for="Input.HomeSentence" rows="2" maxlength="200"></textarea>
@@ -127,7 +150,7 @@
     </div>
 
     <div class="admin-panel">
-        <h2>@Icon("image")已有附件存储</h2>
+        <h2 id="settings-storage">@Icon("image")已有附件存储</h2>
         <p class="admin-panel-hint">
             此设置仅用于管理已有附件，不影响群晖照片和个人头像。切换存储策略前请先完整同步 <code>uploads</code>。
         </p>
@@ -166,7 +189,7 @@
 
     <div class="admin-panel email-settings">
         <div class="panel-head">
-            <h2>@Icon("mail")邮件通知</h2>
+            <h2 id="settings-email">@Icon("mail")邮件通知</h2>
             <span class="channel-status" data-kind="@(Model.EmailConfigured ? "ok" : "muted")">
                 @(Model.EmailConfigured ? "已就绪" : "未启用或配置不完整")
             </span>
@@ -220,7 +243,7 @@
     @if (Model.CanEditHeartRules)
     {
         <div class="admin-panel">
-            <h2>@Icon("coins")心意规则</h2>
+            <h2 id="settings-hearts">@Icon("coins")心意规则</h2>
 
             <p class="admin-panel-hint">
                 心意用于记录彼此的投入。每项奖励每天最多获得一次，重复记录不会重复累计。
@@ -285,7 +308,7 @@
     }
 
     <div class="admin-panel">
-        <h2>@Icon("message-circle-heart")留言</h2>
+        <h2 id="settings-comments">@Icon("message-circle-heart")留言</h2>
         <label class="field-check">
             <input asp-for="Input.AllowGuestComments" type="checkbox">
             <span>允许访客留言</span>
@@ -295,8 +318,9 @@
             <span>留言必须填邮箱</span>
         </label>
 
-        <div class="form-actions">
-            <button class="btn" type="submit">@Icon("save")保存设置</button>
-        </div>
+    </div>
+    <div class="settings-actions">
+        <span role="status" data-edit-status>各分区统一保存，访问权限单独确认</span>
+        <button class="btn" type="submit">@Icon("save")保存设置</button>
     </div>
 </form>

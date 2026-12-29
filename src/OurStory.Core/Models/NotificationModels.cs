@@ -88,12 +88,14 @@ public sealed record PushDeviceRegistration(
 /// <param name="Name">设备名</param>
 /// <param name="CreatedAt">首次授权时间，站点时区</param>
 /// <param name="LastPushedAt">最近一次收到通知的时间，站点时区；从没收到过为 null</param>
+/// <param name="ShowDetails">该设备允许展示通知详情</param>
 public sealed record PushDeviceCard(
     long Id,
     string Key,
     string Name,
     DateTime CreatedAt,
-    DateTime? LastPushedAt);
+    DateTime? LastPushedAt,
+    bool ShowDetails = false);
 
 /// <summary>
 /// 对方那头准备好了没有

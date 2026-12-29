@@ -17,7 +17,16 @@
     <p class="admin-error">@Icon("circle-alert")@Model.Error</p>
 }
 
-<div class="admin-panel">
+<nav class="module-nav" aria-label="账号分区">
+    <a href="#avatar">我的头像</a>
+    <a href="#password">登录口令</a>
+    @if (Synology.Enabled)
+    {
+        <a href="#synology">群晖绑定</a>
+    }
+    <a href="#accounts">账号信息</a>
+</nav>
+<div class="admin-panel" id="accounts">
     <h2>@Icon("users-round")站点里的两个人</h2>
     <p class="admin-panel-hint">
         权限模型只有这两个账号，其余所有访客都没有后台入口。
@@ -25,7 +34,7 @@
     </p>
 
     <div class="admin-table-wrap">
-        <table class="admin-table">
+        <table class="admin-table module-table">
             <thead>
             <tr><th>登录名</th><th>身份</th><th>页面上的称呼</th><th>最近登录</th></tr>
             </thead>
@@ -33,10 +42,10 @@
             @foreach (var account in Model.Accounts)
             {
                 <tr>
-                    <td>@account.UserName</td>
-                    <td><span class="tag">@(account.Role == UserRole.Boy ? "男主" : "女主")</span></td>
-                    <td>@site.RoleName(account.Role)</td>
-                    <td>@(account.LastLoginAt?.ToLocalTime().ToString("yyyy-MM-dd HH:mm") ?? "还没登录过")</td>
+                    <td data-label="登录名">@account.UserName</td>
+                    <td data-label="身份"><span class="tag">@(account.Role == UserRole.Boy ? "男主" : "女主")</span></td>
+                    <td data-label="页面称呼">@site.RoleName(account.Role)</td>
+                    <td data-label="最近登录">@(account.LastLoginAt?.ToLocalTime().ToString("yyyy-MM-dd HH:mm") ?? "还没登录过")</td>
                 </tr>
             }
             </tbody>
@@ -89,6 +98,7 @@
         }
         <p data-crop-status role="status">保存后，圆形区域里的内容将作为站内头像。</p>
         <div class="form-actions">
+            <button type="button" class="btn btn-ghost" data-avatar-again>重选</button>
             <button type="button" class="btn btn-ghost" data-avatar-cancel>取消</button>
             <button type="button" class="btn" data-avatar-save>@Icon("check")保存头像</button>
         </div>
@@ -96,8 +106,9 @@
     <partial name="_AvatarLink" model="@(site.RoleAvatar(User.Role()))" />
 </section>
 
-<div class="admin-panel">
-    <h2>@Icon("key-round")改口令</h2>
+<div class="admin-panel" id="password">
+    <h2>@Icon("key-round")站点登录口令</h2>
+    <p class="admin-panel-hint">新口令至少 8 位。保存后，所有设备需重新登录本站。群晖密码不受影响。</p>
     <form method="post" asp-page-handler="Password">
         <div class="field-grid">
             <label class="field">
@@ -141,8 +152,10 @@
                     <span>群晖密码</span>
                     <input name="password" type="password" autocomplete="section-synology current-password" required>
                 </label>
+            </div>
+            <div class="binding-verification">
                 <label class="field">
-                    <span>动态验证码（已开启两步验证时填写）</span>
+                    <span>群晖动态验证码（仅开启两步验证时填写）</span>
                     <input name="otp" type="text" inputmode="numeric" autocomplete="one-time-code">
                 </label>
             </div>
@@ -150,11 +163,16 @@
         </form>
         <form method="post" asp-page="/SynologyApi" asp-page-handler="Unbind" class="form-actions" data-synology-unbind hidden
               data-confirm-title="暂停群晖访问？" data-confirm="你和对方都将暂时看不到此账号的日记照片。照片引用会保留，使用同一群晖账号重新登录即可恢复。" data-confirm-ok="暂停访问">
+            <p>暂停后照片引用仍保留，重新登录同一个群晖账号即可恢复。</p>
             <button class="btn btn-ghost" type="submit">暂停访问</button>
         </form>
         <form method="post" asp-page="/SynologyApi" asp-page-handler="Forget" class="form-actions" data-synology-forget hidden
-              data-confirm-title="彻底删除群晖绑定？" data-confirm="日记和草稿中的照片引用将永久失效，重新绑定也无法恢复。群晖原图和共享设置不会改变。临时停用请选择暂停访问。" data-confirm-ok="永久删除绑定">
-            <button class="btn btn-danger" type="submit">彻底删除绑定</button>
+              data-confirm-title="彻底删除群晖绑定？" data-confirm="日记和草稿中的照片引用将永久失效，重新绑定后需要重新选择照片。群晖原图和共享设置不会改变。临时停用请选择暂停访问。" data-confirm-ok="永久删除绑定">
+            <details>
+                <summary>永久删除绑定</summary>
+                <p>日记和草稿中的旧引用会永久失效。再次绑定后，需要重新选择相关照片。群晖原图仍会保留。</p>
+                <button class="btn btn-danger" type="submit">彻底删除绑定</button>
+            </details>
         </form>
     </section>
 }

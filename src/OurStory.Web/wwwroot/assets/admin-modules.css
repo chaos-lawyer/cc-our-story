@@ -1,0 +1,58 @@
+/* 手机端分区、状态与管理表格 */
+.module-nav { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 16px }
+.module-nav a {
+    display: inline-flex; align-items: center; justify-content: center; min-height: 44px;
+    padding: 0 14px; border: 1px solid var(--line); border-radius: 13px; font-size: 14px;
+    background: var(--surface); text-decoration: none; color: var(--ink);
+}
+.module-nav a:hover, .module-nav a:focus-visible { border-color: var(--pink-dark) }
+.site-privacy { margin-bottom: 16px }
+[data-settings-form] h2, .module-nav ~ [id] { scroll-margin-top: 22px }
+.settings-actions {
+    display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;
+    padding: 12px 14px; border: 1px solid var(--line); border-radius: 16px; margin: 16px 0 0;
+    background: var(--surface); color: var(--muted); font-size: 14px;
+}
+.settings-actions span { flex: 1 1 128px; min-width: 0 }
+.module-edit-status { margin-inline-end: auto; color: var(--muted); font-size: 14px }
+.module-edit-status:empty { display: none }
+.backup-latest { font: 500 18px/1.5 var(--sans); font-variant-numeric: tabular-nums; margin-bottom: 8px }
+[data-request-backup] { margin-bottom: 14px }
+.binding-verification { border-block-start: 1px solid var(--line); padding-top: 14px }
+#synology .form-actions { align-items: start; flex-wrap: wrap; justify-content: start }
+#synology .form-actions p { margin: 0; font-size: 14px; color: var(--muted); overflow-wrap: anywhere }
+#synology .form-actions details { width: 100% }
+#synology .form-actions summary { color: var(--danger); cursor: pointer; line-height: 44px }
+#synology .form-actions details button { margin-top: 12px }
+[data-module-edit] .field small { overflow-wrap: anywhere }
+.admin-dialog-text { white-space: pre-line; overflow-wrap: anywhere }
+@media (max-width: 760px) {
+    [data-settings-form] :is(input, textarea, select) { scroll-margin-block: 22px 120px }
+    [data-module-edit] .editor-body > .admin-panel { height: auto; min-height: 0 }
+    [data-module-edit] .field-grid, #synology .field-grid, #password .field-grid { grid-template-columns: minmax(0, 1fr) }
+    [data-module-edit] .form-actions { flex-wrap: wrap }
+    [data-module-edit] .field > span, [data-module-edit] .field small, [data-module-edit] .admin-panel-hint,
+    [data-module-edit] .affinity-seal-panel li, .admin-comment-text, .media-name, .media-meta { font-size: 14px }
+    .module-table, .module-table tbody, .module-table tr { display: block; width: 100% }
+    .module-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+    .module-table tr + tr { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 12px }
+    .module-table td[data-label] {
+        display: grid; grid-template-columns: 5.4em minmax(0, 1fr); justify-items: end;
+        gap: 8px; padding: 5px 0; text-align: right; overflow-wrap: anywhere; border: 0; font-size: 14px;
+    }
+    .module-table td::before { content: attr(data-label); justify-self: start; text-align: left; color: var(--muted) }
+    .admin-comment-head, .admin-comment-meta, .atmosphere-facts, .atmosphere-head { flex-wrap: wrap }
+    .admin-comment-who, .admin-comment-meta > span, .atmosphere-facts dd, .atmosphere-main { min-width: 0; overflow-wrap: anywhere }
+    .admin-comment-meta a, .admin-comment-more, .media-copy, .media-delete, .media-references a { min-height: 44px; font-size: 14px }
+    .media-name { white-space: normal; overflow-wrap: anywhere }
+    .media-meta { flex-wrap: wrap }
+    .media-references li { flex-wrap: wrap; overflow-wrap: anywhere }
+    .media-references a { display: inline-flex; align-items: center }
+    .atmosphere-actions .btn { padding-inline: 5px; white-space: normal }
+    .affinity-answered-panel .answered-question-title { overflow-wrap: anywhere }
+}
+@media (max-width: 760px) and (min-height: 461px) {
+    :root:not(.text-entry) .has-changes .settings-actions {
+        position: sticky; bottom: env(safe-area-inset-bottom, 0px); z-index: 5; box-shadow: var(--shadow-sm)
+    }
+}

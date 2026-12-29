@@ -506,11 +506,11 @@
     .cycle-day-editor-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) }
     .cycle-day-editor-actions .cycle-action { width: 100%; min-width: 0 }
     .cycle-calendar-legend { gap: 10px; padding: 12px 4px 2px }
-    .cycle-calendar-legend-group { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px 4px }
+    .cycle-calendar-legend-group { display: grid; grid-template-columns: repeat(auto-fit, minmax(5.3em, 1fr)); gap: 8px 4px; font-size: 13px }
     .cycle-calendar-legend-group.is-records { padding-top: 10px }
-    .cycle-calendar-legend strong { display: flex; min-width: 0; grid-column: 1 / -1; align-items: center; gap: 8px; font-size: 8px }
+    .cycle-calendar-legend strong { display: flex; min-width: 0; grid-column: 1 / -1; align-items: center; gap: 8px; font-size: inherit }
     .cycle-calendar-legend strong::after { content: ""; height: 1px; flex: 1; background: var(--line) }
-    .cycle-calendar-legend span { min-width: 0; gap: 4px; font-size: 8px; white-space: nowrap }
+    .cycle-calendar-legend span { min-width: 0; gap: 4px; font-size: inherit }
     .cycle-calendar-actions { gap: 8px }
     .cycle-calendar-actions .calendar-today { flex: 1 }
     .cycle-help-content { min-height: 196px }
@@ -534,4 +534,30 @@
     .cycle-dialog-mask { -webkit-backdrop-filter: none; backdrop-filter: none }
     .cycle-ring-value { transition: none }
     .cycle-day-editor { transition: none }
+}
+
+.cycle-discard {
+    max-width: min(90vw, 400px); max-height: 88dvh; padding: 22px; overflow: auto;
+    color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 20px;
+}
+.cycle-discard::backdrop { background: var(--scrim) }
+.cycle-discard form { display: flex; gap: 8px; flex-wrap: wrap }
+.cycle-discard button { flex: 1 auto }
+.cycle-day-feedback { overflow-wrap: anywhere; font-size: 14px }
+.cycle-day-feedback:empty { display: none }
+.cycle-day-feedback a { display: block; text-decoration: underline; line-height: 44px }
+.cycle-day-editor.is-open { max-height: none; scroll-margin-top: calc(var(--mobile-top, 74px) + 12px) }
+.cycle-dialog-card { max-height: calc(100dvh - 40px); overscroll-behavior: contain }
+@media (max-width: 760px) {
+    .cycle-calendar .calendar-day { min-height: 44px; padding-inline: 0 }
+    .cycle-page :is(.cycle-action, .calendar-stepper button, .calendar-stepper select, .calendar-today) { min-height: 44px }
+    .cycle-page .cycle-field :is(input, select, textarea) { font-size: 16px }
+    .cycle-day-editor .cycle-log-module-head small, .cycle-day-editor-head div > span { font-size: 13px }
+    .cycle-page :is(.cycle-disclaimer span, .cycle-agenda-log-meta, .cycle-agenda-log-kinds span,
+        .cycle-agenda-hint, .cycle-agenda-summary, .cycle-agenda-empty, .cycle-agenda > header > p,
+        .cycle-agenda-facts > div, .cycle-dialog-message, .cycle-day-editor-symptoms legend small) { font-size: 13px }
+    .cycle-agenda-log-meta { flex-wrap: wrap }
+    .cycle-page :is(.cycle-agenda-record blockquote, .cycle-timeline-card blockquote, .cycle-agenda-log .cycle-agenda-note) {
+        font-size: 15px; overflow-wrap: anywhere
+    }
 }

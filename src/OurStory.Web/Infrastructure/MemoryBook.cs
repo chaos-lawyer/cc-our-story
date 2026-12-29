@@ -103,11 +103,15 @@ public sealed partial class MemoryBook(OurStoryDbContext db, SiteClock clock, Sy
         var byId = entries.ToDictionary(e => e.Id);
         var photos = Pictures(viewerId).Where(r => query.Any(m => m.Id == r.MomentId));
         if (groupPhotos) {
-            await foreach (var photo in photos.Include(r => r.Binding).OrderBy(r => r.CreatedAt).ThenBy(r => r.Id)
-                .AsAsyncEnumerable().WithCancellation(ct)) {
+            // Pictures 已按发布状态、作者和当前服务器授权。不要为每张照片都加载绑定会话和位置。
+            // 分页仍在按来源归并后进行，确保同图关联的日记完整。
+            var authorized = photos.OrderBy(r => r.CreatedAt).ThenBy(r => r.Id)
+                .Select(r => new { r.Id, r.MomentId, r.BindingId, r.ProtectedPhoto });
+            await foreach (var photo in authorized.AsAsyncEnumerable().WithCancellation(ct)) {
                 if (!byId.TryGetValue(photo.MomentId!.Value, out var entry)) continue;
                 var url = SynologyPictures.Url(photo.Id);
-                entry.Images.Add(new MemoryImage(url, library.PhotoIdentity(photo.Binding, photo) ?? url));
+                var identity = library.PublishedPhotoIdentity(photo.BindingId, photo.Id, photo.ProtectedPhoto);
+                entry.Images.Add(new MemoryImage(url, identity ?? url));
             }
         } else {
             // 日历、首页只需要封面，不解密图库标识。

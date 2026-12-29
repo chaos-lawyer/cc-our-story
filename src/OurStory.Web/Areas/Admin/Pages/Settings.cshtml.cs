@@ -27,8 +27,11 @@ public class SettingsModel(
 
     public Task<bool> IsPrivateAsync() => SiteAccess.IsPrivateAsync(settings, HttpContext.RequestAborted);
 
-    public async Task<IActionResult> OnPostPrivacyAsync([FromForm] bool? makePrivate, CancellationToken ct) {
-        if (!makePrivate.HasValue) return BadRequest();
+    public async Task<IActionResult> OnPostPrivacyAsync(
+        [FromForm] bool? makePrivate,
+        [FromForm] bool confirmed,
+        CancellationToken ct) {
+        if (!makePrivate.HasValue || !confirmed) return BadRequest();
         await settings.SetRawAsync(SiteAccess.PrivacyKey, makePrivate.Value ? "true" : "false", ct);
         return RedirectToPage();
     }

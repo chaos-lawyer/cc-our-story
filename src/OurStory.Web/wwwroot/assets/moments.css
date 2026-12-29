@@ -636,3 +636,48 @@ a.post-nav-item.is-next:hover .post-nav-label .icon { transform: translateX(3px)
     .comment-avatar { width: 34px; height: 34px; font-size: 14px }
     .comment-replies { margin-left: 6px; padding-left: 14px }
 }
+
+.moment-filters { width: min(100%, 920px); margin: 0 auto 20px; font-size: 14px }
+.moment-filters summary { width: fit-content; padding: 12px 0; min-height: 44px; cursor: pointer; color: var(--pink-dark) }
+.moment-filters form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px }
+.moment-filters input, .moment-filters select { font: 16px var(--sans); color: var(--ink); background: var(--surface); border: 1px solid var(--line-strong); border-radius: 12px; height: 44px; padding: 0 8px; width: 130px; max-width: 100% }
+.moment-filters button, .moment-filters a { display: inline-flex; justify-content: center; align-items: center; min-width: 44px; min-height: 44px; padding: 6px 14px; border-radius: 12px; color: var(--pink-dark); cursor: pointer }
+.moment-filters button { background: var(--pink-soft) }
+.moment-card, .moment-content, .post-nav-item { min-width: 0; overflow-wrap: anywhere }
+.moment-article :is(h1,h2,.article-byline,.comment-head,.respond-head,.post-nav-title,.comment-content) { overflow-wrap: anywhere }
+.moment-article .article-body table { display: block; max-width: 100%; overflow-x: auto; border-collapse: collapse }
+.moment-article .article-body :is(td, th) { min-width: 6em; padding: 6px; border: 1px solid var(--line) }
+.moment-article .article-body pre { max-width: 100%; white-space: pre }
+.moment-article .article-body img { height: auto }
+.comment-feedback { color: var(--pink-dark); font-size: 14px; margin: 8px 0 }
+.comment-form :disabled { opacity: .7 }
+.comment, .respond, .moment-entry { scroll-margin-top: calc(var(--mobile-top, 74px) + 12px) }
+@media (max-width: 760px) {
+    .content-page.moments-page, .article-page.moment-article { padding: calc(var(--mobile-top, 54px) + 18px) 16px 44px }
+    .moments-heading, .moment-article article > header { margin-bottom: 20px }
+    .moments-heading > p:first-child { display: none }
+    .moments-heading h1, .article-page.moment-article article > header h1 { font-size: 30px; line-height: 1.35 }
+    .moment-article .article-body { font-size: 17px; line-height: 1.78 }
+    .moment-article .article-body img { margin-block: 18px }
+    .moment-article .article-body .article-figure-frame img { margin: 0 }
+    .moment-article .article-body blockquote { padding-left: 12px; margin-block: 18px }
+    .moments-stats { margin-top: 12px }
+    .moment-entry { grid-template-columns: 17px minmax(0,1fr); margin-bottom: 25px }
+    .moment-content { padding: 16px }
+    .moment-content h2 { font-size: 21px; margin: 10px 0 }
+    .moment-date strong, .moment-date span, .moment-date small { font-size: 13px }
+    .moment-article .article-byline, .respond-head { flex-wrap: wrap; gap: 8px }
+    .write-moment, .comment-action, .back-moments, .cancel-comment-reply, .comment-more summary, .comment-form button { min-height: 44px; min-width: 44px; font-size: 14px }
+    .comment-form input, .comment-form textarea, .article-body .protected input { min-width: 0; font-size: 16px; scroll-margin-bottom: calc(var(--mobile-bottom, 0px) + 72px) }
+    .comment-submit-row button { scroll-margin-bottom: calc(var(--mobile-bottom, 0px) + 10px) }
+    .comment-form textarea { min-height: 90px; height: min(18dvh,160px) }
+    .comment-submit-row small { display: none }
+    .respond.is-inline { padding: 12px }
+    .comment-replies { margin-left: 4px; padding-left: 10px }
+    .comment-content { font-size: 16px; line-height: 1.75 }
+}
+@media (max-width: 360px) {
+    .content-page.moments-page, .article-page.moment-article { padding-inline: 12px }
+    .moment-content { padding: 14px }
+    .moment-filters :is(select,input) { flex: 1 1 100px; min-width: 0 }
+}

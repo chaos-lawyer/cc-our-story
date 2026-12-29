@@ -186,10 +186,22 @@
   const agenda = calendar.querySelector('[data-calendar-agenda]');
   const modeButtons = Array.from(calendar.querySelectorAll('[data-calendar-mode]'));
   const todayKey = calendar.dataset.today;
-  let mode = 'solar';
+  const status = calendar.querySelector('[data-calendar-status]');
+  const previous = calendar.querySelector('[data-calendar-previous]');
+  const next = calendar.querySelector('[data-calendar-next]');
+  const saved = history.state?.anniversaryCalendar;
+  let mode = saved?.mode === 'lunar' ? 'lunar' : 'solar';
   let payload = null;
-  let selectedSolarDate = todayKey;
-  let loading = false;
+  let selectedSolarDate = saved?.date || todayKey;
+  let inflight = null;
+  let steps = 0;
+
+  const remember = () => {
+    // 只保留当前历史条目的浏览位置，不保存纪念日内容。
+    history.replaceState({ ...history.state, anniversaryCalendar: {
+      mode, date: selectedSolarDate, year: payload.year, month: payload.month, leap: payload.leap
+    } }, '');
+  };
 
   const fillYearOptions = (selected, minimum, maximum) => {
     yearSelect.replaceChildren();
@@ -212,6 +224,7 @@
 
   const renderAgenda = (cell) => {
     const records = cell.records || [];
+    remember();
     agendaPanel.classList.toggle('is-today', cell.isToday);
     agendaWeekday.textContent = cell.isToday ? '今天 · ' + cell.weekday : cell.weekday;
     agendaDate.textContent = mode === 'lunar' ? cell.lunarLabel : cell.solarLabel;
@@ -267,6 +280,7 @@
     if (cell.outside) button.classList.add('is-outside');
     if (records.length) button.classList.add('has-records');
     if (cell.isToday) button.classList.add('is-today');
+    button.setAttribute('aria-selected', String(cell.solarDate === selectedSolarDate));
     if (cell.solarDate === selectedSolarDate) button.classList.add('is-selected');
     const dateCopy = document.createElement('span');
     dateCopy.className = 'calendar-day-date';
@@ -299,6 +313,7 @@
     }
 
     button.addEventListener('click', async () => {
+      if (inflight) return;
       selectedSolarDate = cell.solarDate;
       if (cell.outside) {
         await requestMonth(mode === 'lunar'
@@ -307,7 +322,11 @@
         return;
       }
 
-      grid.querySelectorAll('.calendar-day.is-selected').forEach((item) => item.classList.remove('is-selected'));
+      grid.querySelectorAll('.calendar-day.is-selected').forEach((item) => {
+        item.classList.remove('is-selected');
+        item.setAttribute('aria-selected', 'false');
+      });
+      button.setAttribute('aria-selected', 'true');
       button.classList.add('is-selected');
       renderAgenda(cell);
     });
@@ -317,11 +336,7 @@
   const renderCalendar = () => {
     fillYearOptions(payload.year, payload.minimumYear, payload.maximumYear);
     fillMonthOptions(payload.months, payload.monthKey);
-    modeButtons.forEach((button) => {
-      const active = button.dataset.calendarMode === mode;
-      button.classList.toggle('is-active', active);
-      button.setAttribute('aria-pressed', String(active));
-    });
+    showMode();
 
     let selected = payload.cells.find((cell) => cell.solarDate === selectedSolarDate && !cell.outside);
     if (!selected) selected = payload.cells.find((cell) => cell.isToday && !cell.outside);
@@ -334,51 +349,92 @@
     renderAgenda(selected);
   };
 
-  const requestMonth = async (target) => {
-    if (loading) return;
-    loading = true;
+  const showMode = () => {
+    modeButtons.forEach((button) => {
+      const active = button.dataset.calendarMode === mode;
+      button.classList.toggle('is-active', active);
+      button.setAttribute('aria-pressed', String(active));
+    });
+  };
+
+  // 年、月、历法直接指定目标并取消旧请求。连续翻月按服务端相邻月推进，避免跳过农历闰月。
+  const requestMonth = async (target, stepping = false) => {
+    if (!stepping) steps = 0;
+    inflight?.abort();
+    const controller = new AbortController();
+    inflight = controller;
+    const requestedMode = mode;
+    const loadMessage = mode === 'solar' ? '正在加载公历' : '正在加载农历';
+    status.textContent = loadMessage + (target ? target.year + ' 年' + (target.leap ? '闰' : '') + target.month + ' 月…' : '…');
     calendar.setAttribute('aria-busy', 'true');
+    grid.inert = true;
+    showMode();
     const url = new URL(calendar.dataset.calendarUrl, window.location.origin);
     url.searchParams.set('calendar', mode);
-    if (target && target.year) url.searchParams.set('year', target.year);
-    if (target && target.month) url.searchParams.set('month', target.month);
-    if (target && target.leap) url.searchParams.set('leap', 'true');
+    if (target?.year) url.searchParams.set('year', target.year);
+    if (target?.month) url.searchParams.set('month', target.month);
+    if (target?.leap) url.searchParams.set('leap', 'true');
     try {
-      const response = await fetch(url, { headers: { Accept: 'application/json' } });
-      if (!response.ok) throw new Error('HTTP ' + response.status);
-      payload = await response.json();
+      const response = await fetch(url, { headers: { Accept: 'application/json' }, signal: controller.signal });
+      if (!response.ok) throw new Error();
+      const data = await response.json();
+      if (inflight !== controller || data.calendar !== requestedMode) return;
+      if (steps) {
+        const forward = steps > 0;
+        steps += forward ? -1 : 1;
+        return requestMonth(forward ? data.next : data.previous, true);
+      }
+      payload = data;
       renderCalendar();
+      status.textContent = '';
     } catch (_) {
-      agenda.replaceChildren(text('p', 'calendar-agenda-empty', '日历暂时加载失败，请稍后再试。'));
+      if (inflight !== controller) return;
+      if (payload) {
+        mode = payload.calendar;
+        renderCalendar();
+      }
+      const retry = text('button', '', '重新加载');
+      retry.type = 'button';
+      retry.addEventListener('click', () => {
+        mode = requestedMode;
+        requestMonth(target, true);
+      }, { once: true });
+      status.replaceChildren('日历加载失败。' + (payload ? '仍显示上次结果。' : ''), retry);
     } finally {
-      loading = false;
-      calendar.setAttribute('aria-busy', 'false');
+      if (inflight === controller) {
+        inflight = null;
+        grid.inert = false;
+        calendar.setAttribute('aria-busy', 'false');
+        for (const field of [yearSelect, monthSelect, previous, next]) field.disabled = !payload;
+      }
     }
   };
 
-  const selectedCell = () => payload && payload.cells.find((cell) => cell.solarDate === selectedSolarDate);
   modeButtons.forEach((button) => button.addEventListener('click', () => {
     const nextMode = button.dataset.calendarMode;
     if (nextMode === mode) return;
-    const cell = selectedCell();
+    const cell = payload?.cells.find((item) => item.solarDate === selectedSolarDate);
     mode = nextMode;
     requestMonth(cell && mode === 'lunar'
       ? { year: cell.lunarYear, month: cell.lunarMonth, leap: cell.lunarLeap }
-      : cell ? { year: cell.solarYear, month: cell.solarMonth, leap: false } : null);
+      : cell ? { year: cell.solarYear, month: cell.solarMonth } : null);
   }));
-  yearSelect.addEventListener('change', () => {
+  const chooseMonth = () => {
     const key = monthSelect.value.split('-');
     requestMonth({ year: Number(yearSelect.value), month: Number(key[0]), leap: key.length === 2 });
-  });
-  monthSelect.addEventListener('change', () => {
-    const key = monthSelect.value.split('-');
-    requestMonth({ year: Number(yearSelect.value), month: Number(key[0]), leap: key.length === 2 });
-  });
-  calendar.querySelector('[data-calendar-previous]').addEventListener('click', () => requestMonth(payload.previous));
-  calendar.querySelector('[data-calendar-next]').addEventListener('click', () => requestMonth(payload.next));
+  };
+  yearSelect.addEventListener('change', chooseMonth);
+  monthSelect.addEventListener('change', chooseMonth);
+  const step = direction => {
+    if (inflight) steps += direction;
+    else if (payload) requestMonth(direction > 0 ? payload.next : payload.previous);
+  };
+  previous.addEventListener('click', () => step(-1));
+  next.addEventListener('click', () => step(1));
   calendar.querySelector('[data-calendar-today]').addEventListener('click', () => {
     selectedSolarDate = todayKey;
     requestMonth(null);
   });
-  requestMonth(null);
+  for (const field of [yearSelect, monthSelect, previous, next]) field.disabled = true;
+  requestMonth(saved || null);
 }());

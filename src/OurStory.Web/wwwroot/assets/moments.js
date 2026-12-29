@@ -2,13 +2,98 @@
   'use strict';
 
 /* 留言：回复框跟着被回复的那条走，取消后回到最下面 */
-  const respond = document.getElementById('respond');
+  const timeline = document.querySelector('.moment-timeline');
+  if (timeline) {
+    timeline.addEventListener('click', event => {
+      if (event.target.closest('.moment-card')) history.replaceState({ ...history.state, diaryY: scrollY }, '');
+    });
+    window.addEventListener('pageshow', () => {
+      if (!Number.isFinite(history.state?.diaryY)) return;
+      window.scrollTo({ top: history.state.diaryY, behavior: 'instant' });
+      history.replaceState({ ...history.state, diaryY: null }, '');
+    });
+  }
+  const previous = document.querySelector('.moment-article .back-moments');
+  if (previous && document.referrer) {
+    const referrer = new URL(document.referrer);
+    const memories = /^\/memories(?:\/(today|calendar|year|timeline|map))?\/?$/.test(referrer.pathname);
+    if (referrer.origin === location.origin && (memories || referrer.pathname === '/moments')) {
+      previous.href = referrer.pathname + referrer.search;
+      if (memories) previous.lastChild.textContent = '返回回忆';
+      previous.addEventListener('click', event => {
+        const nav = window.navigation;
+        const cameFrom = nav?.entries?.()[nav.currentEntry.index - 1]?.url;
+        if (event.ctrlKey || event.metaKey || event.shiftKey || !cameFrom) return;
+        const url = new URL(cameFrom);
+        if (url.origin !== location.origin || url.pathname !== referrer.pathname || url.search !== referrer.search) return;
+        event.preventDefault();
+        history.back();
+      });
+    }
+  }
+  const respond = document.querySelector('.moment-article > .comments > #respond');
   if (respond) {
     const parentInput = respond.querySelector('input[name="replyTo"]');
     const title = respond.querySelector('[data-respond-title]');
     const cancel = respond.querySelector('.cancel-comment-reply');
     const textarea = respond.querySelector('textarea');
-    const defaultTitle = title ? title.textContent : '';
+    const defaultTitle = '写下想说的话';
+    const form = respond.querySelector('form');
+    const submit = form.querySelector('[type=submit]');
+    const feedback = form.querySelector('[data-comment-feedback]');
+    let posting = false, uncertain = false;
+    const keepVisible = () => {
+      if (document.activeElement !== textarea) return;
+      textarea.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+      if (window.visualViewport?.height > 280) submit.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+    };
+    window.visualViewport?.addEventListener('resize', keepVisible);
+    form.addEventListener('submit', async event => {
+      event.preventDefault();
+      if (posting || event.isComposing || new URL(form.action).origin !== location.origin) return;
+      if (!navigator.onLine) {
+        feedback.hidden = false;
+        feedback.textContent = '网络已断开，输入已保留在本页。';
+        return;
+      }
+      if (uncertain && !confirm('上次留言未确认。请先在另一窗口查看是否已送达，确认仍要重新提交吗？')) return;
+      const body = new FormData(form);
+      const fields = [...form.querySelectorAll('textarea, input:not([type=hidden]), button')];
+      posting = true;
+      fields.forEach(field => { field.disabled = true; });
+      feedback.hidden = false;
+      feedback.textContent = '正在发送留言…';
+      const abort = new AbortController();
+      const timer = setTimeout(() => abort.abort(), 30000);
+      try {
+        const result = await fetch(form.action, {
+          method: 'POST', body, signal: abort.signal, redirect: 'error', headers: { Accept: 'application/json' }
+        });
+        const data = await result.json();
+        if (!result.ok || !Number.isInteger(data.id)) {
+          if (!data.error) throw new Error();
+          uncertain = false;
+          feedback.textContent = data.error;
+          return;
+        }
+        textarea.value = '';
+        feedback.textContent = '留言已发送。';
+        const url = new URL(location.href);
+        url.searchParams.delete('replyTo');
+        url.hash = 'comment-' + data.id;
+        if (url.pathname + url.search === location.pathname + location.search) {
+          history.replaceState({ ...history.state }, '', url);
+          location.reload();
+        } else location.replace(url);
+      } catch {
+        uncertain = true;
+        feedback.textContent = '发送结果未确认，输入已保留。请先查看留言，避免重复发送。';
+      } finally {
+        clearTimeout(timer);
+        posting = false;
+        fields.forEach(field => { field.disabled = false; });
+      }
+    });
     // 表单原来待的地方，取消回复时按它放回去
     const home = document.createComment('respond');
     respond.parentNode.insertBefore(home, respond);
@@ -38,6 +123,7 @@
         const item = link.closest('.comment');
         if (!item) return;
         event.preventDefault();
+        if (posting) return;
         replyTo(item, link.dataset.replyName || '');
         if (textarea) textarea.focus({ preventScroll: true });
         respond.scrollIntoView({ block: 'nearest' });
@@ -47,7 +133,7 @@
     if (cancel) {
       cancel.addEventListener('click', (event) => {
         event.preventDefault();
-        reset();
+        if (!posting) reset();
       });
     }
 

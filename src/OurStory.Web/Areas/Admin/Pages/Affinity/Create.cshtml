@@ -8,7 +8,7 @@
     ViewData["BackText"] = "返回封存记录";
 }
 
-<form method="post" data-dirty-guard data-affinity-question-editor>
+<form method="post" data-dirty-guard data-module-edit data-affinity-question-editor>
     @if (!string.IsNullOrWhiteSpace(Model.Error))
     {
         <p class="admin-error">@Icon("circle-alert")@Model.Error</p>
@@ -22,7 +22,7 @@
 
                 <label class="field">
                     <span>题目</span>
-                    <textarea asp-for="Input.Text" rows="5" maxlength="300" required autofocus
+                    <textarea asp-for="Input.Text" rows="5" maxlength="300" required
                               placeholder="如果今晚突然空出三个小时，你最想和 TA 做什么？"></textarea>
                     <small>使用双方都容易理解的表述，避免答案存在明显对错。</small>
                 </label>
@@ -75,7 +75,7 @@
                     <li>每道题只会成为一次每日题</li>
                 </ul>
                 <div class="form-actions">
-                    <button class="btn" type="submit">@Icon("lock")确认并封存</button>
+                    <button class="btn" type="submit">@Icon("lock")检查并封存</button>
                 </div>
             </div>
         </div>

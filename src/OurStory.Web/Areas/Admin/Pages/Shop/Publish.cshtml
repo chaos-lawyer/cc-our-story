@@ -7,7 +7,7 @@
     ViewData["BackUrl"] = "/admin/shop";
 }
 
-<form method="post" data-dirty-guard data-shop-form>
+<form method="post" data-dirty-guard data-module-edit data-shop-form>
     @if (!string.IsNullOrEmpty(Model.Error))
     {
         <p class="admin-error">

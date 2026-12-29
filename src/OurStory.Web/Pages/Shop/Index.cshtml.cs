@@ -81,7 +81,9 @@ public class IndexModel(
 
         var result = await shop.PurchaseAsync(id, buyerId, cancellationToken);
         TempData[result.Success ? "Flash" : "ShopError"] = result.Message;
-        return Redirect(FilterUrl(ParseSeller(seller)));
+        var target = FilterUrl(ParseSeller(seller));
+        if (Request.Headers["X-Requested-With"] == "XMLHttpRequest") return new JsonResult(new { target });
+        return Redirect(target);
     }
 
     /// <summary>

@@ -1,19 +1,21 @@
 @page "/admin/moments"
 @model OurStory.Web.Areas.Admin.Pages.Moments.IndexModel
 @inject ISettingsService SettingsService
+@inject AssetVersionProvider Assets
 @{
 	ViewData["ActiveMenu"] = "moments";
 	ViewData["Eyebrow"] = "MOMENTS";
 	ViewData["Title"] = "点点滴滴";
 
 	var site = await SettingsService.GetAsync();
-	var pager = new PaginationModel(Model.Items.Page, Model.Items.TotalPages, "/admin/moments");
+	var pager = new PaginationModel(Model.Items.Page, Model.Items.TotalPages, Model.DraftsOnly ? "/admin/moments?filter=drafts" : "/admin/moments");
 }
+<link rel="stylesheet" href="@Assets.Url("assets/editor-mobile.css")">
 @if (Model.Drafts.Count > 0)
 {
-    <section class="admin-panel">
-        <h2>@Icon("pen-line")继续写</h2>
-        <p class="admin-panel-hint">自动保存的副本只有你能看见。打开副本后，点保存才会更新正式记录。</p>
+    <section class="admin-panel" id="copies">
+        <h2>@Icon("pen-line")继续写 · @Model.Drafts.Count 份私人副本</h2>
+        <p class="admin-panel-hint">只有你能看到。保存草稿或确认发布后，对应的私人副本会自动移除。</p>
         @foreach (var draft in Model.Drafts)
         {
             <article class="admin-moment-item">
@@ -23,21 +25,28 @@
                 </div>
                 <div class="form-actions">
                     <a class="btn btn-ghost" href="@draft.Url">继续写</a>
-                    <form method="post" asp-page-handler="Discard" data-confirm="只丢弃这份编辑副本，原记录和群晖照片都将保留。" data-confirm-ok="丢弃">
-                        <input type="hidden" name="draftId" value="@draft.Id">
-                        <input type="hidden" name="revision" value="@draft.Revision">
-                        <button type="submit" class="btn btn-ghost">丢弃</button>
-                    </form>
+                    <details class="copy-options">
+                        <summary>更多</summary>
+                        <form method="post" asp-page-handler="Discard" data-confirm="只丢弃这份编辑副本，原记录和群晖照片都将保留。" data-confirm-ok="丢弃">
+                            <input type="hidden" name="draftId" value="@draft.Id">
+                            <input type="hidden" name="revision" value="@draft.Revision">
+                            <noscript>
+                                <label class="field-check"><input type="checkbox" required>确认丢弃这份私人副本</label>
+                            </noscript>
+                            <button type="submit" class="btn btn-ghost">丢弃</button>
+                        </form>
+                    </details>
                 </div>
             </article>
         }
     </section>
 }
 <div class="admin-panel">
-	<div class="admin-toolbar">
-		<p class="admin-panel-hint" style="margin:0">一共 @Model.Items.TotalCount 条记录。</p>
-		<a class="btn" href="/admin/moments/edit">@Icon("plus")写一条</a>
-	</div>
+    <div class="admin-toolbar write-index">
+        <span class="admin-panel-hint">@(Model.DraftsOnly ? "我的草稿" : "正式记录") · @Model.Items.TotalCount 条</span>
+        <a class="btn btn-ghost" href="@(Model.DraftsOnly ? "/admin/moments" : "/admin/moments?filter=drafts")">@(Model.DraftsOnly ? "全部记录" : "我的草稿")</a>
+        <a class="btn" href="/admin/moments/edit">@Icon("plus")写一条</a>
+    </div>
 
 	@if (Model.Items.Items.Count > 0)
 	{
@@ -87,6 +96,6 @@
 	}
 	else
 	{
-		<p class="admin-empty">还没有任何记录。</p>
+		<p class="admin-empty">@(Model.DraftsOnly ? "暂无正式草稿。" : "还没有任何记录。")</p>
 	}
 </div>

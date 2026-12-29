@@ -7,10 +7,10 @@
     ViewData["Title"] = Model.IsNew ? "添加纪念日" : "编辑纪念日";
     ViewData["BackUrl"] = "/admin/anniversaries";
 }
-<form method="post" data-dirty-guard>
+<form method="post" data-dirty-guard data-module-edit>
     @if (!ViewData.ModelState.IsValid)
     {
-        <p class="admin-error">@Icon("circle-alert")@Html.Raw(string.Join("；", ViewData.ModelState.Values.SelectMany(state => state.Errors).Select(error => error.ErrorMessage)))</p>
+        <p class="admin-error" role="alert">@Icon("circle-alert")@string.Join("；", ViewData.ModelState.Values.SelectMany(state => state.Errors).Select(error => error.ErrorMessage))</p>
     }
 
     <div class="editor-layout anniversary-editor-layout">
@@ -18,7 +18,7 @@
             <div class="admin-panel">
                 <label class="field">
                     <span>纪念日名称</span>
-                    <input asp-for="Input.Title" type="text" maxlength="80" required autofocus placeholder="例如：第一次见面的日子">
+                    <input asp-for="Input.Title" type="text" maxlength="80" required placeholder="例如：第一次见面的日子">
                 </label>
 
                 <partial name="_MarkdownImageEditor" model="@(new MarkdownEditorModel(

@@ -16,6 +16,7 @@ namespace OurStory.Web.Areas.Admin.Pages.Moments;
 /// 表示 IndexModel
 /// </summary>
 public class IndexModel(IMomentService moments, SiteClock clock, EditorDrafts drafts) : PageModel {
+    public bool DraftsOnly { get; private set; }
     public IReadOnlyList<DraftSummary> Drafts { get; private set; } = [];
 
     public async Task<IActionResult> OnPostDiscardAsync(Guid draftId, int revision, CancellationToken ct) {
@@ -48,8 +49,9 @@ public class IndexModel(IMomentService moments, SiteClock clock, EditorDrafts dr
         PageNumber = Request.PageNumber();
 
         // 这一页管的是全站的记录，两个人的都列出来
-        if (PageNumber == 1 && User.UserId() is { } userId) Drafts = await drafts.ListAsync(userId, cancellationToken);
-        Items = await moments.ListForAdminAsync(PageNumber, PageSize, cancellationToken: cancellationToken, viewerId: User.UserId());
+        DraftsOnly = Request.Query["filter"] == "drafts";
+        if (!DraftsOnly && PageNumber == 1 && User.UserId() is { } userId) Drafts = await drafts.ListAsync(userId, cancellationToken);
+        Items = await moments.ListForAdminAsync(PageNumber, PageSize, cancellationToken: cancellationToken, viewerId: User.UserId(), draftsOnly: DraftsOnly);
     }
 
     /// <summary>

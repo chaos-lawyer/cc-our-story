@@ -361,7 +361,7 @@ public sealed partial class SynologyPhotosClient(HttpClient client, IMemoryCache
             throw code switch {
                 106 or 107 or 119 or 150 => new SynologyException(Expired, expired: true),
                 102 or 103 or 104 => new SynologyException("请确认已安装兼容的 Synology Photos 套件。"),
-                105 or 160 or 402 => new SynologyException("此群晖账号没有访问权限。"),
+                105 or 160 or 402 => new SynologyException("此群晖账号没有访问权限。", denied: true),
                 403 or 406 when method == "login" => new SynologyException("请输入群晖两步验证的动态验证码。"),
                 404 when method == "login" => new SynologyException("群晖动态验证码无效，请重新输入。"),
                 400 or 401 when method == "login" => new SynologyException("群晖账号或密码错误，或账号已停用。"),

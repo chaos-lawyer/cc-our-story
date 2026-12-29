@@ -715,3 +715,88 @@ button.heart.is-capped > .icon { animation: none }
     .heart-spark { display: none }
     .miss-count strong.is-bumped, .guest-count strong.is-bumped, .board-grid strong.is-bumped { animation: none }
 }
+
+/* 手机首页把日记和最近一次约定放到头像下方。 */
+.home-hero h1 span { display: inline-block; white-space: nowrap }
+.home-hero h1 .home-title-lead { color: inherit; font-style: inherit; margin-left: 0 }
+.heart-summary { display: none }
+.home-links { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,285px),1fr)); gap: 14px; margin-bottom: 36px }
+.home-links:not(:has(a)) { display: none }
+.home-links > a, .home-pins a { display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 58px; padding: 12px 16px; border: 1px solid var(--line); border-radius: 17px; background: var(--surface-soft); font-size: 15px }
+.home-links > a > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.home-links > a > .icon { font-size: 20px; color: var(--pink-dark) }
+.home-links > a strong { display: flex; align-items: center; flex: none; gap: 4px; margin-left: auto; color: var(--pink-dark); font-size: 14px }
+.home-pins:not([hidden]) { display: flex; gap: 9px }
+.home-pins a { flex: 1; justify-content: center; background: var(--pink-softer); color: var(--pink-dark) }
+.choose-pins { margin-top: 14px }
+.choose-pins summary { display: list-item; padding: 12px 6px; font-size: 15px; cursor: pointer }
+.choose-pins p { font-size: 13px; color: var(--muted); margin: 0 6px }
+.choose-pins div { display: grid; grid-template-columns: 1fr 1fr }
+.choose-pins label { min-height: 44px; display: flex; align-items: center; gap: 6px; font-size: 14px }
+.choose-pins input { accent-color: var(--pink-dark); width: 18px; height: 18px }
+@media (max-width:760px) {
+    .home-hero { min-height: 0; background: linear-gradient(transparent 68%,var(--paper)),var(--hero-bg) }
+    .home-hero::before, .home-hero::after { pointer-events: none }
+    .hero-content { padding: 76px var(--gutter) 12px }
+    .kicker { display: none }
+    .home-hero h1 { font-size: clamp(32px, 9.6vw, 46px); line-height: 1.32; margin: 4px 0 10px; letter-spacing: -.025em }
+    .home-hero h1 span { margin-left: .1em }
+    .subtitle { font-size: 14px; max-width: 29em; margin: auto; overflow-wrap: anywhere; line-height: 1.7 }
+    .couple { margin: 40px auto 22px; gap: 7px; max-width: 440px; align-items: flex-start }
+    .person { gap: 10px; align-items: center }
+    .person > div { max-width: 100% }
+    .person h2 { overflow-wrap: anywhere; font-size: 18px; line-height: 1.4; margin: 0 0 5px }
+    .person p { display: none }
+    .avatar { flex-basis: clamp(76px,21vw,96px); height: clamp(76px,21vw,96px); width: clamp(76px,21vw,96px) }
+    .avatar span { font-size: 30px }
+    .love-mark { margin-top: 13px; flex-basis: 82px; width: 82px }
+    .love-mark > span:not(.guest-count) { display: none }
+    .heart-feedback.is-hint { color: var(--muted); font-size: 11px; padding: 4px 8px; top: -44px }
+    .heart-feedback:not(.is-hint) { top: -44px; font-size: 12px }
+    .miss-count, .love-mark > .guest-count { font-size: 12px; margin-top: 0; padding: 4px 6px }
+    .together { border-radius: 19px; padding: 15px 15px 8px; background: var(--surface); box-shadow: var(--shadow-sm) }
+    .together::before, .together::after { display:none }
+    .together > .together-letter { margin-bottom: 6px; font-size: 13px; line-height: 1.55; overflow-wrap: anywhere }
+    .has-js .heart-summary { display: flex; justify-content: space-between; gap: 4px; flex-wrap: wrap; align-items: center; width: 100%; cursor: pointer; min-height: 48px; padding: 0; font-size: 14px }
+    .heart-summary strong { font: 600 29px Georgia,serif; color: var(--pink-dark); margin: 0 2px }
+    .heart-summary > span:last-child { font-size: 13px; color: var(--muted) }
+    .heart-summary[aria-expanded=true] .icon { transform: rotate(180deg) }
+    .has-js .heart-summary[aria-expanded=false] + #heart-details { display: none }
+    #heart-details { padding: 10px 0 8px }
+    .timer { gap: 4px; flex-wrap: wrap }
+    .timer strong { font-size: clamp(20px,5.8vw,26px) }
+    .timer span { font-size: 11px }
+    .together small { font-size: 12px }
+    .feature-section { display: flex; flex-direction: column; padding: 8px var(--gutter) 46px; gap: 27px }
+    .home-links { order: -3; gap: 9px; margin-bottom: 0 }
+    .recent-moments { margin-top: 0 }
+    [aria-labelledby=recent-moments-title] { order: -2 }
+    [aria-labelledby=on-this-day] { order: -1 }
+    .feature-section > .section-title, .recent-moments .section-title { display:flex; gap:8px; align-items:center; margin: 0 0 8px }
+    .feature-section > .section-title { margin-bottom:-17px }
+    .section-title h2 { font-size: 23px; font-weight: 600 }
+    .section-title p, .feature-section > .section-title > span { display:none }
+    .section-more { margin:0; min-height:44px; display:inline-flex; font-size:14px }
+    .feature-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px }
+    .feature-card { min-height: 0; padding: 15px 13px; border-radius: 19px }
+    .feature-card h3 { margin: 13px 0 5px; font-size: 18px; font-weight: 600 }
+    .feature-card > p, .card-top small, .feature-card[data-feature], .card-arrow { display:none }
+    .card-bottom { position: static }
+    .card-bottom span { font-size: 13px; line-height: 1.55; overflow-wrap: anywhere }
+    .feature-icon { width:36px; height:36px; font-size:18px }
+    .daily-note { margin: 0; padding: 27px 10px }
+    .daily-note small { font-size: 12px }
+    .recent-grid { gap:12px }
+    .recent-card { display: grid; grid-template-columns: minmax(78px,30%) minmax(0,1fr); align-items: stretch; min-height: 124px; border-radius: 18px }
+    .recent-cover { height: 100%; min-height: 114px; aspect-ratio: auto }
+    .recent-body { padding: 14px; min-width:0 }
+    .recent-meta { font-size: 12px; flex-wrap:wrap }
+    .recent-body > strong { font-size: 17px; margin: 7px 0 }
+    .recent-excerpt { font-size: 14px; overflow-wrap: anywhere }
+}
+@media (max-width:360px) {
+    .couple { gap: 2px }
+    .hero-content { padding-top: 64px }
+    .heart-feedback.is-hint { font-size: 10px }
+    .board-grid { grid-template-columns: repeat(2,1fr) }
+}

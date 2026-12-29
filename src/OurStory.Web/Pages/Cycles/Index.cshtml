@@ -265,13 +265,21 @@
                     </header>
                     <div data-agenda-body></div>
                     <footer>
-                        <button class="cycle-action is-primary" type="button" data-agenda-edit
+                        <button class="cycle-action is-primary" type="button" hidden data-agenda-edit
                                 aria-expanded="false" aria-controls="cycle-day-editor">@Icon("pen-line")补充这一天</button>
                     </footer>
                 </aside>
             </div>
 
             @* 每日补充表单在日历底部展开，字段值由脚本根据当前选中日期填充。 *@
+            <dialog class="cycle-discard" aria-labelledby="cycle-discard-title" data-day-discard>
+                <h3 id="cycle-discard-title">补充内容还没保存</h3>
+                <p>离开后，这次填写的内容会丢失。</p>
+                <form method="dialog">
+                    <button class="cycle-action is-primary" value="keep" autofocus>继续填写</button>
+                    <button class="cycle-action" value="discard">放弃并离开</button>
+                </form>
+            </dialog>
             <section class="cycle-day-editor" id="cycle-day-editor" data-day-editor hidden
                      tabindex="-1" aria-labelledby="day-editor-title">
                 <header class="cycle-day-editor-head">
@@ -283,7 +291,7 @@
                     </div>
                 </header>
 
-                <form method="post" asp-page-handler="Day" class="cycle-form cycle-day-editor-form">
+                <form method="post" asp-page-handler="Day" autocomplete="off" class="cycle-form cycle-day-editor-form">
                     <input type="hidden" name="date" data-day-date value="">
 
                     <section class="cycle-log-module is-wide is-period" data-log-module aria-labelledby="day-editor-period-title">
@@ -431,6 +439,7 @@
                         </div>
                     </section>
 
+                    <div class="is-wide cycle-day-feedback" role="status" data-day-status></div>
                     <div class="cycle-day-editor-actions is-wide">
                         <button class="cycle-action" type="button" data-day-editor-cancel>取消</button>
                         <button class="cycle-action is-primary" type="submit">添加记录</button>

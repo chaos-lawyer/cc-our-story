@@ -14,6 +14,7 @@
     dialog.setAttribute('aria-hidden', 'true');
     if (activeDialog === dialog) activeDialog = null;
     if (!document.querySelector('.cycle-dialog.is-open')) document.body.classList.remove('modal-open');
+    window.storyLayers?.close(dialog);
     if (dialogTrigger) dialogTrigger.focus();
   }
 
@@ -26,6 +27,7 @@
     dialog.classList.add('is-open');
     dialog.setAttribute('aria-hidden', 'false');
     document.body.classList.add('modal-open');
+    window.storyLayers?.open(dialog, function () { closeDialog(dialog); }, trigger);
     var target = dialog.querySelector('[data-dialog-autofocus]')
       || dialog.querySelector('input:not([type="hidden"]):not([type="radio"]):not([type="checkbox"]), textarea, button:not([data-cycle-close])');
     if (target) window.setTimeout(function () { target.focus(); }, 20);
@@ -61,9 +63,9 @@
   });
 
   document.addEventListener('keydown', function (event) {
-    if (event.key !== 'Escape') return;
+    if (event.key !== 'Escape' || event.defaultPrevented || discard?.open || (window.storyLayers && activeDialog)) return;
     if (activeDialog) closeDialog(activeDialog);
-    else if (editor && !editor.hidden) closeDayEditor(true);
+    else if (editor && !editor.hidden) leaveDay(function () { closeDayEditor(true); });
   });
 
   document.querySelectorAll('.cycle-form').forEach(function (form) {
@@ -82,7 +84,12 @@
 
   document.querySelectorAll('.cycle-page form').forEach(function (form) {
     form.addEventListener('submit', function (event) {
-      if (event.defaultPrevented) return;
+      if (event.defaultPrevented || form.closest('[data-day-editor], [data-day-discard]')) return;
+      if (dayDirty || daySending) {
+        event.preventDefault();
+        leaveDay(function () { closeDayEditor(false); form.requestSubmit(); });
+        return;
+      }
       var button = form.querySelector('button[type="submit"]');
       if (!button || !form.checkValidity()) return;
       window.setTimeout(function () { button.disabled = true; }, 0);
@@ -389,10 +396,8 @@
         loadMonth(jump.getFullYear(), jump.getMonth() + 1, day.date);
         return;
       }
-      renderAgenda(day);
-    });
-    button.addEventListener('dblclick', function () {
-      if (day.inMonth && !day.isFuture) openDayEditor(day);
+      if (selected?.date === day.date) return;
+      leaveDay(function () { renderAgenda(day); });
     });
     return button;
   }
@@ -412,8 +417,21 @@
     if (pick) renderAgenda(pick);
   }
 
-  async function loadMonth(year, month, preferred) {
+  function loadMonth(year, month, preferred) {
+    if (currentData) {
+      yearSelect.value = currentData.year;
+      monthSelect.value = currentData.month;
+    }
+    leaveDay(function () {
+      closeDayEditor(false);
+      fetchMonth(year, month, preferred);
+    });
+  }
+
+  async function fetchMonth(year, month, preferred) {
     var own = ++requestNumber;
+    grid.inert = true;
+    agendaEdit.disabled = true;
     calendar.setAttribute('aria-busy', 'true');
     try {
       var url = new URL(endpoint, window.location.href);
@@ -426,19 +444,69 @@
       render(data, preferred || (selected && selected.date));
     } catch (error) {
       if (own !== requestNumber) return;
-      agendaBody.replaceChildren(element('p', 'cycle-agenda-empty', '日历加载失败，请稍后重试。'));
+      var retry = element('button', 'cycle-action', '重新加载');
+      retry.type = 'button';
+      retry.addEventListener('click', function () { loadMonth(year, month, preferred); });
+      agendaBody.replaceChildren(element('p', 'cycle-agenda-empty', '日历加载失败。'), retry);
       agendaDate.textContent = '日历暂时无法加载';
       agendaWeekday.textContent = '';
       agendaPhase.replaceChildren();
       agendaEdit.hidden = true;
     } finally {
-      if (own === requestNumber) calendar.removeAttribute('aria-busy');
+      if (own === requestNumber) {
+        calendar.removeAttribute('aria-busy');
+        grid.inert = false;
+        agendaEdit.disabled = false;
+      }
     }
   }
 
   /* ------------------------------------------------------- 补充某一天 */
 
   var editor = calendar.querySelector('[data-day-editor]');
+  var formDay = editor.querySelector('form');
+  var discard = calendar.querySelector('[data-day-discard]');
+  var dayStatus = editor.querySelector('[data-day-status]');
+  var dayDirty = false;
+  var daySending = false;
+  var onDiscard = null;
+
+  function protectInput(event) {
+    if (!dayDirty && !daySending) return;
+    event.preventDefault();
+    event.returnValue = true;
+  }
+
+  function markDayDirty() {
+    dayDirty = true;
+    window.addEventListener('beforeunload', protectInput);
+  }
+
+  function clearDayDirty() {
+    dayDirty = false;
+    window.removeEventListener('beforeunload', protectInput);
+  }
+
+  formDay.addEventListener('input', markDayDirty);
+  formDay.addEventListener('change', markDayDirty);
+  function leaveDay(action) {
+    if (daySending || discard.open) return;
+    if (!dayDirty) return action();
+    onDiscard = action;
+    discard.returnValue = 'keep';
+    var trigger = document.activeElement;
+    discard.showModal();
+    window.storyLayers?.open(discard, function () { discard.close('keep'); }, trigger);
+  }
+  discard.addEventListener('close', function () {
+    window.storyLayers?.close(discard);
+    var pending = onDiscard;
+    onDiscard = null;
+    if (discard.returnValue !== 'discard' || !pending) return;
+    clearDayDirty();
+    pending();
+  });
+
   var editorCloseTimer = null;
   var editorCloseDelay = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 240;
 
@@ -478,6 +546,7 @@
     }
     var form = editor.querySelector('form');
     form.reset();
+    dayStatus.replaceChildren();
 
     form.querySelector('[data-day-date]').value = day.date;
     editor.querySelector('[data-day-title]').textContent = '补充 ' + fullDate(day.date);
@@ -491,7 +560,7 @@
     agendaEdit.setAttribute('aria-expanded', 'true');
     window.requestAnimationFrame(function () {
       editor.classList.add('is-open');
-      editor.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      editor.scrollIntoView({ behavior: editorCloseDelay ? 'smooth' : 'auto', block: 'nearest' });
       editor.focus({ preventScroll: true });
     });
   }
@@ -510,12 +579,14 @@
 
   agendaEdit.addEventListener('click', function () {
     if (!selected) return;
-    if (editor.classList.contains('is-open')) closeDayEditor(true);
-    else openDayEditor(selected);
+    if (editor.classList.contains('is-open')) {
+      editor.scrollIntoView({ block: 'start' });
+      editor.focus({ preventScroll: true });
+    } else openDayEditor(selected);
   });
 
   editor.querySelectorAll('[data-day-editor-cancel]').forEach(function (button) {
-    button.addEventListener('click', function () { closeDayEditor(true); });
+    button.addEventListener('click', function () { leaveDay(function () { closeDayEditor(true); }); });
   });
 
   editor.querySelector('[data-primary-symptom]').addEventListener('change', function (event) {
@@ -529,8 +600,47 @@
     });
   });
 
-  editor.querySelector('form').addEventListener('submit', function (event) {
-    if (!event.defaultPrevented && event.currentTarget.checkValidity()) closeDayEditor(false);
+  formDay.addEventListener('submit', async function (event) {
+    event.preventDefault();
+    if (daySending || !selected || selected.date !== formDay.querySelector('[data-day-date]').value) return;
+    var body = new FormData(formDay);
+    var date = parseDate(selected.date);
+    var check = '/cycles?year=' + date.getFullYear() + '&month=' + (date.getMonth() + 1);
+    daySending = true;
+    markDayDirty();
+    dayStatus.textContent = '正在添加记录…';
+    formDay.inert = true;
+    var controller = new AbortController();
+    var timer = setTimeout(function () { controller.abort(); }, 25000);
+    try {
+      var response = await fetch(formDay.action, {
+        method: 'POST', body: body, redirect: 'error', signal: controller.signal,
+        headers: { 'X-Requested-With': 'XMLHttpRequest' }
+      });
+      if (!response.ok) throw new Error();
+      var result = await response.json();
+      if (!result.saved) {
+        dayStatus.textContent = result.message;
+        return;
+      }
+      clearDayDirty();
+      daySending = false;
+      closeDayEditor(false);
+      formDay.reset();
+      agendaBody.replaceChildren(element('p', 'cycle-agenda-empty', result.message));
+      await fetchMonth(date.getFullYear(), date.getMonth() + 1, selected.date);
+      agendaPanel.scrollIntoView({ block: 'nearest' });
+    } catch (_) {
+      var link = element('a', '', '打开日历核对');
+      link.href = check;
+      link.target = '_blank';
+      link.rel = 'noopener';
+      dayStatus.replaceChildren('尚未确认保存结果。请先核对当天是否已有这条记录，再决定是否重试。', link);
+    } finally {
+      clearTimeout(timer);
+      daySending = false;
+      formDay.inert = false;
+    }
   });
 
   /* -------------------------------------------------------------- 切月 */

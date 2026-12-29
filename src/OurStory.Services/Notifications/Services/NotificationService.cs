@@ -103,6 +103,8 @@ internal sealed class NotificationService(
             _ = db.PushDevices.Add(device);
         }
 
+        // 共享设备更换账号时，不能继承上一位用户的锁屏偏好。
+        if (device.UserId != userId) device.ShowDetails = false;
         device.UserId = userId;
         device.DeviceKey = key.Length > 0 ? key : Guid.NewGuid().ToString("n");
         device.Endpoint = endpoint;
@@ -114,6 +116,14 @@ internal sealed class NotificationService(
 
         _ = await db.SaveChangesAsync(cancellationToken);
         return device;
+    }
+
+    public async Task<bool> SetDevicePreviewAsync(int userId, long deviceId, bool showDetails, CancellationToken ct = default) {
+        var device = await db.PushDevices.SingleOrDefaultAsync(d => d.Id == deviceId && d.UserId == userId, ct);
+        if (device == null) return false;
+        device.ShowDetails = showDetails;
+        await db.SaveChangesAsync(ct);
+        return true;
     }
 
     public async Task<bool> RemoveDeviceAsync(int userId, string endpoint, CancellationToken cancellationToken = default) {
@@ -162,7 +172,8 @@ internal sealed class NotificationService(
             device.DeviceKey,
             device.DeviceName,
             clock.ToLocal(device.CreatedAt),
-            device.LastPushedAt is { } pushed ? clock.ToLocal(pushed) : null))];
+            device.LastPushedAt is { } pushed ? clock.ToLocal(pushed) : null,
+            device.ShowDetails))];
     }
 
     public async Task<PartnerReadiness> GetPartnerReadinessAsync(int userId, CancellationToken cancellationToken = default) {

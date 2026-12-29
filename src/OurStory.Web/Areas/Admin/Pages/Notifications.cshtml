@@ -11,9 +11,9 @@
    data-push 是脚本认这块内容的记号 *@
 <div class="admin-panel" data-push>
     <div class="panel-head">
-        <h2>@Icon("bell-ring")当前设备 Web Push<span class="push-spinner" data-push-busy hidden aria-hidden="true"></span></h2>
+        <h2>@Icon("bell-ring")本机通知<span class="push-spinner" data-push-busy hidden aria-hidden="true"></span></h2>
 
-        <button class="push-switch" type="button" role="switch" aria-checked="false"
+        <button class="push-switch" type="button" role="switch" aria-label="本机通知" aria-checked="false"
                 data-push-toggle data-state="busy" disabled>
             <span class="push-switch-label" data-push-label>正在检测</span>
             <span class="push-switch-track"><span class="push-switch-thumb"></span></span>
@@ -30,12 +30,19 @@
         <p class="admin-error">@Icon("circle-alert")通知服务尚未完成配置，请联系站点管理员检查启动日志。</p>
     }
 
-    <p class="push-status" data-push-status>正在检测当前设备的通知状态……</p>
+    <details class="install-help">
+        <summary>添加到手机主屏幕</summary>
+        <p>在 iPhone 或 iPad 上，打开 Safari 的分享菜单，选择「添加到主屏幕」，然后从新图标进入。Android 可以在浏览器菜单选择「安装应用」或「添加到主屏幕」。</p>
+        <button type="button" class="btn btn-ghost" data-install hidden>安装到本设备</button>
+        <p role="status" data-install-note>从主屏幕打开后，可在此开启通知并发送测试。</p>
+    </details>
+    <p class="push-status" role="status" data-push-status>正在检测当前设备的通知状态……</p>
 </div>
 
 <div class="admin-panel">
     <h2>@Icon("smartphone")接收通知的设备</h2>
 
+    <p class="admin-panel-hint">默认仅提示有新动态。开启详情后，锁屏可能显示日记标题、留言或花信日期。每台设备单独设置，不影响邮件。</p>
     @if (Model.Devices.Count == 0)
     {
         <p class="admin-panel-hint" style="margin-bottom:0">尚无设备开启通知，开启后即可及时收到彼此的动态。</p>
@@ -53,6 +60,17 @@
                             <span>@Icon("check")启用于 @device.CreatedAt.ToString("yyyy-MM-dd HH:mm")</span>
                             <span>@Icon("send")@(device.LastPushedAt is { } pushed ? "最近推送 " + pushed.ToString("MM-dd HH:mm") : "暂无推送记录")</span>
                         </span>
+                        <form method="post" asp-page-handler="Preview" class="device-preview"
+                              data-confirm="@(device.ShowDetails ? null : "锁屏可能显示日记标题、留言或花信日期，退出后仍可能收到详情。请只在自己的设备上开启。")"
+                              data-confirm-title="@(device.ShowDetails ? null : "允许通知显示详情？")" data-confirm-ok="开启详情">
+                            <input type="hidden" name="deviceId" value="@device.Id">
+                            @if (!device.ShowDetails)
+                            {
+                                <noscript><label class="field-check"><input type="checkbox" required>我已了解退出后锁屏仍可能显示详情</label></noscript>
+                            }
+                            <input type="hidden" name="showDetails" value="@(device.ShowDetails ? "false" : "true")">
+                            <button type="submit" class="btn btn-ghost btn-small">@(device.ShowDetails ? "隐藏通知详情" : "开启通知详情")</button>
+                        </form>
                         <span class="device-note" data-device-note hidden></span>
                     </div>
                     <div class="device-actions">
@@ -60,7 +78,7 @@
                             <span class="push-spinner" aria-hidden="true"></span>
                             @Icon("send", "icon-idle")<span>发送测试</span>
                         </button>
-                        <form method="post" asp-page-handler="RemoveDevice">
+                        <form method="post" asp-page-handler="RemoveDevice" data-confirm-title="移除设备？" data-confirm="这台设备将不再接收通知。" data-confirm-ok="移除">
                             <input type="hidden" name="deviceId" value="@device.Id">
                             <button class="btn btn-danger btn-small" type="submit">@Icon("trash-2")移除</button>
                         </form>
@@ -232,7 +250,7 @@
             <span>想对对方说的话</span>
             <textarea rows="3" maxlength="120" placeholder="今天也很想你，愿你一切都好"
                       data-push-body @(Model.PartnerBlockedReason is null ? null : "disabled")></textarea>
-            <small>最多 120 字。受设备显示空间影响，锁屏通知可能仅展示前一至两行。</small>
+            <small>最多 120 字。隐藏详情的设备可在 7 天内点击通知，登录后查看。</small>
         </label>
 
         <p class="push-status" data-push-feedback></p>

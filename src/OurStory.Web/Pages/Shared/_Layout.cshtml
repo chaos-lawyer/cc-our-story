@@ -1,8 +1,10 @@
+@inject Microsoft.Extensions.Configuration.IConfiguration Config
 @inject ISettingsService SettingsService
 @inject AssetVersionProvider Assets
 
 @{
     var site = await SettingsService.GetAsync();
+    var mobileNavigation = !string.Equals(Config["Mobile:Navigation"], "false", StringComparison.OrdinalIgnoreCase);
     var activeNav = ViewData["ActiveNav"] as string ?? string.Empty;
 
     var bundle = ViewData["Bundle"] as string ?? "moments";
@@ -13,7 +15,8 @@
         "assets/datefield.css",
         "assets/lightbox.css",
         "assets/pagination.css",
-        $"assets/{bundle}.css"
+        $"assets/{bundle}.css",
+        "assets/shell.css"
     };
 
     var scripts = new[] {
@@ -28,7 +31,7 @@
 <html lang="zh-CN" data-color-mode="@site.ColorMode">
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 
     <meta name="theme-color"
           content="#fffaf8"
@@ -91,31 +94,38 @@
     </script>
 </head>
 
-<body>
+<body class="@(mobileNavigation ? "use-dock" : null)" data-viewer="@User.UserId()">
 @Sprite()
 <a class="skip-link" href="#main">跳到主要内容</a>
 <header class="site-nav" id="site-nav">
     <div class="nav-inner">
         <a class="logo" href="/" aria-label="回到首页"><span>CC</span> Our Story</a>
         <nav aria-label="站内导航" class="@(User.IsOwner() ? "with-memories" : null)">
-            <a href="/"@(activeNav == "home" ? Html.Raw(" class=\"active\" aria-current=\"page\"") : null)>@Icon("house")<span>首页</span></a>
-            <a href="/moments"@(activeNav == "moments" ? Html.Raw(" class=\"active\" aria-current=\"page\"") : null)>@Icon("camera")<span>点点滴滴</span></a>
+            <a aria-label="首页" href="/"@(activeNav == "home" ? Html.Raw(" class=\"active\" aria-current=\"page\"") : null)>@Icon("house")<span>首页</span></a>
+            <a aria-label="点点滴滴" href="/moments"@(activeNav == "moments" ? Html.Raw(" class=\"active\" aria-current=\"page\"") : null)>@Icon("camera")<span>点点滴滴</span></a>
             @if (User.IsOwner())
             {
                 <a href="/memories" aria-label="回忆"@(activeNav == "memories" ? Html.Raw(" class=\"active\" aria-current=\"page\"") : null)>@Icon("image")<span>回忆</span></a>
             }
-            <a href="/affinity"@(activeNav == "affinity" ? Html.Raw(" class=\"active\" aria-current=\"page\"") : null)>@Icon("sparkles")<span>心有灵犀</span></a>
-            <a href="/anniversaries"@(activeNav == "anniversaries" ? Html.Raw(" class=\"active\" aria-current=\"page\"") : null)>@Icon("calendar-heart")<span>纪念日</span></a>
-            <a href="/cycles"@(activeNav == "cycles" ? Html.Raw(" class=\"active\" aria-current=\"page\"") : null)>@Icon("calendar-days")<span>花信如期</span></a>
-            <a href="/shop"@(activeNav == "shop" ? Html.Raw(" class=\"active\" aria-current=\"page\"") : null)>@Icon("store")<span>心意商城</span></a>
+            <a aria-label="纪念日" href="/anniversaries"@(activeNav == "anniversaries" ? Html.Raw(" class=\"active\" aria-current=\"page\"") : null)>@Icon("calendar-heart")<span>纪念日</span></a>
+            @if (User.IsOwner())
+            {
+                <a aria-label="心有灵犀" href="/affinity"@(activeNav == "affinity" ? Html.Raw(" class=\"active\" aria-current=\"page\"") : null)>@Icon("sparkles")<span>心有灵犀</span></a>
+                <a aria-label="花信如期" href="/cycles"@(activeNav == "cycles" ? Html.Raw(" class=\"active\" aria-current=\"page\"") : null)>@Icon("calendar-days")<span>花信如期</span></a>
+            }
+            <a aria-label="心意商城" href="/shop"@(activeNav == "shop" ? Html.Raw(" class=\"active\" aria-current=\"page\"") : null)>@Icon("store")<span>心意商城</span></a>
         </nav>
         <div class="nav-actions">
-            <button class="theme-toggle" type="button" aria-label="配色：跟随系统" title="配色：跟随系统">@Icon("sun-moon", "icon-auto")@Icon("sun", "icon-sun")@Icon("moon-star", "icon-moon")</button>
-            <a class="admin-link" href="/admin" aria-label="进入后台" title="进入后台">@Icon("layout-dashboard")<span>管理</span></a>
+            <button class="theme-toggle" data-theme-toggle type="button" aria-label="配色：跟随系统" title="配色：跟随系统">@Icon("sun-moon", "icon-auto")@Icon("sun", "icon-sun")@Icon("moon-star", "icon-moon")</button>
+            <a class="admin-link" href="@(User.IsOwner() ? "/admin" : "/login")" aria-label="@(User.IsOwner() ? "进入后台" : "登录")">@Icon(User.IsOwner() ? "layout-dashboard" : "user-round")<span>@(User.IsOwner() ? "管理" : "登录")</span></a>
         </div>
     </div>
 </header>
 
+@if (mobileNavigation)
+{
+    <partial name="_MobileNavigation" />
+}
 @RenderBody()
 
 <footer class="site-footer">
@@ -137,7 +147,8 @@
     </div>
 </div>
 
-<script src="@Assets.Url("assets/pwa.js")" defer></script>
+<script src="@Assets.Url("assets/shell.js")" defer></script>
+    <script src="@Assets.Url("assets/pwa.js")" defer></script>
 <script src="@Assets.Url("assets/datefield.js")" defer></script>
 <script src="@Assets.Url("assets/photo-loader.js")" defer></script>
 <script src="@Assets.Url("assets/lightbox.js")" defer></script>

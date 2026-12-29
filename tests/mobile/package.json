@@ -1,0 +1,11 @@
+{
+  "name": "ourstory-mobile-tests",
+  "private": true,
+  "scripts": {
+    "test": "bash run.sh",
+    "performance": "bash run.sh performance"
+  },
+  "devDependencies": {
+    "playwright-core": "1.58.2"
+  }
+}

@@ -65,3 +65,7 @@
     #avatar-cropper p { font-size: 12px }
     #avatar-cropper .form-actions { margin-top: 8px; padding-top: 8px }
 }
+#avatar-cropper .form-actions { flex-wrap: wrap }
+#avatar-cropper .form-actions button { min-height: 44px; flex: 1 auto; padding-inline: 10px }
+#avatar-cropper .avatar-scale button { min-width: 44px; min-height: 44px }
+#avatar-cropper .avatar-scale input { height: 44px }

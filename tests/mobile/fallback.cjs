@@ -1,0 +1,45 @@
+// Simulate independent rollback flags and the standard HTML form with scripting disabled.
+const { chromium, webkit } = require('playwright-core');
+const engine = process.env.OURSTORY_TEST_ENGINE === 'webkit' ? webkit : chromium;
+const { readFileSync } = require('node:fs');
+const assert = require('node:assert/strict');
+const base = new URL(process.env.OURSTORY_TEST_URL);
+assert.equal(base.protocol, 'http:');
+assert.equal(base.hostname, '127.0.0.1');
+const user = readFileSync(process.env.OURSTORY_TEST_LOG,'utf8').match(/登录名 (\w+)，初始口令 (\S+)/);
+
+async function run() {
+  const browser = await engine.launch();
+  try {
+    for (const scripts of [true,false]) {
+      const context = await browser.newContext({ baseURL:base.origin, hasTouch:true, isMobile:true,
+        viewport:{width:320,height:568}, javaScriptEnabled:scripts, serviceWorkers:'block' });
+      await context.route('**/*', route => new URL(route.request().url()).origin === base.origin
+        ? route.continue() : route.abort());
+      const page = await context.newPage();
+      page.setDefaultTimeout(6000);
+      await page.goto('/login?returnUrl=https%3A%2F%2Fexample.invalid');
+      await page.fill('#UserName',user[1]);
+      await page.fill('#Password',user[2]);
+      await page.click('.auth-card button[type=submit]');
+      await page.waitForURL('/');
+      assert.ok(await page.isVisible('.site-nav nav'));
+      assert.equal(await page.locator('.mobile-dock').count(),0);
+      await page.goto('/admin/moments/edit');
+      assert.equal(await page.getAttribute('[data-moment-editor]','data-mobile'),'0');
+      assert.equal(await page.getAttribute('#synology-picker','data-enhanced'),'0');
+      assert.ok(!await page.isVisible('.write-tools'));
+      const title = '兼容模式草稿 ' + (scripts ? 'A' : 'B');
+      await page.fill('[data-markdown-editor]', '只存草稿，不发布');
+      await page.fill('#Input_Title',title);
+      await page.press('#Input_Title','Enter');
+      assert.equal(new URL(page.url()).pathname,'/admin/moments/edit');
+      await page.click('.write-desktop [value=draft]');
+      await page.waitForURL('**/admin/moments?filter=drafts');
+      assert.ok((await page.textContent('body')).includes(title));
+      await context.close();
+    }
+    console.log('Compatibility layout and script-free draft submission passed');
+  } finally { await browser.close(); }
+}
+run().catch(error => {console.error(error); process.exitCode=1;});

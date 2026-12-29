@@ -1,60 +1,7 @@
 (function () {
   'use strict';
 
-  const root = document.documentElement;
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-  /* 配色切换：header 里的内联脚本已经定好初始值，这里负责手动切换和跟随系统 */
-  const darkQuery = window.matchMedia('(prefers-color-scheme: dark)');
-  const themeColors = {};
-  document.querySelectorAll('meta[data-theme-color]').forEach((meta) => {
-    themeColors[meta.dataset.themeColor] = meta.getAttribute('content');
-  });
-
-  const MODES = ['auto', 'light', 'dark'];
-  const MODE_LABELS = { auto: '跟随系统', light: '浅色', dark: '深色' };
-
-  const applyMode = (mode) => {
-    const resolved = mode === 'auto' ? (darkQuery.matches ? 'dark' : 'light') : mode;
-    root.dataset.themeMode = mode;
-    root.dataset.theme = resolved;
-
-    // 手动指定配色时，地址栏底色不能再跟着系统走
-    document.querySelectorAll('meta[data-theme-color]').forEach((meta) => {
-      meta.setAttribute('content', mode === 'auto' ? themeColors[meta.dataset.themeColor] : themeColors[resolved]);
-    });
-  };
-
-  const current = () => (MODES.includes(root.dataset.themeMode) ? root.dataset.themeMode : 'auto');
-  applyMode(current());
-
-  const toggle = document.querySelector('.theme-toggle');
-  if (toggle) {
-    const label = (mode) => {
-      const next = MODES[(MODES.indexOf(mode) + 1) % MODES.length];
-      toggle.setAttribute('aria-label', `配色：${MODE_LABELS[mode]}，点击切换到${MODE_LABELS[next]}`);
-      toggle.setAttribute('title', toggle.getAttribute('aria-label'));
-    };
-
-    label(current());
-
-    toggle.addEventListener('click', () => {
-      const next = MODES[(MODES.indexOf(current()) + 1) % MODES.length];
-      applyMode(next);
-      label(next);
-      try { localStorage.setItem('cc-color-mode', next); } catch (e) {}
-    });
-  }
-
-  // 跟随系统时，系统换了配色页面立刻跟上，不用刷新
-  const onSchemeChange = () => {
-    if (root.dataset.themeMode !== 'light' && root.dataset.themeMode !== 'dark') applyMode('auto');
-  };
-  if (darkQuery.addEventListener) {
-    darkQuery.addEventListener('change', onSchemeChange);
-  } else if (darkQuery.addListener) {
-    darkQuery.addListener(onSchemeChange);
-  }
 
   /* 导航栏滚动后加毛玻璃底 */
   const nav = document.getElementById('site-nav');
@@ -119,6 +66,7 @@
 
   const close = () => {
     modal.hidden = true;
+    window.storyLayers.close(modal);
     document.body.classList.remove('modal-open');
     if (lastFocused) lastFocused.focus();
   };
@@ -132,6 +80,7 @@
     okay.textContent = options.button || '知道啦';
     modal.hidden = false;
     document.body.classList.add('modal-open');
+    window.storyLayers.open(modal, close, lastFocused);
     okay.focus();
   };
 

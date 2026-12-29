@@ -124,3 +124,16 @@
     .mm-fit { left: 10px }
     .mm-fit, .mm-zoom { top: 10px }
 }
+
+.mm-interact { display: none }
+@media (max-width: 780px), (pointer: coarse) {
+    .mm-interact { position: absolute; z-index: 3; top: 10px; left: 50%; transform: translateX(-50%); display: block; padding: 0 10px; min-height: 44px; font-size: 14px; border-radius: 14px; color: var(--ink); background: var(--surface); box-shadow: var(--shadow-sm) }
+    .mm-interact[aria-pressed=true] { color: var(--pink-dark); background: var(--pink-soft) }
+    .mm-frame:not(.is-interactive) canvas { touch-action: pan-y pinch-zoom; cursor: default }
+    .mm-frame.is-interactive { position: fixed; inset: 0; width: 100%; height: 100dvh; z-index: 80; background: var(--mm-sea) }
+    .mm-frame.is-interactive :is(.mm-interact, .mm-zoom, .mm-fit) { top: calc(10px + env(safe-area-inset-top)) }
+    .mm-frame.is-interactive .mm-selection { bottom: calc(12px + env(safe-area-inset-bottom)) }
+    .mm-panel { height: auto; max-height: none }
+    .mm-panel ol { overflow-y: visible }
+    .mm-zoom button, .mm-fit, .mm-place button, .mm-panel li a, .mm-panel header button { min-height: 44px; min-width: 44px }
+}

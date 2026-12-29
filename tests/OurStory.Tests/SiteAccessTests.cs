@@ -13,6 +13,21 @@ namespace OurStory.Tests;
 
 public sealed class SiteAccessTests {
     [Theory]
+    [InlineData("/memories/calendar", "?year=2026&month=9&note=secret", "?year=2026&month=9")]
+    [InlineData("/memories/calendar", "?year=2026&month=13&month=1", "?year=2026")]
+    [InlineData("/moments", "?year=2026&page=7&author=boy&url=evil", "?page=7&year=2026&author=boy")]
+    [InlineData("/admin/moments/edit", "?draft=secret&handler=Delete&returnUrl=evil", "")]
+    public async Task LoginPreservesOnlyKnownFilters(string path, string query, string expected) {
+        await using var services = new ServiceCollection().AddSingleton<ISettingsService>(new SettingsStub()).BuildServiceProvider();
+        var context = new DefaultHttpContext { RequestServices = services };
+        context.Request.Path = path;
+        context.Request.Method = "GET";
+        context.Request.QueryString = new QueryString(query);
+        await SiteAccess.GateAsync(context, _ => Task.CompletedTask);
+        Assert.Equal("/login" + QueryString.Create("returnUrl", path + expected), context.Response.Headers.Location.ToString());
+    }
+
+    [Theory]
     [InlineData("/", 302)]
     [InlineData("/moments/trip", 302)]
     [InlineData("/admin/moments", 302)]

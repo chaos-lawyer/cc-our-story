@@ -461,6 +461,9 @@ namespace OurStory.Data.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("TEXT");
 
+                    b.Property<Guid?>("LastWriteId")
+                        .HasColumnType("TEXT");
+
                     b.Property<int?>("MomentId")
                         .HasColumnType("INTEGER");
 
@@ -650,6 +653,34 @@ namespace OurStory.Data.Migrations
                     b.ToTable("moments", (string)null);
                 });
 
+            modelBuilder.Entity("OurStory.Core.Entities.MomentSubmission", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Intent")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("MomentId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("SourceId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MomentId");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("moment_submissions", (string)null);
+                });
+
             modelBuilder.Entity("OurStory.Core.Entities.NotificationSetting", b =>
                 {
                     b.Property<int>("UserId")
@@ -757,6 +788,11 @@ namespace OurStory.Data.Migrations
                         .IsRequired()
                         .HasMaxLength(120)
                         .HasColumnType("TEXT");
+
+                    b.Property<bool>("ShowDetails")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(false);
 
                     b.Property<int>("UserId")
                         .HasColumnType("INTEGER");
@@ -1215,6 +1251,22 @@ namespace OurStory.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("Author");
+                });
+
+            modelBuilder.Entity("OurStory.Core.Entities.MomentSubmission", b =>
+                {
+                    b.HasOne("OurStory.Core.Entities.Moment", "Moment")
+                        .WithMany()
+                        .HasForeignKey("MomentId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("OurStory.Core.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Moment");
                 });
 
             modelBuilder.Entity("OurStory.Core.Entities.NotificationSetting", b =>

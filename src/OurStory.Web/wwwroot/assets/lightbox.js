@@ -30,6 +30,21 @@
   const HINT_DELAY = 350;        // 原图读这么久还没到才提示，快的不打扰
   const RUBBER = 0.35;           // 边界拖拽阻尼系数
 
+  // 只保留省流量偏好，不保存图片地址、内容或鉴权令牌。
+  let conserve = false;
+  try { conserve = localStorage.getItem('cc-preview-only') === '1'; } catch { /* 本次会话内生效 */ }
+  const previewOnly = item => item?.synology && item.previewUrl && conserve && !item.requested && !item.fullDone;
+  const toggleData = value => {
+    conserve = value;
+    try { localStorage.setItem('cc-preview-only', value ? '1' : '0'); } catch { /* 本次会话内生效 */ }
+    const setting = document.querySelector('[data-preview-only]');
+    if (setting) setting.checked = conserve;
+  };
+  const setting = document.querySelector('[data-preview-only]');
+  if (setting) {
+    setting.checked = conserve;
+    setting.addEventListener('change', () => toggleData(setting.checked));
+  }
   let overlay = null;            // 图片查看器遮罩层，按需创建
   let parts = null;              // 常用 DOM 节点缓存
   let items = [];                // 当前图片组及加载状态
@@ -80,7 +95,12 @@
       '<div class="lightbox-stage" data-stage>' +
       '<div class="lightbox-track" data-track></div>' +
       '</div>' +
-      '<p class="lightbox-caption" data-caption></p>' +
+      '<div class="lightbox-bottom">' +
+      '<div class="lightbox-network">' +
+      '<button type="button" data-act="data" aria-pressed="false" hidden>省流量</button>' +
+      '<button type="button" data-act="retry" hidden>重试原图</button>' +
+      '</div>' +
+      '<p class="lightbox-caption" data-caption></p></div>' +
       '<span class="lightbox-hint" data-hint hidden aria-live="polite"><i class="lightbox-dot" aria-hidden="true"></i><span data-status></span></span>';
 
     document.body.append(node);
@@ -91,6 +111,8 @@
       caption: node.querySelector('[data-caption]'),
       hint: node.querySelector('[data-hint]'),
       status: node.querySelector('[data-status]'),
+      retry: node.querySelector('[data-act=retry]'),
+      data: node.querySelector('[data-act=data]'),
       count: node.querySelector('.lightbox-count'),
       prev: node.querySelector('[data-act="prev"]'),
       next: node.querySelector('[data-act="next"]')
@@ -154,6 +176,7 @@
     });
     preview.addEventListener('error', () => {
       item.previewFailed = true;
+      if (item === items[current] && previewOnly(item)) hint();
       if (item.synology && item.fullFailed) showFallback(item);
     });
 
@@ -194,6 +217,7 @@
         item.slide.classList.add('is-ready');
         if (!item.fullDone) fit(item, width, height);
       } else item.previewFailed = true;
+      if (item === items[current] && previewOnly(item)) hint();
       if (item.fullFailed) showFallback(item);
     };
 
@@ -228,7 +252,7 @@
 
   const ensureFull = (item, then) => {
     if (!item) return;
-    if (item.synology && (item !== items[current] || item.fullFailed)) return;
+    if (item.synology && (item !== items[current] || item.fullFailed || previewOnly(item))) return;
 
     if (item.fullDone) {
       if (then) then();
@@ -254,6 +278,16 @@
 
     const fail = () => {
       if (item.loader !== loader) return;
+      if (item.synology) {
+        const resource = performance.getEntriesByName(loader.src, 'resource').at(-1);
+        const reason = resource?.serverTiming?.find(t => t.name.startsWith('photo-'))?.name;
+        item.problem = {
+          'photo-paused': '群晖绑定已暂停，请作者恢复访问',
+          'photo-denied': '此相册没有原图下载权限',
+          'photo-heic': 'HEIC 原图可能无法在此设备显示',
+          'photo-expired': '请作者重新登录群晖'
+        }[reason] || (navigator.onLine ? '原图暂不可用' : '网络已断开');
+      }
       drop(item);
       item.fullFailed = true;
       showFallback(item);
@@ -472,15 +506,23 @@
    */
   const hint = () => {
     const item = items[current];
-    const waiting = Boolean(item) && !item.fullDone && !item.fullFailed;
+    const previewMode = !!previewOnly(item);
+    const waiting = Boolean(item) && !item.fullDone && !item.fullFailed && !previewMode;
+    parts.data.hidden = !item?.synology || !item.previewUrl;
+    parts.data.setAttribute('aria-pressed', String(conserve));
+    parts.data.textContent = conserve ? '省流量 · 开' : '省流量 · 关';
+    parts.retry.hidden = !item || (!item.fullFailed && !previewMode);
+    parts.retry.textContent = item?.fullFailed ? '重试原图' : '查看原图';
 
     window.clearTimeout(hintTimer);
     parts.hint.hidden = true;
     const fallback = item && item.synology && item.fullFailed && item.slide.classList.contains('is-ready');
-    parts.status.textContent = fallback ? '原图暂不可用，已显示预览图' : '高清加载中';
-    parts.hint.classList.toggle('is-fallback', Boolean(fallback));
+    if (item?.fullFailed) {
+      parts.status.textContent = (item.problem || '原图暂不可用') + (fallback ? '，保留预览' : item.previewFailed ? '，预览也未加载' : '');
+    } else parts.status.textContent = previewMode && item.previewFailed ? '预览加载失败，可尝试查看原图' : '高清加载中';
+    parts.hint.classList.toggle('is-fallback', !waiting);
 
-    if (fallback) parts.hint.hidden = false;
+    if (item?.fullFailed || (previewMode && item.previewFailed)) parts.hint.hidden = false;
     if (!waiting) return;
 
     hintTimer = window.setTimeout(() => {
@@ -542,7 +584,8 @@
     parts.track.textContent = '';
     items = [];
 
-    if (lastFocused && document.contains(lastFocused)) lastFocused.focus();
+    window.storyLayers?.close(overlay);
+    if (lastFocused && document.contains(lastFocused)) lastFocused.focus({ preventScroll: true });
     lastFocused = null;
   };
 
@@ -578,6 +621,7 @@
     parts.track.append(batch);
 
     overlay.hidden = false;
+    window.storyLayers?.open(overlay, close, lastFocused);
     document.body.classList.add('modal-open');
 
     current = Math.min(items.length - 1, Math.max(0, index || 0));
@@ -612,6 +656,26 @@
       if (act === 'close') close();
       else if (act === 'prev') step(-1);
       else if (act === 'next') step(1);
+      else if (act === 'retry') {
+        const item = items[current];
+        item.fullFailed = false;
+        item.requested = true;
+        if (item.previewFailed) {
+          unloadPreview(item);
+          ensurePreview(item);
+        }
+        hint();
+        ensureFull(item);
+      } else if (act === 'data') {
+        toggleData(!conserve);
+        const item = items[current];
+        if (conserve && !item.fullDone) {
+          item.requested = false;
+          drop(item);
+        }
+        hint();
+        if (!conserve) ensureFull(item);
+      }
       else if (act === 'in') zoomTo(scale * 1.5, null);
       else if (act === 'out') zoomTo(scale / 1.5, null);
     });
@@ -649,6 +713,7 @@
 
   // 打开着的时候焦点不许跑到后面的页面上去
   const trapFocus = (event) => {
+    if (window.storyLayers) return;
     const focusable = Array.from(overlay.querySelectorAll('button:not([hidden]):not([disabled])'));
     if (!focusable.length) return;
 

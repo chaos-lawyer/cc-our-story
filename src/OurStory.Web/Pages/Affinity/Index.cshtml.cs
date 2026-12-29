@@ -78,12 +78,18 @@ public class IndexModel(IAffinityService affinity, ISettingsService settings) : 
             return Forbid();
         }
 
-        var result = await affinity.SubmitAsync(
-            dailyQuestionId,
-            new AffinityAnswerSubmission(optionIndexes, textAnswer),
-            userId,
-            User.Role(),
-            cancellationToken);
+        var result = ModelState.IsValid
+            ? await affinity.SubmitAsync(
+                dailyQuestionId,
+                new AffinityAnswerSubmission(optionIndexes, textAnswer),
+                userId,
+                User.Role(),
+                cancellationToken)
+            : AffinitySubmitResult.InvalidAnswer;
+        if (Request.Headers["X-Requested-With"] == "XMLHttpRequest") {
+            if (result == AffinitySubmitResult.Forbidden) return Forbid();
+            return new JsonResult(new { status = result.ToString() });
+        }
         switch (result) {
             case AffinitySubmitResult.Accepted:
                 TempData["AffinityFlash"] = "答案已经提交啦，等两个人都完成后一起揭晓。";

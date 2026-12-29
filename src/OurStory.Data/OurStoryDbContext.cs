@@ -40,6 +40,7 @@ public class OurStoryDbContext(DbContextOptions<OurStoryDbContext> options) : Db
     public DbSet<Moment> Moments => Set<Moment>();
 
     public DbSet<EditorDraft> EditorDrafts => Set<EditorDraft>();
+    public DbSet<MomentSubmission> MomentSubmissions => Set<MomentSubmission>();
     public DbSet<SynologyBinding> SynologyBindings => Set<SynologyBinding>();
     public DbSet<SynologyReference> SynologyReferences => Set<SynologyReference>();
 

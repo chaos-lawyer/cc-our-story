@@ -1,0 +1,144 @@
+/* 所有页面只计算一次安全区。无脚本时保留原导航。 */
+:root { --mobile-bottom: 0px; --mobile-top: 74px; --gutter: 16px }
+:root[data-theme=light] { color-scheme: light }
+:root[data-theme=dark] { color-scheme: dark }
+:focus-visible { outline: 2px solid var(--pink-dark); outline-offset: 3px }
+html.layer-open, html.layer-open body, html.layer-open body.admin .admin-main { overflow: hidden }
+html.session-checking body { visibility: hidden }
+.mobile-dock, .more-places:not([open]), [data-install][hidden] { display: none }
+.notice-page { margin: auto; max-width: 600px; padding: calc(40px + var(--mobile-top)) 20px 80px }
+.notice-page p { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.8 }
+.notice-page a { color: var(--pink-dark) }
+.install-help { margin-top: 15px; line-height: 1.8 }
+.install-help summary { cursor: pointer; color: var(--pink-dark); padding-block: 10px }
+.install-help button { margin: 12px 0 }
+.device-preview { margin-top: 10px }
+.admin-dialog-card, .modal-card { max-height: calc(100dvh - 40px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); overflow-y: auto; overscroll-behavior: contain }
+.more-places {
+    width: min(100%, 480px); max-width: none; max-height: min(88dvh, 720px);
+    margin: auto auto 0; padding: 12px max(18px, env(safe-area-inset-right)) calc(20px + env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left));
+    border: 0; border-radius: 26px 26px 0 0; color: var(--ink); background: var(--surface);
+    overflow-y: auto; overscroll-behavior: contain;
+}
+.more-places::backdrop { background: var(--scrim) }
+.more-places header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px }
+.more-places h2 { font: 600 21px var(--serif); margin: 0 }
+.more-places header button { width: 44px; height: 44px; border-radius: 50%; background: var(--surface-muted) }
+.more-grid, .more-utils { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px }
+.more-utils { padding-top: 14px; border-top: 1px solid var(--line); margin-top: 16px }
+.more-places :is(a, [data-theme-toggle]) {
+    display: flex; align-items: center; flex-wrap: wrap; text-align: left; min-height: 48px;
+    padding: 9px; gap: 6px; border-radius: 14px; font-size: 14px;
+}
+.more-grid a { background: var(--surface-soft); border: 1px solid var(--line); font-weight: 600 }
+.more-grid a[aria-current], .more-places :is(a, button):hover { background: var(--pink-soft) }
+.more-places .icon { font-size: 19px; color: var(--pink-dark) }
+.net-note { position: fixed; z-index: 80; left: 50%; bottom: calc(10px + var(--mobile-bottom)); transform: translateX(-50%);
+    width: max-content; max-width: calc(100% - 30px); padding: 9px 15px;
+    border-radius: 14px; background: var(--ink); color: var(--paper); box-shadow: var(--shadow-md); font: 14px/1.6 var(--sans) }
+.net-note button { padding: 8px; color: inherit; text-decoration: underline; border: 0; background: none; font: inherit }
+@media (min-width:761px) { .admin-fallback { display: none } }
+@media (max-width:1040px) {
+    .dock-ready .use-dock .site-nav nav { display: none }
+    .dock-ready .mobile-dock {
+        display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0,1fr);
+        align-items: stretch; z-index: 26; position: fixed; background: var(--surface);
+        box-shadow: var(--shadow-sm);
+    }
+    .mobile-dock > :is(a,button) {
+        display: flex; align-items: center; justify-content: center; min-width: 0;
+        min-height: 44px; gap: 6px; cursor: pointer; color: var(--muted);
+        padding: 4px 0; font: 500 14px/1.35 var(--sans); touch-action: manipulation;
+        border-radius: 12px; -webkit-tap-highlight-color: transparent;
+    }
+    .mobile-dock .icon { font-size: 20px }
+    .mobile-dock > :is([aria-current],.is-active,:active), .mobile-dock .dock-compose { color: var(--pink-dark); font-weight: 700 }
+    .mobile-dock .dock-compose span { display: grid; place-items: center }
+    .mobile-dock :focus-visible { outline-offset: -3px }
+}
+@media (min-width:761px) and (max-width:1040px) {
+    .dock-ready .mobile-dock { top: 13px; left: 50%; transform: translateX(-50%); border: 1px solid var(--line);
+        border-radius: 30px; width: min(56vw,550px); padding: 2px 6px }
+    .dock-ready .use-dock .admin-link { display: none }
+    .mobile-dock > :is([aria-current],.is-active) { background: var(--pink-soft); border-radius: 24px }
+}
+@media (max-width:760px) {
+    :root { --mobile-top: calc(54px + env(safe-area-inset-top)); scroll-padding-top: calc(var(--mobile-top) + 8px) }
+    :root:not([data-theme=dark]) { --pink-dark: #a53758; --muted: #655d6b; --faint: #746977; --danger: #b12e49; --danger-ink:#fff }
+    :root[data-theme=dark] { --muted:#c0b8c9; --faint:#aea1b5 }
+    :root.dock-ready:has(body.use-dock) { --mobile-bottom: calc(68px + env(safe-area-inset-bottom)); scroll-padding-bottom: calc(var(--mobile-bottom) + 12px) }
+    .dock-ready .use-dock { padding-bottom: var(--mobile-bottom) }
+    .dock-ready .mobile-dock {
+        bottom: 0; left: 0; right: 0; padding: 3px max(6px, env(safe-area-inset-right)) calc(3px + env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left));
+        min-height: var(--mobile-bottom); border-top: 1px solid var(--line); box-shadow: 0 -6px 30px rgba(60,31,54,.055);
+    }
+    .mobile-dock > :is(a,button) { flex-direction: column; font-size: 12px; gap: 5px }
+    .mobile-dock .icon { font-size: 22px }
+    .mobile-dock .dock-compose { gap: 2px }
+    .mobile-dock .dock-compose span { background: var(--pink-dark); color: var(--surface); padding: 5px 12px; border-radius: 15px }
+    .dock-ready.text-entry .mobile-dock, .dock-ready.layer-open .mobile-dock { visibility: hidden }
+    .dock-ready .use-dock .site-nav { height: var(--mobile-top); padding-top: env(safe-area-inset-top) }
+    .dock-ready .use-dock .site-nav .logo { font: italic 700 17px Georgia, serif; gap: 9px; min-height: 44px }
+    .dock-ready .use-dock .site-nav .logo span { height: 32px; width: 32px; border-radius: 12px }
+    .dock-ready .use-dock .nav-inner { padding-inline: var(--gutter) }
+    .dock-ready .use-dock .nav-actions { gap: 4px }
+    .dock-ready .use-dock .nav-actions > * { width: 44px; height: 44px; box-shadow: none; background: transparent; border: 0 }
+    .use-dock .nav-actions .icon { font-size: 20px }
+    .to-top { bottom: calc(12px + var(--mobile-bottom)) }
+    .text-entry :is(.to-top,.admin-to-top) { visibility: hidden }
+    body.use-dock { padding-top: env(safe-area-inset-top); padding-inline: env(safe-area-inset-left) env(safe-area-inset-right) }
+    .use-dock .site-footer { padding: 26px 16px; min-height: auto }
+    .use-dock .site-footer .logo { display: none }
+    .use-dock .site-footer p { margin: 0 0 8px; display: flex }
+    .use-dock .site-footer > span { color: var(--muted); font-size: 13px }
+    body :is(input:not([type=checkbox],[type=radio],[type=file],[type=submit],[type=button]), textarea, select) { font-size: 16px !important; min-width: 0; max-width: 100% }
+    body :is(input:not([type=checkbox],[type=radio],[type=hidden]), select,.btn,.markdown-mode button,.admin-back,.auth-back) { min-height: 44px }
+    .date-control-open, .date-control-now { min-width: 44px; min-height: 44px }
+    .date-control-now { font-size: 13px; padding-inline: 7px }
+    .date-control:has(input[type=datetime-local]) { flex-wrap: wrap }
+    .date-control input[type=datetime-local] { flex-basis: 195px }
+    .field-check, .auth-remember { min-height: 44px; display: flex; align-items: center }
+    .admin-back, .auth-back { display: inline-flex; align-items: center }
+    .admin-bar { padding-top: env(safe-area-inset-top); height: var(--mobile-top); padding-inline: max(12px,env(safe-area-inset-left)) max(8px,env(safe-area-inset-right)); gap: 5px }
+    .admin-bar-nav { gap: 0 }
+    html:not(.has-js) :is(.admin-more,.admin-theme,.theme-toggle,.markdown-mode,[data-synology-open],[data-synology-upload]) { display: none }
+    .admin-fallback summary { min-height: 44px; padding-block: 11px }
+    .admin-fallback[open] { margin-bottom: 18px }
+    .admin-bar-nav a,.admin-bar .admin-theme,.admin-bar .admin-more { height: 44px; width: 44px; font-size: 19px }
+    .admin-main { padding-inline: max(var(--gutter),env(safe-area-inset-left)) max(var(--gutter),env(safe-area-inset-right)); scrollbar-gutter: auto }
+    .admin-sheet-card { padding: 10px max(16px,env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left)); overscroll-behavior: contain }
+    .admin-sheet-who { font-size: 16px; font-weight: 600; margin-bottom: 0 }
+    .sheet-group { font: 500 13px/1.6 var(--sans); color: var(--muted); margin: 14px 0 5px }
+    .admin-sheet-links { gap: 7px }
+    .admin-sheet-links a { min-height: 46px; padding: 9px 12px; font-size: 14px }
+    .sheet-end { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line) }
+    .sheet-end a[href="/logout"] { color: var(--danger-strong); background: transparent }
+    .admin-panel :is(.admin-panel-hint, .field > small, .field > span), .admin-top .admin-back, .auth-hint, .auth-remember span, .date-field>label { font-size: 13px; overflow-wrap: anywhere }
+    .auth-page { padding: max(18px,env(safe-area-inset-top)) var(--gutter) max(18px,env(safe-area-inset-bottom)) }
+    .auth-card { padding: 24px 20px }
+    .admin-dialog-actions { flex-wrap: wrap }
+    .admin-dialog-actions .btn { flex: 1 1 auto; white-space: normal }
+    .device-card, .device-body, .device-actions { min-width:0; overflow-wrap:anywhere }
+    .device-actions { flex-wrap: wrap }
+    .net-note { bottom: auto; top: var(--mobile-top) }
+}
+@media(max-width:400px) {
+    .admin-bar .admin-logo { font-size: 0 }
+    .admin-bar .admin-logo span { display: grid; place-items: center; width: 44px; height: 44px; font-size: 19px }
+}
+@media(max-width:360px) { :root { --gutter: 12px } }
+@media(prefers-reduced-motion:reduce) {
+    *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important }
+}
+
+html.session-checking body > :not(.session-screen),
+html.session-checking body > :not(.session-screen) * { visibility: hidden !important; pointer-events: none !important }
+html.session-checking .session-screen { visibility: visible }
+.session-screen { margin: auto; max-width: min(90%, 400px); padding: 24px; border: 0; border-radius: 22px; color: var(--ink); background: var(--surface); text-align: center }
+.session-screen::backdrop { background: var(--paper) }
+.session-screen h2 { font-size: 18px; margin-bottom: 12px }
+.session-screen :is(a,button), .net-note :is(a,button) { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; padding: 6px 9px; text-decoration: underline; cursor: pointer }
+.session-screen :is(a,button) { color: var(--pink-dark); font: inherit }
+.net-note a { color: inherit }
+.net-note[hidden], .text-entry .net-note.is-later { display: none }
+.net-note.is-later { left: auto; right: max(12px,env(safe-area-inset-right)); transform: none; padding: 1px 5px }

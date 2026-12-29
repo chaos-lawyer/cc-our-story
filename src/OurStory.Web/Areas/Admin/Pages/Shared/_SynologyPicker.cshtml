@@ -1,13 +1,20 @@
 @model bool
-@{ var forAvatar = Model; }
-<dialog id="synology-picker" aria-labelledby="picker-title" aria-describedby="picker-privacy">
+@inject ISettingsService SettingsService
+@inject Microsoft.Extensions.Configuration.IConfiguration Configuration
+@{
+    var forAvatar = Model;
+    var enhanced = Configuration.GetValue("Mobile:Picker", true);
+    var pickerSite = await SettingsService.GetAsync();
+}
+<dialog id="synology-picker" data-owner="@User.UserId()" data-enhanced="@(enhanced ? "1" : "0")" aria-labelledby="picker-title" aria-describedby="picker-privacy">
     <header class="synology-head">
         <h2 id="picker-title">@Icon("image")群晖相册</h2>
-        <button class="btn btn-ghost" type="button" data-picker-close aria-label="关闭选图">@Icon("x")</button>
+        <button class="btn btn-ghost" type="button" data-picker-close>@Icon("x")@(forAvatar ? "关闭" : "收起")</button>
     </header>
+    <p class="picker-account">@pickerSite.RoleName(User.Role()) · <span data-picker-account>正在检查群晖账号…</span></p>
     <p id="picker-privacy">@(forAvatar
         ? "选择一张照片进行裁剪。头像跟随站点访问设置，群晖的原图和分享设置保持不变。"
-        : "记录发布后，对方才能在站内看到你选的照片。访客不可见，群晖的分享设置保持不变。")</p>
+        : "发布后仅彼此可见。未插入照片仅在本页保留，不会同步到其他设备。")</p>
     <div class="synology-tabs" role="group" aria-label="照片来源">
         <button type="button" data-source="photos" aria-pressed="true">个人照片</button>
         <button type="button" data-source="albums" aria-pressed="false">我的相册</button>
@@ -32,7 +39,7 @@
         {
             <section data-picker-upload hidden>
                 <h3>上传到我的群晖个人空间</h3>
-                <p>原图按上传年月保存在 PhotoLibrary/OurStory/年/月，可能含有拍摄时间、位置等信息。删除日记时会保留原图。</p>
+                <p>确认后原图立即存入 PhotoLibrary/OurStory/年/月，可能含时间和位置。取消编辑、移除照片或删除日记都不会删除群晖原图。</p>
                 <label class="field">
                     <span>可多选，每张最大 20 MB。上传后按顺序选中，最多 30 张。</span>
                     <span class="synology-file">
@@ -41,7 +48,12 @@
                     </span>
                 </label>
                 <partial name="_SynologyUploadAlbum" />
+                <p data-upload-target></p>
                 <button type="button" class="btn" data-upload-confirm disabled>@Icon("upload")<span>确认上传原图</span></button>
+                <div class="picker-controls" data-transfer-controls hidden>
+                    <button class="btn btn-ghost" type="button" data-transfer-pause>传完这张后暂停</button>
+                    <button class="btn btn-ghost" type="button" data-transfer-stop>停止后续</button>
+                </div>
                 <p role="status" data-upload-status></p>
                 <ol class="synology-queue" data-upload-queue aria-label="上传明细"></ol>
                 <template data-upload-row>
@@ -51,7 +63,8 @@
                             <small></small>
                             <progress max="100" value="0" hidden></progress>
                         </div>
-                        <button type="button" class="btn btn-ghost btn-small" hidden></button>
+                        <button type="button" class="btn btn-ghost btn-small" data-job-action hidden></button>
+                        <button type="button" class="btn btn-ghost btn-small" data-job-remove>移除</button>
                     </li>
                 </template>
             </section>
@@ -61,14 +74,26 @@
         <button type="button" class="btn btn-ghost" data-picker-more hidden>加载更多</button>
         <a class="btn btn-ghost" href="/admin/account#synology" target="_blank" rel="noopener" data-bind-link hidden>@Icon("key-round")管理群晖绑定</a>
     </div>
+    @if (!forAvatar && enhanced)
+    {
+        <div class="picker-tray" hidden>
+            <div class="picker-thumbs" aria-label="已选照片" role="group"></div>
+            <div class="picker-controls" data-order-controls>
+                <button type="button" data-order="earlier">前移</button>
+                <button type="button" data-order="later">后移</button>
+                <button type="button" data-order="cover" aria-pressed="false">设为封面</button>
+                <button type="button" data-order="remove">移除</button>
+            </div>
+        </div>
+    }
     <footer class="synology-actions">
         <div>
             <span role="status" data-selection-count>已选 0 张</span>
-            <button type="button" data-selection-clear hidden>清空</button>
+            <button type="button" data-selection-clear hidden>放弃选择</button>
         </div>
         @if (!forAvatar)
         {
-            <button class="btn btn-ghost" type="button" data-select-cover disabled>设为封面</button>
+            <button class="btn btn-ghost" type="button" data-select-cover disabled>只换封面</button>
         }
         <button class="btn" type="button" data-select-insert disabled>@(forAvatar ? "裁剪头像" : "插入正文")</button>
     </footer>
@@ -83,3 +108,12 @@
         </button>
     </template>
 </dialog>
+@if (enhanced)
+{
+    <dialog id="picker-zoom" aria-label="群晖照片预览">
+        <button type="button" class="btn btn-ghost" data-zoom-close>@Icon("x")关闭预览</button>
+        <img alt="">
+        <p role="status"></p>
+        <button type="button" class="btn" data-zoom-select>选中照片</button>
+    </dialog>
+}

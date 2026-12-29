@@ -55,7 +55,17 @@ jobs:
           dotnet test OurStory.sln -c Release
           dotnet tool restore
           dotnet dotnet-ef migrations has-pending-model-changes --project src/OurStory.Data --configuration Release --no-build
-          find src/OurStory.Web/wwwroot/assets -type f -name '*.js' -print0 | xargs -0 -n1 node --check
+          find src/OurStory.Web/wwwroot -type f -name '*.js' -print0 | xargs -0 -n1 node --check
+          for script in tests/mobile/*.cjs; do node --check "$script"; done
+
+      - name: 手动校验时运行隔离移动端回归
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          set -euo pipefail
+          npm ci --prefix tests/mobile --ignore-scripts --no-audit --no-fund
+          tests/mobile/node_modules/.bin/playwright-core install --with-deps chromium webkit
+          npm test --prefix tests/mobile
+          OURSTORY_TEST_ENGINE=webkit npm test --prefix tests/mobile
 
       - name: 确认源码和预构建镜像使用相同的端口、数据卷和运行配置
         run: |

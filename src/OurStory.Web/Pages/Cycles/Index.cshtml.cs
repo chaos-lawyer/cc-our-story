@@ -170,6 +170,9 @@ public sealed class IndexModel(ICycleService cycles, SiteClock clock) : PageMode
         if (!IsCoupleAccount(out var userId)) {
             return Forbid();
         }
+        if (!ModelState.IsValid || startDate == default) {
+            return RedirectWith(new CycleWriteResult(CycleWriteStatus.Invalid, "请检查补记的日期，再重新提交。"));
+        }
 
         var submission = new CycleRecordSubmission(startDate, endDate, note ?? string.Empty, requestKey, confirmSuspicious);
         var result = await cycles.CreateAsync(userId, submission, cancellationToken);
@@ -226,7 +229,14 @@ public sealed class IndexModel(ICycleService cycles, SiteClock clock) : PageMode
             intimacyOutcome,
             intimacyCount);
 
-        return RedirectWith(await cycles.SaveDayAsync(userId, submission, cancellationToken), date.Year, date.Month);
+        // 未提供日期或枚举无法绑定时不能按默认值写入。
+        var result = ModelState.IsValid && date != default
+            ? await cycles.SaveDayAsync(userId, submission, cancellationToken)
+            : new CycleWriteResult(CycleWriteStatus.Invalid, "请检查记录日期与所选状态，再重新提交。");
+        if (Request.Headers["X-Requested-With"] == "XMLHttpRequest") {
+            return new JsonResult(new { saved = result.IsSuccess, result.Message });
+        }
+        return date == default ? RedirectWith(result) : RedirectWith(result, date.Year, date.Month);
     }
 
     #region 私有方法

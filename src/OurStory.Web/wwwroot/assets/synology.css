@@ -91,3 +91,61 @@
     .synology-actions .btn { padding-inline: 10px }
     .synology-actions > div { font-size: 12px }
 }
+
+/* 编辑页的选择只在当前页面中保留。图片和上传明细共享一个滚动区域。 */
+#synology-picker { overscroll-behavior: contain; overflow: auto }
+.synology-scroll { min-height: min(140px, 24dvh) }
+.synology-head h2 { margin: 0 }
+.picker-account { margin: 0 var(--gutter) 4px; font-size: 14px; overflow-wrap: anywhere }
+#synology-picker button { min-height: 44px; min-width: 44px; cursor: pointer }
+#synology-picker button:disabled { opacity: .5; cursor: default }
+.synology-dates input { height: 44px }
+.synology-card { position: relative; min-width: 0 }
+.synology-card > .synology-photo { display: block; width: 100% }
+.synology-card .picker-preview { position: absolute; bottom: 0; right: 0; padding: 0; border: 0; background: transparent; font-size: 12px; color: white }
+.picker-preview span { display: inline-block; padding: 5px; border-radius: 8px; background: #17151bcc }
+.picker-tray { padding: 8px var(--gutter) 0; border-top: 1px solid var(--line); flex: none }
+.picker-thumbs, .picker-controls { display: flex; align-items: center; gap: 6px; overflow-x: auto }
+.picker-thumbs { padding-bottom: 3px }
+.picker-thumbs button { position: relative; flex: 0 0 56px; height: 56px; padding: 2px; border-radius: 10px; border: 2px solid transparent; color: white; background: var(--surface-muted) }
+.picker-thumbs button[aria-pressed=true] { border-color: var(--pink-dark) }
+.picker-thumbs img { width: 100%; height: 100%; object-fit: cover; border-radius: 6px }
+.picker-thumbs span { position: absolute; inset: auto 2px 2px; background: #17151bcc; border-radius: 6px; font-size: 12px }
+.picker-controls { flex-wrap: wrap }
+.picker-controls button { flex: 1; color: var(--ink); background: var(--surface-soft); border: 0; border-radius: 9px; font-size: 13px; padding-inline: 4px }
+.picker-controls button[aria-pressed=true] { background: var(--pink-soft); color: var(--pink-dark) }
+[data-upload-target] { font-weight: 600; overflow-wrap: anywhere }
+.synology-queue li { flex-wrap: wrap; gap: 6px }
+.synology-queue li > div { flex-basis: 120px }
+.synology-actions { padding-top: 6px; flex-wrap: wrap }
+.synology-actions > div { display: flex; align-items: center; flex-wrap: wrap }
+#picker-zoom { width: min(96vw, 850px); max-width: 100%; max-height: 96dvh; color: var(--ink); background: var(--surface); padding: 12px; border: none; border-radius: 16px; text-align: center }
+#picker-zoom img { width: 100%; height: 62dvh; object-fit: contain }
+#picker-zoom p { margin-block: 6px; font-size: 14px; overflow-wrap: anywhere }
+#picker-zoom::backdrop { background: var(--scrim) }
+@media (max-width: 600px) {
+    #synology-picker[data-enhanced="1"] { height: 100dvh; border: none; border-radius: 0; padding-top: env(safe-area-inset-top) }
+    #synology-picker[data-enhanced="1"] .synology-grid:not(.is-albums) { grid-template-columns: repeat(auto-fill, minmax(min(100%, max(30%, 6rem)),1fr)) }
+    .synology-head { padding-top: 6px }
+    #picker-privacy { margin-bottom: 6px }
+    .synology-scroll { padding-block: 8px }
+    .synology-dates { margin-top: 6px }
+    .synology-actions .btn { padding-inline: 8px; font-size: 13px }
+    .synology-actions { gap: 4px; padding-bottom: calc(6px + env(safe-area-inset-bottom)) }
+    #synology-picker .synology-tabs button { min-width: 0; overflow-wrap: anywhere }
+    #synology-picker select { font-size: 16px }
+}
+@media (max-height: 670px) {
+    #synology-picker .synology-scroll { min-height: 68px; padding-block: 4px }
+    #synology-picker:has(.picker-tray:not([hidden])) #picker-privacy { display: none }
+    .picker-thumbs button { flex-basis: 46px; height: 46px }
+    .picker-thumbs { padding-bottom: 0 }
+    .synology-head { padding-top: 3px }
+    .synology-actions { padding-bottom: calc(4px + env(safe-area-inset-bottom)) }
+}
+@media (max-height: 470px) {
+    #synology-picker[open] { display: block; height: 100dvh; max-height: 100dvh }
+    .synology-head { position: sticky; top: 0; background: var(--surface); z-index: 1 }
+    .synology-scroll { overflow: visible }
+    .synology-actions { position: sticky; bottom: 0; background: var(--surface); z-index: 1 }
+}

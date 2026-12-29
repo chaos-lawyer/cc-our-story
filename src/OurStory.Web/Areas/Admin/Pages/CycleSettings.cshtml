@@ -7,7 +7,7 @@
     ViewData["Title"] = "花信如期";
 }
 
-<form class="admin-panel" method="post" data-dirty-guard>
+<form class="admin-panel" method="post" data-dirty-guard data-module-edit>
     @if (!string.IsNullOrEmpty(Model.Error))
     {
         <p class="admin-error">@Icon("circle-alert")@Model.Error</p>

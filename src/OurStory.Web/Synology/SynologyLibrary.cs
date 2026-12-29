@@ -16,6 +16,7 @@ namespace OurStory.Web.Synology;
 public sealed record PhotoUploadResponse(PhotoChoice? Item, string Message, bool Partial, bool Duplicate = false);
 public sealed record BindingStatus(string? Account, string? Warning = null, bool Paused = false,
     int PhotoCount = 0, int MomentCount = 0, string? ForgetToken = null);
+public sealed record PickerState(int User, string? Account, string? Scope, string? Warning);
 public sealed record PhotoChoice(string Id, string Name, string Token, string ThumbUrl);
 
 /// <summary>只把短期选图凭据交给编辑器。日记里的随机引用与 NAS 账号、相册和文件名无关。</summary>
@@ -32,6 +33,15 @@ public sealed partial class SynologyLibrary(
 
     public Task<bool> IsActiveAsync(int userId, CancellationToken ct) =>
         db.Users.AnyAsync(x => x.Id == userId && x.IsActive && (x.Role == UserRole.Boy || x.Role == UserRole.Girl), ct);
+
+    // 这里只读站内绑定，不探测 NAS 或签发删除凭据。重新登录后旧的上传确认不再有效。
+    public async Task<PickerState> PickerStateAsync(int userId, CancellationToken ct) {
+        var binding = await db.SynologyBindings.AsNoTracking().SingleOrDefaultAsync(x => x.UserId == userId, ct);
+        if (binding is null) return new(userId, null, null, "尚未绑定群晖账号，请先绑定后再选图。");
+        if (!SameServer(binding)) return new(userId, binding.Account, null, "群晖地址已变更，请先检查原绑定。");
+        if (string.IsNullOrEmpty(binding.ProtectedSession)) return new(userId, binding.Account, null, "群晖访问已暂停，请用原账号重新登录。");
+        return new(userId, binding.Account, SessionKey(binding), null);
+    }
 
     public async Task<BindingStatus> StatusAsync(int userId, CancellationToken ct, bool probe = true) {
         var binding = await db.SynologyBindings.AsNoTracking().SingleOrDefaultAsync(x => x.UserId == userId, ct);
@@ -163,7 +173,7 @@ public sealed partial class SynologyLibrary(
     private PhotoChoice ToChoice(SynologyBinding binding, SynologyPhoto photo) {
         var picker = Picker(binding);
         var token = picker.Protect(JsonSerializer.Serialize(photo), TimeSpan.FromHours(2));
-        return new(photo.Id.ToString(System.Globalization.CultureInfo.InvariantCulture), photo.Name,
+        return new(PhotoIdentity(binding.Id, photo), photo.Name,
             token, "/admin/synology?handler=Thumb&token=" + token);
     }
 
@@ -172,9 +182,12 @@ public sealed partial class SynologyLibrary(
         return await uploads.UploadAlbumsAsync(Session(binding), offset, PageSize, ct);
     }
 
-    public async Task<PhotoUploadResponse> UploadAsync(int userId, byte[] bytes, long? albumId, CancellationToken ct) {
+    public async Task<PhotoUploadResponse> UploadAsync(int userId, byte[] bytes, long? albumId, CancellationToken ct, string? expectedScope = null) {
         using var lease = await receipts.EnterAsync(userId, ct);
         var binding = await CurrentAsync(userId, ct);
+        if (expectedScope != null && expectedScope != SessionKey(binding)) {
+            throw new SynologyException("绑定发生变化，请重新确认上传目标。", true);
+        }
         if (albumId is <= 0) {
             throw new SynologyException("请选择自己的私人相册。");
         }
@@ -231,10 +244,10 @@ public sealed partial class SynologyLibrary(
     }
 
     // 每个规格都从当前的日记状态和配对关系判断授权。读图使用选图者的 DSM 会话。
-    public async Task<SynologyImage?> ReadAsync(int viewerId, Guid id, SynologySize size, CancellationToken ct) {
+    public async Task<SynologyImage?> ReadAsync(int viewerId, Guid id, SynologySize size, CancellationToken ct, Action<string>? issue = null) {
         var cutoff = DateTimeOffset.UtcNow - SynologyPictures.PendingLifetime;
         var allowed = db.SynologyReferences.AsNoTracking()
-            .Where(x => x.Id == id && x.Binding.ProtectedSession != "" &&
+            .Where(x => x.Id == id &&
                 (x.MomentId != null || x.EditorDraftId != null || x.CreatedAt >= cutoff))
             .Where(x => (x.Binding.UserId == viewerId && db.Users.Any(u => u.Id == viewerId && u.IsActive && u.Role != UserRole.Guest)) ||
                 (x.Moment != null && x.Moment.Status == MomentStatus.Published &&
@@ -247,10 +260,23 @@ public sealed partial class SynologyLibrary(
             return null;
         }
 
+        if (string.IsNullOrEmpty(reference.Binding.ProtectedSession)) {
+            issue?.Invoke("paused");
+            return null;
+        }
         var session = Session(reference.Binding);
         var photo = Decode(reference.Binding, reference);
         // 查看器已持有正确的预览图。原图不可用时由它保留预览并提示，避免再取一次相同的大预览。
-        var image = await gate.ReadAsync(client, reference.BindingId, session, photo, size, ct);
+        SynologyImage image;
+        try {
+            image = await gate.ReadAsync(client, reference.BindingId, session, photo, size, ct);
+        } catch (SynologyException error) {
+            var extension = Path.GetExtension(photo.Name).ToUpperInvariant();
+            if (error.Denied) issue?.Invoke("denied");
+            else if (error.Expired) issue?.Invoke("expired");
+            else if (!error.Offline && size == SynologySize.Original && extension is ".HEIC" or ".HEIF") issue?.Invoke("heic");
+            throw;
+        }
         try {
             // 请求可能等待并发名额或慢速 NAS。收到文件头后再次检查，避免等待期间撤回的照片被送出。
             if (await allowed.AnyAsync(x => x.Binding.ProtectedSession == reference.Binding.ProtectedSession, ct)) {

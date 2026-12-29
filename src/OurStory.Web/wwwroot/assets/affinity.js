@@ -1,31 +1,92 @@
 document.querySelectorAll('[data-answer-form]').forEach(function (form) {
-    var choices = Array.from(form.querySelectorAll('input[name="optionIndexes"]'));
-    var textAnswer = form.querySelector('textarea[name="textAnswer"]');
-    var fieldset = form.querySelector('fieldset');
-    var error = form.querySelector('[data-answer-error]');
+    const choices = Array.from(form.querySelectorAll('input[name="optionIndexes"]'));
+    const textAnswer = form.querySelector('textarea[name="textAnswer"]');
+    const fieldset = form.querySelector('fieldset');
+    const error = form.querySelector('[data-answer-error]');
+    const review = form.querySelector('.answer-check');
+    const submit = form.querySelector('[type="submit"]');
+    const summary = review.querySelector('[data-answer-summary]');
+    let sending = false;
+    let locked = false;
 
-    function hasAnswer() {
-        return choices.some(function (choice) { return choice.checked; })
-            || Boolean(textAnswer && textAnswer.value.trim());
+    function explain(message, check = false) {
+        error.textContent = message;
+        if (check) {
+            const link = document.createElement('a');
+            link.href = '/affinity';
+            link.target = '_blank';
+            link.rel = 'noopener';
+            link.textContent = '查看当前答题状态';
+            error.append(link);
+        }
+        error.hidden = false;
     }
 
-    function clearError() {
-        if (!hasAnswer()) return;
-        fieldset && fieldset.classList.remove('has-error');
-        textAnswer && textAnswer.classList.remove('has-error');
-        if (error) error.hidden = true;
-    }
+    form.addEventListener('input', function () {
+        if (locked) return;
+        fieldset?.classList.remove('has-error');
+        textAnswer?.classList.remove('has-error');
+        error.hidden = true;
+    });
 
-    choices.forEach(function (choice) { choice.addEventListener('change', clearError); });
-    textAnswer && textAnswer.addEventListener('input', clearError);
     form.addEventListener('submit', function (event) {
-        if (hasAnswer()) return;
         event.preventDefault();
-        fieldset && fieldset.classList.add('has-error');
-        textAnswer && textAnswer.classList.add('has-error');
-        if (error) error.hidden = false;
-        if (textAnswer) textAnswer.focus();
-        else choices[0] && choices[0].focus();
+        if (sending || locked || review.open) return;
+        const answer = textAnswer ? textAnswer.value.trim() : choices.filter(choice => choice.checked)
+            .map(choice => choice.closest('label').innerText.trim()).join('\n');
+        if (!answer) {
+            fieldset?.classList.add('has-error');
+            textAnswer?.classList.add('has-error');
+            explain('请先填写答案');
+            (textAnswer || choices[0])?.focus();
+            return;
+        }
+        summary.textContent = answer;
+        review.showModal();
+        window.storyLayers?.open(review, () => review.close(), submit);
+    });
+    submit.firstChild.textContent = '核对答案 ';
+    review.addEventListener('close', () => {
+        summary.textContent = '';
+        window.storyLayers?.close(review);
+    });
+    review.querySelector('[data-answer-back]').addEventListener('click', () => review.close());
+    review.querySelector('[data-answer-submit]').addEventListener('click', async () => {
+        if (sending || locked || !review.open) return;
+        const body = new FormData(form);
+        sending = true;
+        review.close();
+        submit.disabled = true;
+        if (textAnswer) textAnswer.readOnly = true;
+        if (fieldset) fieldset.disabled = true;
+        explain('正在提交…');
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 25000);
+        try {
+            const response = await fetch(form.action, {
+                method: 'POST', body, redirect: 'error', signal: controller.signal,
+                headers: { 'X-Requested-With': 'XMLHttpRequest' }
+            });
+            if (!response.ok) throw new Error();
+            const result = await response.json();
+            if (result.status === 'Accepted' || result.status === 'AlreadyAnswered') {
+                locked = true;
+                window.location.replace('/affinity');
+            } else if (result.status === 'InvalidQuestion') {
+                locked = true;
+                explain('题目已更新，本次答案尚未提交。请先保留需要的文字，再查看新题。', true);
+            } else if (result.status === 'InvalidAnswer') {
+                explain('请按题型要求修改答案后再提交。');
+            } else throw new Error();
+        } catch (_) {
+            explain('提交结果尚未确认。请先核对这道题的状态。', true);
+        } finally {
+            clearTimeout(timer);
+            sending = false;
+            submit.disabled = locked;
+            if (textAnswer) textAnswer.readOnly = locked;
+            if (fieldset) fieldset.disabled = locked;
+        }
     });
 });
 

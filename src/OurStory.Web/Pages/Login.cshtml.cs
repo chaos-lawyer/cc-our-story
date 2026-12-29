@@ -34,7 +34,7 @@ public class LoginModel(IUserService users, ISettingsService settingsService) : 
     /// 获取或设置 RememberMe
     /// </summary>
     [BindProperty]
-    public bool RememberMe { get; set; } = true;
+    public bool RememberMe { get; set; }
 
     /// <summary>
     /// 获取或设置 Error
@@ -42,8 +42,11 @@ public class LoginModel(IUserService users, ISettingsService settingsService) : 
     public string? Error { get; private set; }
 
     /// <summary>
-    /// 获取或设置 SiteTitle
+    /// 是否允许访客回到首页
     /// </summary>
+    public bool CanBrowse { get; private set; }
+
+    /// <summary>私密站点登录前使用通用名称。</summary>
     public string SiteTitle { get; private set; } = "CC Our Story";
 
     /// <summary>
@@ -51,6 +54,7 @@ public class LoginModel(IUserService users, ISettingsService settingsService) : 
     /// </summary>
     public async Task<IActionResult> OnGetAsync(string? returnUrl, CancellationToken cancellationToken) {
         if (!await SiteAccess.IsPrivateAsync(settingsService, cancellationToken)) {
+            CanBrowse = true;
             SiteTitle = (await settingsService.GetAsync(cancellationToken)).SiteTitle;
         }
 
@@ -64,6 +68,7 @@ public class LoginModel(IUserService users, ISettingsService settingsService) : 
     /// </summary>
     public async Task<IActionResult> OnPostAsync(string? returnUrl, CancellationToken cancellationToken) {
         if (!await SiteAccess.IsPrivateAsync(settingsService, cancellationToken)) {
+            CanBrowse = true;
             SiteTitle = (await settingsService.GetAsync(cancellationToken)).SiteTitle;
         }
 
@@ -96,6 +101,13 @@ public class LoginModel(IUserService users, ISettingsService settingsService) : 
     }
 
     /// <summary>只认站内地址，挡掉把人送到外站的开放重定向。</summary>
-    private string SafeReturnUrl(string? returnUrl) =>
-        !string.IsNullOrWhiteSpace(returnUrl) && Url.IsLocalUrl(returnUrl) ? returnUrl : "/admin";
+    private string SafeReturnUrl(string? returnUrl) {
+        if (string.IsNullOrWhiteSpace(returnUrl) || !returnUrl.StartsWith('/') || !Url.IsLocalUrl(returnUrl)) return "/";
+        var parts = returnUrl.Split('#', 2)[0].Split('?', 2);
+        var target = new DefaultHttpContext().Request;
+        target.Path = PathString.FromUriComponent(parts[0]);
+        if (parts.Length == 2) target.QueryString = new QueryString("?" + parts[1]);
+        var path = SiteAccess.ReturnPath(target);
+        return Url.IsLocalUrl(path) ? path : "/";
+    }
 }

@@ -17,7 +17,8 @@ namespace OurStory.Services.Notifications;
 /// </summary>
 internal sealed class WebPushNotificationChannel(
     OurStoryDbContext db,
-    IWebPushSender sender) : INotificationChannel {
+    IWebPushSender sender,
+    INotificationLinks? links = null) : INotificationChannel {
     private const int MaxFailures = 8;
     private const int TitleLimit = 80;
     private const int BodyLimit = 300;
@@ -50,13 +51,6 @@ internal sealed class WebPushNotificationChannel(
             return NotificationDeliveryResult.Empty;
         }
 
-        var payload = JsonSerializer.Serialize(new {
-            title = Clamp(request.Message.Title, TitleLimit),
-            body = Clamp(request.Message.Body, BodyLimit),
-            url = request.Message.Url,
-            tag = request.Message.Tag
-        }, PayloadJson);
-
         var sent = 0;
         var failed = 0;
         var dropped = new List<PushDevice>();
@@ -64,6 +58,13 @@ internal sealed class WebPushNotificationChannel(
         var now = SiteClock.UtcNow;
 
         foreach (var device in devices) {
+            // 按接收设备决定展示范围。原始消息仍供邮件渠道独立使用。
+            var payload = JsonSerializer.Serialize(new {
+                title = device.ShowDetails ? Clamp(request.Message.Title, TitleLimit) : "CC Our Story",
+                body = device.ShowDetails ? Clamp(request.Message.Body, BodyLimit) : "你有一条新动态",
+                url = links?.Create(device.UserId, request) ?? "/",
+                tag = Guid.NewGuid().ToString("N")
+            }, PayloadJson);
             var outcome = await sender.SendAsync(device, payload, cancellationToken);
 
             switch (outcome) {

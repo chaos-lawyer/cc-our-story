@@ -154,9 +154,21 @@
     return registration ? registration.pushManager.getSubscription() : null;
   };
 
-    const SLOW = '当前设备通知状态读取超时（Chrome 依赖 Google 推送服务，网络不畅时可能长时间阻塞）';
+  const SLOW = '当前设备通知状态读取超时（Chrome 依赖 Google 推送服务，网络不畅时可能长时间阻塞）';
+
+  let attempt = 0;
+  let edited = false;
+  document.querySelectorAll('[data-notify-form], [data-push-send]').forEach(form => {
+    form.addEventListener('input', () => { edited = true; });
+  });
+  function updateDevices() {
+    if (edited) {
+      say('设备状态已更新。请先处理本页输入，再刷新设备列表。', 'ok');
+    } else window.location.reload();
+  }
 
   const refresh = async () => {
+    const current = ++attempt;
     if (Notification.permission === 'denied') {
       say('当前设备的通知权限已被拒绝。如需重新启用，请在浏览器站点设置中将「通知」权限修改为「允许」。', 'warn');
       render('off');
@@ -167,6 +179,7 @@
     render(remembered() ? 'on' : 'off');
 
     const subscription = await within(currentSubscription().catch(() => null), 6000);
+    if (current !== attempt) return;
     if (subscription === TIMED_OUT) {
       say(SLOW, 'warn');
       return;
@@ -182,6 +195,7 @@
     remember(subscription.endpoint);
 
     const owned = await within(post('/api/push/state', { endpoint: subscription.endpoint }), 6000);
+    if (current !== attempt) return;
     if (owned === TIMED_OUT) {
       say(SLOW, 'warn');
       return;
@@ -200,23 +214,9 @@
       return;
     }
 
-      /* unknown：浏览器还留着订阅，服务端却查无此条。
-             常见于开启到一半刷新了页面（订阅建好了，但没来得及登记），
-             或者服务端记录被清过。
-      
-             这种订阅谁都没认领，而权限本来就已经给过了，直接补登记到当前账号
-             就是用户想要的结果 —— 不必再让人多点一次 */
-    const claimed = await within(claim(subscription), 8000);
-
-    if (claimed !== TIMED_OUT && claimed && claimed.ok) {
-      remember(subscription.endpoint);
-      render('on');
-      say('已检测到设备历史订阅，现已自动重新登记完成', 'ok');
-      window.location.reload();
-      return;
-    }
-
-      say('检测到本地订阅与服务器数据不同步，请点击开关重新登记以恢复通知功能', '');
+    // 设备可能被主动移除。库中查不到订阅时，等待本人再次开启。
+    say(owned.ok ? '服务端没有这台设备的订阅。需要通知时，请重新开启。' :
+      '暂时无法核对订阅归属，请检查登录状态后重试。', 'warn');
   };
 
   /* 把手上这份订阅登记到当前账号名下 */
@@ -271,7 +271,7 @@
     remember(subscription.endpoint);
     render('on');
     say('通知已开启，今后不会错过彼此的动态。', 'ok');
-    window.location.reload();
+    updateDevices();
   };
 
   const disable = async () => {
@@ -280,22 +280,31 @@
 
     const known = remembered();
     const subscription = await within(currentSubscription().catch(() => null), 6000);
-    remember(null);
 
     const endpoint = subscription && subscription !== TIMED_OUT ? subscription.endpoint : known;
     if (endpoint) {
-      await post('/api/push/unsubscribe', { endpoint: endpoint });
+      const response = await post('/api/push/unsubscribe', { endpoint });
+      if (!response.ok) throw new Error('服务端未确认取消，请刷新并核对设备归属。');
     }
 
+    remember(null);
+    render('off');
     if (subscription && subscription !== TIMED_OUT) {
       await subscription.unsubscribe().catch(() => {});
     }
 
-    window.location.reload();
+    updateDevices();
   };
 
   const setupCurrentDevice = () => {
     if (!panel) return;
+
+    if (window.isSecureContext === false) {
+      say('请通过 HTTPS 访问本站。局域网 HTTP 地址无法开启网页通知。', 'warn');
+      render('off');
+      if (toggle) toggle.disabled = true;
+      return;
+    }
 
     if (!supported) {
       say(isApple && !standalone
@@ -308,19 +317,9 @@
       return;
     }
 
-    if (window.isSecureContext === false) {
-      say('内网环境下，浏览器通知功能仅支持 HTTPS 或 localhost 协议。'
-          + 'Android 设备可通过 USB 连接电脑，在 Chrome 的 chrome://inspect 中配置端口转发，'
-          + '使手机通过 localhost 访问本地服务；iOS 设备或希望简化操作时，'
-          + '可使用 cloudflared 等工具创建临时 HTTPS 隧道，获取可用地址。', 'warn');
-
-      render('off');
-      if (toggle) toggle.disabled = true;
-      return;
-    }
-
     if (toggle) {
       toggle.addEventListener('click', async () => {
+        ++attempt;
         const wasOn = state === 'on';
         render('busy', wasOn ? '正在关闭' : '正在开启');
 
@@ -357,6 +356,8 @@
             note.textContent = result.message || (result.ok ? '发送成功。' : '发送失败。');
           note.dataset.kind = result.ok ? 'ok' : 'warn';
         }
+      } catch {
+        if (note) { note.textContent = '测试结果未确认，请核对设备和网络。'; note.dataset.kind = 'warn'; }
       } finally {
         busy(button, false);
       }
@@ -386,7 +387,12 @@
           feedback.dataset.kind = result.ok ? 'ok' : 'warn';
         }
 
-        if (result.ok) input.value = '';
+        if (result.ok && input.value.trim() === body) input.value = '';
+      } catch {
+        if (feedback) {
+          feedback.textContent = '结果未确认，已保留输入。请先核实对方是否收到。';
+          feedback.dataset.kind = 'warn';
+        }
       } finally {
         busy(button, false);
       }

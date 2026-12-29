@@ -81,7 +81,13 @@
                                 </span>
                             </div>
 
-                            <p class="shop-desc">@item.Description</p>
+                            @if (!string.IsNullOrWhiteSpace(item.Description))
+                            {
+                                <details class="shop-detail">
+                                    <summary>心愿说明</summary>
+                                    <p>@item.Description</p>
+                                </details>
+                            }
 
                             <div class="shop-meta">
                                 <span>
@@ -110,7 +116,10 @@
                                 </button>
                             </form>
 
-                            <form method="post" asp-page-handler="Cancel">
+                            <form method="post" asp-page-handler="Cancel"
+                                  data-confirm-title="退回使用申请？"
+                                  data-confirm="「@item.Title」将回到待使用状态。对方可在有效期内重新发起申请。"
+                                  data-confirm-ok="暂未完成">
                                 <input type="hidden" name="id" value="@item.Id">
 
                                 <button class="shop-ghost" type="submit">
@@ -151,7 +160,13 @@
                                 </span>
                             </div>
 
-                            <p class="shop-desc">@item.Description</p>
+                            @if (!string.IsNullOrWhiteSpace(item.Description))
+                            {
+                                <details class="shop-detail">
+                                    <summary>心愿说明</summary>
+                                    <p>@item.Description</p>
+                                </details>
+                            }
 
                             <div class="shop-meta">
                                 <span>
@@ -200,7 +215,10 @@
                                     等待对方确认
                                 </span>
 
-                                <form method="post" asp-page-handler="Cancel">
+                                <form method="post" asp-page-handler="Cancel"
+                                      data-confirm-title="撤回使用申请？"
+                                      data-confirm="「@item.Title」将回到待使用状态。有效期不会延长，已花费的心意不退回。"
+                                      data-confirm-ok="确认撤回">
                                     <input type="hidden" name="id" value="@item.Id">
 
                                     <button class="shop-ghost" type="submit">

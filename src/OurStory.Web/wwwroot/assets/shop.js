@@ -21,9 +21,10 @@
     let shell = null;
 
     const closeHelp = () => {
-      if (!shell) return;
+      if (!shell?.classList.contains('is-open')) return;
       shell.classList.remove('is-open');
       document.body.classList.remove('modal-open');
+      window.storyLayers?.close(shell);
       helpButton.focus();
     };
 
@@ -48,13 +49,17 @@
         shell.querySelector('[data-help-close]').addEventListener('click', closeHelp);
         shell.querySelector('[data-help-ok]').addEventListener('click', closeHelp);
         document.addEventListener('keydown', (event) => {
-          if (event.key === 'Escape') closeHelp();
+          if (!window.storyLayers && event.key === 'Escape') closeHelp();
         });
       }
 
       shell.classList.add('is-open');
       document.body.classList.add('modal-open');
-      shell.querySelector('[data-help-ok]').focus();
+      window.storyLayers?.open(shell, closeHelp, helpButton);
+      const heading = helpPanel.querySelector('h2');
+      heading.tabIndex = -1;
+      heading.focus();
+      helpPanel.parentElement.scrollTop = 0;
     });
   }
 
@@ -112,6 +117,7 @@
 
     const done = settle;
     settle = null;
+    window.storyLayers?.close(host);
     if (opener && document.contains(opener)) opener.focus();
     opener = null;
     if (done) done(answer);
@@ -145,7 +151,7 @@
     });
     okButton.addEventListener('click', () => close(true));
     document.addEventListener('keydown', (event) => {
-      if (event.key === 'Escape') close(false);
+      if (!window.storyLayers && event.key === 'Escape') close(false);
     });
   };
 
@@ -165,27 +171,58 @@
     opener = document.activeElement;
     host.classList.add('is-open');
     document.body.classList.add('modal-open');
-    okButton.focus();
+    window.storyLayers?.open(host, () => close(false), opener);
+    cancelButton.focus({ preventScroll: true });
+    host.querySelector('.shop-dialog-card').scrollTop = 0;
   });
 
+  // 请求发出后不自动重投。网络异常时先查看仓库与账单，不能把超时当作兑换失败。
+  let pending = false;
   forms.forEach((form) => {
-    form.addEventListener('submit', (event) => {
-      if (form.dataset.confirmed === 'yes') return;
-
+    form.addEventListener('submit', async (event) => {
       event.preventDefault();
-      ask({
+      if (pending || form.dataset.unconfirmed) return;
+      pending = true;
+      const yes = await ask({
         title: form.dataset.confirmTitle,
         text: form.dataset.confirm,
         ok: form.dataset.confirmOk
-      }).then((yes) => {
-        if (!yes) return;
-
-        form.dataset.confirmed = 'yes';
-        const submit = form.querySelector('button[type="submit"]');
-        if (submit) submit.disabled = true;
-        if (form.requestSubmit) form.requestSubmit();
-        else form.submit();
       });
+      if (!yes) {
+        pending = false;
+        return;
+      }
+      const card = form.closest('article');
+      const buttons = card.querySelectorAll('button[type="submit"]');
+      buttons.forEach(button => { button.disabled = true; });
+      const status = document.createElement('p');
+      status.className = 'shop-request';
+      status.setAttribute('role', 'status');
+      status.textContent = '正在提交…';
+      card.append(status);
+      const controller = new AbortController();
+      const timer = window.setTimeout(() => controller.abort(), 25000);
+      try {
+        const response = await fetch(form.action, {
+          method: 'POST', body: new FormData(form), redirect: 'error', signal: controller.signal,
+          headers: { 'X-Requested-With': 'XMLHttpRequest' }
+        });
+        if (!response.ok) throw new Error();
+        const data = await response.json();
+        if (typeof data.target !== 'string') throw new Error();
+        const target = new URL(data.target, location.origin);
+        if (target.origin !== location.origin || !['/shop', '/shop/warehouse'].includes(target.pathname)) throw new Error();
+        location.replace(target.href);
+      } catch (_) {
+        form.dataset.unconfirmed = 'true';
+        pending = false;
+        const check = document.createElement('a');
+        check.href = '/shop/warehouse?focus=' + encodeURIComponent(form.elements.namedItem('id').value);
+        check.textContent = '去仓库核对';
+        status.replaceChildren('结果尚未确认，请先核对心愿状态和余额。', check);
+      } finally {
+        window.clearTimeout(timer);
+      }
     });
   });
 }());

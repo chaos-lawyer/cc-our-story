@@ -67,7 +67,7 @@
     const data = await response.json();
     const land = new Path2D(data.land), water = new Path2D(data.water), rivers = new Path2D(data.rivers);
     const view = { lat: 0, lon: 0, scale: 1 };
-    let width = 0, height = 0, minimum = 1, pending = false;
+    let width = 0, height = 0, minimum = 1, pending = 0;
     let selected = new Set();
     const screen = point => ({
       x: width / 2 + wrap(point.lon - view.lon) * view.scale,
@@ -75,33 +75,33 @@
     });
 
     function render() {
-      if (pending) return;
-      pending = true;
-      requestAnimationFrame(() => {
-        pending = false;
-        const groups = clusters(points, screen, width, height);
-        draw(groups);
-        const fragment = document.createDocumentFragment();
-        for (const group of groups) {
-          const pin = find('template').content.firstElementChild.cloneNode(true);
-          const members = group.members, count = members.length;
-          const label = count > 1 ? members[0].name + '等 ' + count + ' 处地点' : members[0].name;
-          pin.title = label;
-          pin.setAttribute('aria-label', '查看' + label);
-          pin.setAttribute('aria-pressed', String(members.some(p => selected.has(p))));
-          pin.style.left = group.x + 'px';
-          pin.style.top = group.y + 'px';
-          if (count > 1) {
-            pin.classList.add('is-cluster');
-            pin.textContent = count > 99 ? '99+' : String(count);
-          }
-          pin.addEventListener('click', () => select(members));
-          fragment.append(pin);
+      if (!pending) pending = requestAnimationFrame(paint);
+    }
+
+    function paint() {
+      pending = 0;
+      const groups = clusters(points, screen, width, height);
+      draw(groups);
+      const fragment = document.createDocumentFragment();
+      for (const group of groups) {
+        const pin = find('template').content.firstElementChild.cloneNode(true);
+        const members = group.members, count = members.length;
+        const label = count > 1 ? members[0].name + '等 ' + count + ' 处地点' : members[0].name;
+        pin.title = label;
+        pin.setAttribute('aria-label', '查看' + label);
+        pin.setAttribute('aria-pressed', String(members.some(p => selected.has(p))));
+        pin.style.left = group.x + 'px';
+        pin.style.top = group.y + 'px';
+        if (count > 1) {
+          pin.classList.add('is-cluster');
+          pin.textContent = count > 99 ? '99+' : String(count);
         }
-        pins.replaceChildren(fragment);
-        find('[data-zoom="in"]').disabled = view.scale >= maximum;
-        find('[data-zoom="out"]').disabled = view.scale <= minimum;
-      });
+        pin.addEventListener('click', () => select(members));
+        fragment.append(pin);
+      }
+      pins.replaceChildren(fragment);
+      find('[data-zoom="in"]').disabled = view.scale >= maximum;
+      find('[data-zoom="out"]').disabled = view.scale <= minimum;
     }
 
     function draw(groups) {
@@ -257,6 +257,26 @@
       const rect = canvas.getBoundingClientRect();
       return { x: event.clientX - rect.left, y: event.clientY - rect.top };
     };
+    const touch = matchMedia('(max-width: 780px), (pointer: coarse)');
+    const interact = find('.mm-interact');
+    const leave = () => {
+      frame.classList.remove('is-interactive');
+      interact.setAttribute('aria-pressed', 'false');
+      interact.textContent = '操作地图';
+      find('.mm-note').textContent = '点标记看日记。点「操作地图」后拖动或双指缩放。';
+      window.storyLayers?.close(frame);
+    };
+    interact.addEventListener('click', () => {
+      if (frame.classList.contains('is-interactive')) return leave();
+      frame.classList.add('is-interactive');
+      interact.textContent = '退出操作';
+      interact.setAttribute('aria-pressed', 'true');
+      find('.mm-note').textContent = '拖动或双指缩放，退出后可继续滚动页面。';
+      window.storyLayers?.open(frame, leave, interact);
+    });
+    touch.addEventListener('change', () => {
+      if (!touch.matches && frame.classList.contains('is-interactive')) leave();
+    });
     const pointers = new Map();
     function position() {
       const [a, b] = pointers.values();
@@ -264,6 +284,7 @@
         : { ...a, span: 1 };
     }
     canvas.addEventListener('pointerdown', event => {
+      if (touch.matches && !frame.classList.contains('is-interactive')) return;
       if (event.button !== 0 || pointers.size >= 2) return;
       canvas.setPointerCapture(event.pointerId);
       pointers.set(event.pointerId, local(event));
@@ -319,12 +340,15 @@
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       minimum = Math.max(.25, Math.min((width - 154) / 360, (height - 150) / 220));
       fit(selected.size ? Array.from(selected) : points);
+      // 修改画布尺寸会清空像素。退出全屏时在本帧同步重绘，避免底图闪空或残留旧标记。
+      cancelAnimationFrame(pending);
+      paint();
     };
     frame.hidden = false;
     resize();
     new ResizeObserver(resize).observe(frame);
     new MutationObserver(render).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
-    find('.mm-note').textContent = '拖动或双指缩放，点标记查看日记。';
+    find('.mm-note').textContent = touch.matches ? '点标记看日记。点「操作地图」后拖动或双指缩放。' : '拖动或双指缩放，点标记查看日记。';
   }
 
   for (const root of document.querySelectorAll('[data-memory-map]')) {

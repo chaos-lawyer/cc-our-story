@@ -1,0 +1,10 @@
+@page "/notice/{token}"
+@model NoticeModel
+@{
+    ViewData["Title"] = "查看通知";
+}
+<main class="notice-page" id="main">
+    <h1>@(Model.Note is null ? "通知已不可用" : "给你的一句话")</h1>
+    <p>@(Model.Note ?? "请检查当前登录的账号。通知链接的有效期为 7 天。")</p>
+    <a href="/">回到首页 @Icon("arrow-right")</a>
+</main>

@@ -142,7 +142,7 @@
                             @if (item.DaysLeft is { } left && item.IsOnSale)
                             {
                                 <span class="shop-days-left@(item.IsExpiringSoon ? " is-urgent" : null)">
-                                    @Icon("clock")还剩 @left 天
+                                    @Icon("clock")上架剩 @left 天
                                 </span>
                             }
                         </div>
@@ -195,7 +195,7 @@
                             <form method="post"
                                   asp-page-handler="Buy"
                                   data-confirm-title="确认兑换"
-                                  data-confirm="确认用 @item.Price 心意兑换「@item.Title」？兑换后请在 @(item.DaysLeft ?? 0) 天内使用，已使用的心意不会返还。"
+                                  data-confirm="兑换「@item.Title」需 @item.Price 心意。当前 @Model.Balance，预计剩余 @(Model.Balance - item.Price)。由 @item.SellerName 提供，兑换后 @item.ValidDays 天内有效。@(ShopDisplay.RedeemHint(item.RedeemMode))。花费的心意不返还。"
                                   data-confirm-ok="确认兑换">
                                 <input type="hidden" name="id" value="@item.Id">
                                 <input type="hidden"

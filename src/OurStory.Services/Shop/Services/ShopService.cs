@@ -502,7 +502,7 @@ internal class ShopService(
             clock.ToLocal(item.ListedAt),
             deadline is { } due ? clock.ToLocal(due) : null,
             DaysLeft(deadline),
-            item.UsedAt is { } used ? clock.ToLocal(used) : null);
+            item.UsedAt is { } used ? clock.ToLocal(used) : null) { ValidDays = item.ValidDays };
     }
 
     private static int? DaysLeft(DateTimeOffset? deadline) {

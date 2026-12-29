@@ -7,6 +7,7 @@
   const together = document.querySelector('.together[data-love-start]');
   if (together) {
     const start = new Date(together.dataset.loveStart.replace(' ', 'T')).getTime();
+    const totalDays = together.querySelector('[data-total-days]');
     const fields = Object.fromEntries(
       ['days', 'hours', 'minutes', 'seconds'].map((key) => [key, together.querySelector(`[data-time="${key}"]`)])
     );
@@ -19,15 +20,55 @@
           minutes: Math.floor(distance / 60000) % 60,
           seconds: Math.floor(distance / 1000) % 60
         };
+        if (totalDays && totalDays.textContent !== String(values.days)) totalDays.textContent = String(values.days);
         Object.keys(values).forEach((key) => {
           if (fields[key]) {
             fields[key].textContent = key === 'days' ? String(values[key]) : String(values[key]).padStart(2, '0');
           }
         });
       };
-      update();
-      window.setInterval(update, 1000);
+      let tick;
+      const summary = together.querySelector('.heart-summary');
+      const syncClock = () => {
+        clearInterval(tick);
+        if (document.hidden) return;
+        update();
+        tick = setInterval(update, together.querySelector('.timer').getClientRects().length ? 1000 : 60000);
+      };
+      summary?.addEventListener('click', () => {
+        const expanded = summary.getAttribute('aria-expanded') !== 'true';
+        summary.setAttribute('aria-expanded', String(expanded));
+        syncClock();
+      });
+      document.addEventListener('visibilitychange', syncClock);
+      matchMedia('(max-width: 760px)').addEventListener('change', syncClock);
+      syncClock();
     }
+  }
+
+  const pins = [...document.querySelectorAll('[data-pin]')];
+  const tray = document.querySelector('.home-pins');
+  if (tray && pins.length) {
+    const key = 'cc-pins-' + document.body.dataset.viewer;
+    const render = () => {
+      const picks = pins.filter(input => input.checked);
+      tray.replaceChildren(...picks.map(input => {
+        const link = document.createElement('a');
+        link.href = input.dataset.path;
+        link.textContent = input.parentElement.textContent.trim();
+        return link;
+      }));
+      tray.hidden = !picks.length;
+      for (const pin of pins) pin.disabled = !pin.checked && picks.length >= 2;
+      try { localStorage.setItem(key, JSON.stringify(picks.map(input => input.dataset.pin))); } catch { /* 本页有效 */ }
+    };
+    let saved;
+    try { saved = JSON.parse(localStorage.getItem(key)); } catch { /* 可选偏好 */ }
+    pins.forEach(pin => {
+      pin.checked = Array.isArray(saved) && saved.slice(0, 2).includes(pin.dataset.pin);
+      pin.addEventListener('change', render);
+    });
+    render();
   }
 
   /* 首页中间的爱心：点一下就是一次心动，身份由服务端认，前端只负责好看 */
@@ -408,7 +449,19 @@
       }, 430);
     });
 
-    heart.addEventListener('pointerup', () => stopLongPress(holdActive));
+    let leftButton = false;
+    heart.addEventListener('pointerdown', () => { leftButton = false; });
+    heart.addEventListener('pointermove', event => {
+      if (!event.buttons || (!holdActive && !holdDelay)) return;
+      const rect = heart.getBoundingClientRect();
+      if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) {
+        leftButton = true;
+        stopLongPress(true);
+        suppressClick = true;
+      }
+    });
+    heart.addEventListener('pointerup', () => stopLongPress(holdActive || leftButton));
+    window.addEventListener('blur', () => stopLongPress(false));
     heart.addEventListener('pointercancel', () => stopLongPress(false));
     heart.addEventListener('contextmenu', (event) => event.preventDefault());
 
@@ -417,7 +470,7 @@
     // 关页面前把还没发出去的点击补上
     window.addEventListener('pagehide', () => flush(true));
     document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'hidden') flush(true);
+      if (document.visibilityState === 'hidden') { stopLongPress(false); flush(true); }
     });
   }
 }());

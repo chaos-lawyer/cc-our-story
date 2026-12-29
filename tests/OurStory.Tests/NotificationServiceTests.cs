@@ -403,12 +403,52 @@ public class NotificationServiceTests {
     }
 
     [Fact]
+    public async Task 通知详情默认关闭只允许本人按设备选择切换账号后清除() {
+        await using var harness = SqliteHarness.Create();
+        var (boy, girl) = await harness.SeedCoupleAsync();
+        var notifications = Service(harness, out var sender);
+        const string endpoint = "https://push.example.com/mobile";
+        var device = await notifications.RegisterDeviceAsync(boy, Registration(endpoint));
+        _ = await notifications.RegisterDeviceAsync(boy, Registration("https://push.example.com/shared"));
+        await notifications.SaveSettingAsync(boy, new NotificationPreferences { Enabled = true });
+        Assert.False(await notifications.SetDevicePreviewAsync(girl, device.Id, true));
+        Assert.True(await notifications.SetDevicePreviewAsync(boy, device.Id, true));
+        var message = new PushMessage("私人标题", "私人内容", "/moments/test", "private-tag");
+        _ = await notifications.SendAsync(NotificationRequest.ToUser(NotificationTopic.Direct, boy, message));
+        Assert.Equal(2, sender.Sent.Count);
+        Assert.Contains("私人内容", sender.Sent.Single(s => s.Endpoint == endpoint).Payload);
+        var hidden = sender.Sent.Single(s => s.Endpoint != endpoint).Payload;
+        Assert.Contains("你有一条新动态", hidden);
+        Assert.DoesNotContain("私人", hidden);
+        Assert.All(sender.Sent, entry => Assert.DoesNotContain("private-tag", entry.Payload));
+        Assert.DoesNotContain("/moments/test", hidden);
+        _ = await notifications.RegisterDeviceAsync(girl, Registration(endpoint));
+        Assert.False((await harness.Db.PushDevices.SingleAsync(d => d.Endpoint == endpoint)).ShowDetails);
+    }
+
+    [Fact]
+    public void 通知地址只能由登录的原收件人查看() {
+        var links = new OurStory.Web.Infrastructure.NotificationLinks(
+            new Microsoft.AspNetCore.DataProtection.EphemeralDataProtectionProvider());
+        const string text = "想跟你说的一句话";
+        var request = NotificationRequest.ToUser(NotificationTopic.Direct, 2, new PushMessage("标题", text));
+        var path = links.Create(2, request);
+        Assert.StartsWith("/notice/", path);
+        Assert.DoesNotContain(text, path);
+        var token = path["/notice/".Length..];
+        Assert.Equal(text, links.Open(2, token)?.Note);
+        Assert.Null(links.Open(1, token));
+        Assert.Null(links.Open(2, "invalid"));
+    }
+
+    [Fact]
     public async Task 太长的通知会被剪短而不是发不出去() {
         await using var harness = SqliteHarness.Create();
         var (_, girlId) = await harness.SeedCoupleAsync();
         var notifications = Service(harness, out var sender);
 
-        _ = await notifications.RegisterDeviceAsync(girlId, Registration("https://push.example.com/send/girl"));
+        var device = await notifications.RegisterDeviceAsync(girlId, Registration("https://push.example.com/send/girl"));
+        Assert.True(await notifications.SetDevicePreviewAsync(girlId, device.Id, true));
         await notifications.SaveSettingAsync(girlId, new NotificationPreferences { Enabled = true });
 
         // 一条通知只装得进一个记录，正文再长也得先剪短，不能让加密那一步炸掉
@@ -427,7 +467,8 @@ public class NotificationServiceTests {
         var (_, girlId) = await harness.SeedCoupleAsync();
         var notifications = Service(harness, out var sender);
 
-        _ = await notifications.RegisterDeviceAsync(girlId, Registration("https://push.example.com/send/girl"));
+        var device = await notifications.RegisterDeviceAsync(girlId, Registration("https://push.example.com/send/girl"));
+        Assert.True(await notifications.SetDevicePreviewAsync(girlId, device.Id, true));
         await notifications.SaveSettingAsync(girlId, new NotificationPreferences { Enabled = true });
 
         // 每个表情占两个位置，正好切在第 300 位上就会剩下半个字符

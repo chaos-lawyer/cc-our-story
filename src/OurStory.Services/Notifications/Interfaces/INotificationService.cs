@@ -11,7 +11,10 @@ namespace OurStory.Services.Notifications;
 /// <summary>
 /// 通知服务：管设备、管偏好、真正把通知发出去
 /// </summary>
+/// <remarks>每台设备独立选择通知预览。</remarks>
 public interface INotificationService {
+    Task<bool> SetDevicePreviewAsync(int userId, long deviceId, bool showDetails, CancellationToken ct = default);
+
     /// <summary>
     /// 获取一个值，指示 VAPID 密钥是否已经就绪；没有它整套通知都用不了
     /// </summary>

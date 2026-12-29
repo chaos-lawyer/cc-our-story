@@ -28,7 +28,7 @@
 
     @if (!options.Enabled && Model.Members.Count > 0)
     {
-        <p class="atmosphere-notice">@Icon("circle-alert")氛围组目前还没有启用，角色不会自动参与互动。仍可以使用下方的「测试模型」和「立即触发」确认模型配置是否正常。</p>
+        <p class="atmosphere-notice">@Icon("circle-alert")氛围组目前还没有启用，角色不会自动参与互动。手动测试仍会向已配置的模型发送日记和相关留言，「立即留言」还会把结果发布到评论区。</p>
     }
 
     @if (Model.Members.Count > 0)
@@ -79,20 +79,20 @@
                             </dl>
                         </div>
 
-                        <div class="atmosphere-actions">
+                        <div class="atmosphere-actions" role="group" aria-label="@member.Name 的操作">
                             <a class="btn btn-ghost btn-small" href="/admin/atmosphere/edit?id=@Uri.EscapeDataString(member.Id)">@Icon("pen-line")<span>编辑</span></a>
                             <form method="post" asp-page-handler="Duplicate">
                                 <input type="hidden" name="id" value="@member.Id">
                                 <button class="btn btn-ghost btn-small" type="submit" title="复制这位角色">@Icon("copy")<span>复制</span></button>
                             </form>
-                            <form method="post" asp-page-handler="Delete" data-confirm-title="删除角色" data-confirm="它已经留下的内容会继续保留，但之后不会再参与互动。" data-confirm-ok="删除">
+                            <form method="post" asp-page-handler="Delete" data-confirm-title="删除角色" data-confirm="删除「@member.Name」后，此角色不再参与互动。已有的 @count 条留言和回复会保留。" data-confirm-ok="删除">
                                 <input type="hidden" name="id" value="@member.Id">
                                 <button class="btn btn-danger btn-small" type="submit" title="删除这个角色">@Icon("trash-2")<span>删除</span></button>
                             </form>
                         </div>
                     </div>
 
-                    <form class="atmosphere-try" method="post" asp-page-handler="Test">
+                    <form class="atmosphere-try" method="post" asp-page-handler="Test" data-role-name="@member.Name">
                         <input type="hidden" name="id" value="@member.Id">
 
                         <label class="atmosphere-try-topic">
@@ -154,7 +154,7 @@
         当前共有 @Model.Members.Count 位角色，其中 @usable 位已经准备好参与互动。
     </p>
 
-    <form method="post" data-dirty-guard>
+    <form method="post" data-dirty-guard data-module-edit data-atmosphere-settings>
         <label class="field-check">
             <input asp-for="Input.Enabled" type="checkbox">
             <span>启用氛围组</span>

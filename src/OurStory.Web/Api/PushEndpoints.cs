@@ -129,6 +129,11 @@ public static class PushEndpoints {
                         statusCode: StatusCodes.Status400BadRequest);
                 }
 
+                if (body.Length > 120) {
+                    return Results.Json(new { ok = false, message = "请将消息缩短至 120 字以内" },
+                        statusCode: StatusCodes.Status400BadRequest);
+                }
+
                 if (await notifications.GetPartnerIdAsync(userId, cancellationToken) is not { } partnerId) {
                     return Results.Json(new { ok = false, message = "缺少接收方账号，无法发送" });
                 }
@@ -150,7 +155,6 @@ public static class PushEndpoints {
                         partnerId,
                         new PushMessage(
                             $"{site.RoleName(context.User.Role())}说",
-                            // 长度由通知服务统一剪，这里不必自己动手切
                             body,
                             "/",
                             // 时间戳让每条都是新的一条，不会把上一句盖掉

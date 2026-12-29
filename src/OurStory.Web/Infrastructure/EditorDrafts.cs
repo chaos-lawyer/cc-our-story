@@ -14,7 +14,25 @@ public sealed record DraftSummary(Guid Id, int? MomentId, int Revision, DateTime
     public string Url => $"/admin/moments/edit{(MomentId.HasValue ? "/" + MomentId : "")}?resume={Id:N}";
 }
 
+public sealed record SubmissionReceipt(int? MomentId, string Intent);
+public sealed record DraftVersion(int Revision, Guid? LastWriteId);
+
 public sealed class EditorDrafts(OurStoryDbContext db, IDataProtectionProvider protection, IMarkdownRenderer markdown) {
+    public Task<bool> HasAnyAsync(int userId, CancellationToken ct) =>
+        db.EditorDrafts.AnyAsync(d => d.UserId == userId, ct);
+
+    public async Task<bool> IsPrivateAsync(CancellationToken ct) =>
+        !await db.Settings.AnyAsync(s => s.Key == SiteAccess.PrivacyKey && s.Value == "false", ct);
+
+    public Task<SubmissionReceipt?> ReceiptAsync(int userId, Guid submissionId, int? sourceId, CancellationToken ct) =>
+        db.MomentSubmissions.AsNoTracking()
+            .Where(s => s.Id == submissionId && s.UserId == userId && s.SourceId == sourceId)
+            .Select(s => new SubmissionReceipt(s.MomentId, s.Intent)).SingleOrDefaultAsync(ct);
+
+    public Task<DraftVersion?> VersionAsync(int userId, Guid id, int? momentId, CancellationToken ct) =>
+        db.EditorDrafts.AsNoTracking().Where(d => d.UserId == userId && d.Id == id && d.MomentId == momentId)
+            .Select(d => new DraftVersion(d.Revision, d.LastWriteId)).SingleOrDefaultAsync(ct);
+
     private IDataProtector Protector(EditorDraft draft) =>
         protection.CreateProtector("OurStory.EditorDraft.v1", draft.UserId.ToString(), draft.Id.ToString("N"));
 
@@ -49,7 +67,7 @@ public sealed class EditorDrafts(OurStoryDbContext db, IDataProtectionProvider p
         db.EditorDrafts.Where(d => d.UserId == userId && d.Id == id && d.Revision == revision)
             .ExecuteDeleteAsync(ct);
 
-    public async Task<int> SaveAsync(int userId, Guid id, int revision, int? momentId, long? version, Input input, CancellationToken ct) {
+    public async Task<int> SaveAsync(int userId, Guid id, int revision, int? momentId, long? version, Input input, CancellationToken ct, Guid? writeId = null) {
         if (id == Guid.Empty || revision < 0 || momentId.HasValue != version.HasValue) throw new DbUpdateConcurrencyException();
         if (momentId.HasValue) {
             var updated = await db.Moments.Where(m => m.Id == momentId && m.AuthorId == userId)
@@ -66,6 +84,7 @@ public sealed class EditorDrafts(OurStoryDbContext db, IDataProtectionProvider p
             draft.UserId != userId || draft.SourceVersion != version) throw new DbUpdateConcurrencyException();
 
         draft.Revision++;
+        draft.LastWriteId = writeId;
         draft.UpdatedAt = DateTimeOffset.UtcNow;
         draft.ProtectedInput = Protector(draft).Protect(JsonSerializer.Serialize(input));
 

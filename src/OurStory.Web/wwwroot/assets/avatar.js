@@ -69,8 +69,15 @@
       status.textContent = '';
       reset();
       dialog.showModal();
+      window.storyLayers?.open(dialog, () => {
+        if (busy) return false;
+        close();
+      }, file ? local : synology);
     } catch {
-      status.textContent = file ? '浏览器无法打开这张照片，请换用 JPG 或 PNG。' : '无法读取照片，请检查群晖登录状态和访问权限。';
+      status.textContent = file
+        ? (synology ? '浏览器无法打开这张照片，请从群晖选择预览图，或换用 JPEG、PNG。' : '浏览器无法打开这张照片，请换用 JPEG 或 PNG。')
+        : '无法读取照片，请检查群晖登录状态和访问权限。';
+      image = original = null;
     } finally {
       if (file) URL.revokeObjectURL(url);
       setBusy(false);
@@ -87,10 +94,16 @@
   dialog.querySelector('[data-avatar-reset]').addEventListener('click', reset);
   const close = () => {
     dialog.close();
+    window.storyLayers?.close(dialog);
     image = original = drag = null;
     context.clearRect(0, 0, size, size);
   };
   dialog.querySelector('[data-avatar-cancel]').addEventListener('click', close);
+  dialog.querySelector('[data-avatar-again]').addEventListener('click', () => {
+    const opener = original ? local : synology;
+    close();
+    opener?.click();
+  });
   dialog.addEventListener('cancel', event => {
     event.preventDefault();
     if (!busy) close();
@@ -145,6 +158,19 @@
     setBusy(true);
     notice.textContent = '正在保存头像…';
     try {
+      let target;
+      if (archive) {
+        const result = await fetch('/admin/synology?handler=Picker', { cache: 'no-store', redirect: 'error' });
+        target = await result.json();
+        if (!result.ok || !target.scope) throw new Error(target.warning || target.error || '请先确认群晖绑定。');
+        if (target.user !== Number(document.getElementById('synology-picker')?.dataset.owner)) {
+          throw new Error('站内账号已切换，请刷新后重新核对账号。');
+        }
+        if (!confirm('同时将原图上传到 ' + target.account + ' · ' + album.selectedOptions[0].textContent + '？原图可能含拍摄位置，取消勾选可仅保存头像。')) {
+          notice.textContent = startNotice;
+          return;
+        }
+      }
       const cropped = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
       if (!cropped) throw new Error('无法裁剪这张照片，请重新选择。');
       const body = new FormData();
@@ -159,6 +185,7 @@
         status.textContent = '头像已保存，正在上传原图到群晖…';
         const upload = new FormData();
         upload.append('file', archive);
+        upload.append('scope', target.scope);
         if (albumId) upload.append('albumId', albumId);
         const result = await post('/admin/synology?handler=Upload', upload);
         status.textContent = '头像已保存。' + (result.message || '原图已上传到群晖个人空间。');

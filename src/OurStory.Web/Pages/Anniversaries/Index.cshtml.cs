@@ -39,7 +39,7 @@ public class IndexModel(IAnniversaryService anniversaries, SiteClock clock, Medi
     public async Task OnGetAsync(CancellationToken cancellationToken) {
         Today = clock.Today;
         Items = await anniversaries.GetForViewerAsync(User.IsOwner(), cancellationToken);
-        PrivateCount = await anniversaries.CountPrivateAsync(cancellationToken);
+        PrivateCount = Items.Count(item => item.IsPrivate);
     }
 
     /// <summary>

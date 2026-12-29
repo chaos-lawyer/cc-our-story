@@ -28,3 +28,4 @@ appsettings.*.json
 
 # 其它
 *.log
+node_modules/

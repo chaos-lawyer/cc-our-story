@@ -96,12 +96,15 @@ public class DetailModel(
         var site = await settingsService.GetAsync(cancellationToken);
         var isLoggedIn = User.IsOwner();
 
-        if (!detail.AllowComment || (!isLoggedIn && !site.AllowGuestComments)) {
+        var json = Request.Headers.Accept.ToString().Contains("application/json", StringComparison.OrdinalIgnoreCase);
+        if (detail.IsLocked || !detail.AllowComment || (!isLoggedIn && !site.AllowGuestComments)) {
+            if (json) return BadRequest(new { error = "请检查登录状态、日记访问权限和留言设置。" });
             return RedirectToPage(new { slug });
         }
 
         var error = Validate(site, isLoggedIn, author, mail, text);
         if (error is not null) {
+            if (json) return BadRequest(new { error });
             TempData[CommentErrorKey] = error;
             return Redirect($"/moments/{slug}#respond");
         }
@@ -120,6 +123,7 @@ public class DetailModel(
         }, cancellationToken);
 
         // 直接回到刚写的那一条，不用自己在列表里找
+        if (json) return new JsonResult(new { id = created.Id });
         return Redirect($"/moments/{slug}#comment-{created.Id}");
     }
 
@@ -141,7 +145,7 @@ public class DetailModel(
 
         return new CommentsViewModel {
             Slug = detail.Slug,
-            AllowComment = detail.AllowComment,
+            AllowComment = !detail.IsLocked && detail.AllowComment,
             Comments = nodes,
             TotalCount = detail.IsLocked ? 0 : detail.CommentCount,
             ReplyTo = replyTo,

@@ -158,6 +158,7 @@
     gap: 16px;
 }
 
+.memory-overview.is-guest { grid-template-columns: repeat(3, minmax(0, 1fr)) }
 .overview-card {
     --overview-tint: var(--memory-accent);
     position: relative;
@@ -457,7 +458,8 @@
 }
 
 @media (max-width: 980px) {
-    .memory-overview { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+    .memory-overview, .memory-overview.is-guest { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+    .memory-overview.is-guest .overview-total { grid-column: 1 / -1 }
     .memory-columns { grid-template-columns: 1fr }
     .lazy-scroll { height: 520px }
     .memory-calendar-header { align-items: flex-end }
@@ -534,4 +536,25 @@
 @media (prefers-reduced-motion: reduce) {
     .lazy-scroll[aria-busy="true"] + .memory-section-footer [data-lazy-status]:before { animation: none }
     .memory-today-pulse { animation: none }
+}
+
+.anniversary-jumps { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px }
+.anniversary-jumps a, .anniversary-jump, .anniversary-loading button {
+    display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px;
+    color: var(--memory-ink); background: var(--memory-surface); border: 1px solid var(--memory-line);
+    border-radius: 16px; font-size: 14px; cursor: pointer;
+}
+.anniversary-jump { display: none }
+.anniversary-loading:not(:empty) { padding: 12px; text-align: center; font-size: 14px }
+.memory-page :is(#timeline-title, #upcoming-title, #calendar-title) { scroll-margin-block-start: calc(var(--mobile-top, 74px) + 24px) }
+@media (max-width: 760px) {
+    .anniversary-jumps a { flex: 1 auto; justify-content: center; padding-inline: 8px }
+    .memory-section-header { flex-wrap: wrap }
+    .anniversary-jump { display: inline-flex; margin-top: 6px }
+    .memory-calendar .calendar-day { min-height: 44px; padding-inline: 0 }
+    .memory-calendar .calendar-controls { flex-wrap: wrap }
+    .memory-calendar .calendar-stepper { max-width: 100%; gap: 0 }
+    .memory-calendar :is(.calendar-step, .calendar-select select, .calendar-today, .calendar-mode-switch button) { min-height: 44px }
+    .memory-calendar .calendar-step { min-width: 40px }
+    .memory-calendar .calendar-select { min-width: 0 }
 }

@@ -174,3 +174,27 @@
     .reveal-answers strong.answer-copy { --answer-collapse-height: 228px }
     .history-answer > p.answer-copy { --answer-collapse-height: 154px }
 }
+
+.answer-form fieldset, .answer-option > span { min-width: 0; overflow-wrap: anywhere }
+.answer-option { grid-template-columns: 35px minmax(0, 1fr) 22px }
+.answer-option:focus-within { outline: 2px solid var(--pink-dark); outline-offset: 3px }
+.answer-form .answer-selection-error { flex-wrap: wrap; margin-top: 12px; font-size: 14px; line-height: 1.6 }
+.answer-selection-error a { text-decoration: underline; padding-block: 10px }
+.answer-form > small, .open-answer-field > small { font-size: 13px; line-height: 1.6; color: var(--muted) }
+.answer-check {
+    width: min(440px, 92vw); max-height: 86dvh; overflow: auto; overscroll-behavior: contain;
+    background: var(--surface); color: var(--ink); padding: 20px; border: 1px solid var(--line);
+    border-radius: 18px; font-size: 15px;
+}
+.answer-check::backdrop { background: var(--scrim) }
+.answer-check > div { display: flex; flex-wrap: wrap; gap: 8px }
+.answer-check .affinity-button { flex: 1 auto; margin-top: 4px }
+.answer-check [data-answer-back] { background: var(--surface-muted); color: var(--ink) }
+.answer-check [data-answer-summary] { text-align: left; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 16px; line-height: 1.7 }
+@media (max-width: 760px) {
+    .answer-form :is(.open-answer-field textarea, .answer-option) { font-size: 16px }
+    .answer-form .affinity-button, .answer-expand { min-height: 44px; font-size: 14px }
+    .answer-form > .affinity-button { width: 100%; margin-top: 12px }
+    .answer-form .answer-option { gap: 8px; padding: 10px; grid-template-columns: 32px minmax(0, 1fr) 22px }
+    .today-card > h2 { overflow-wrap: anywhere }
+}

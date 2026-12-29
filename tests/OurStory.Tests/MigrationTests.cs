@@ -16,6 +16,33 @@ namespace OurStory.Tests;
 /// </summary>
 public class MigrationTests {
     [Fact]
+    public async Task 升级保留旧副本和订阅并默认隐藏详情() {
+        await using var connection = new SqliteConnection("DataSource=:memory:");
+        await connection.OpenAsync();
+        await using var db = new OurStoryDbContext(
+            new DbContextOptionsBuilder<OurStoryDbContext>().UseSqlite(connection).Options);
+        await db.Database.MigrateAsync("20261229042752_SharedMemories");
+        var user = new User { UserName = "boy", Role = UserRole.Boy, PasswordHash = "test" };
+        db.Users.Add(user);
+        await db.SaveChangesAsync();
+        var key = Guid.NewGuid();
+        await db.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO editor_drafts (Id, UserId, Revision, UpdatedAt, ProtectedInput)
+                VALUES ({key}, {user.Id}, 3, 1, 'encrypted');
+            INSERT INTO push_devices (UserId, DeviceKey, Endpoint, P256dh, Auth, DeviceName, CreatedAt, LastSeenAt, FailureCount)
+                VALUES ({user.Id}, 'test', 'https://push.example.com/test', 'a', 'b', 'phone', 1, 1, 0);
+            """);
+        await db.Database.MigrateAsync();
+        var draft = await db.EditorDrafts.SingleAsync();
+        Assert.Equal(key, draft.Id);
+        Assert.Equal(3, draft.Revision);
+        Assert.Equal("encrypted", draft.ProtectedInput);
+        Assert.Null(draft.LastWriteId);
+        Assert.False((await db.PushDevices.SingleAsync()).ShowDetails);
+        Assert.Empty(await db.MomentSubmissions.ToListAsync());
+    }
+
+    [Fact]
     public async Task 迁移可以从空库一路跑到最新() {
         await using var connection = new SqliteConnection("DataSource=:memory:");
         await connection.OpenAsync();

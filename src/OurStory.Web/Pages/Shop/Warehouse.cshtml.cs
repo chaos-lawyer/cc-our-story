@@ -107,7 +107,9 @@ public class WarehouseModel(
 
         var result = await action(userId);
         TempData[result.Success ? "Flash" : "ShopError"] = result.Message;
-        return Redirect("/shop/warehouse");
+        const string target = "/shop/warehouse";
+        if (Request.Headers["X-Requested-With"] == "XMLHttpRequest") return new JsonResult(new { target });
+        return Redirect(target);
     }
 
     private async Task<IActionResult> LoadAsync(CancellationToken cancellationToken) {

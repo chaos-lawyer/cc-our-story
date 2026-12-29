@@ -1,4 +1,5 @@
 // Licensed under the MIT License.
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using OurStory.Core;
 using OurStory.Core.Entities;
@@ -15,15 +16,31 @@ public sealed partial class SynologyLibrary {
     public string? PhotoIdentity(SynologyBinding binding, SynologyReference reference) {
         if (reference.BindingId != binding.Id || reference.MomentId == null || reference.EditorDraftId != null ||
             !SameServer(binding)) return null;
+        return PublishedPhotoIdentity(binding.Id, reference.Id, reference.ProtectedPhoto);
+    }
+
+    // 仅处理 MemoryBook.Pictures 已授权的站内引用。每次请求至多复用两个绑定的用途前缀。
+    private readonly Dictionary<Guid, IDataProtector> _photoKeys = [];
+    internal string? PublishedPhotoIdentity(Guid bindingId, Guid referenceId, string protectedPhoto) {
+        if (options.Server == null) return null;
+        if (!_photoKeys.TryGetValue(bindingId, out var key)) {
+            key = protection.CreateProtector("OurStory.Synology.v1", options.Server.AbsoluteUri, bindingId.ToString("N"));
+            _photoKeys.Add(bindingId, key);
+        }
         try {
-            var photo = Decode(binding, reference);
+            var json = key.CreateProtector(referenceId.ToString("N")).Unprotect(protectedPhoto);
+            var photo = JsonSerializer.Deserialize<SynologyPhoto>(json);
             if (photo is not { Id: > 0 }) return null;
-            // 同一账号的个人图库和自建相册可引用同一张照片。邀请相册按分享上下文隔离。
-            var key = JsonSerializer.SerializeToUtf8Bytes(new { binding.Id, Item = photo.Id, photo.SharedContext });
-            return Convert.ToHexString(SHA256.HashData(key));
+            return PhotoIdentity(bindingId, photo);
         } catch (Exception ex) when (ex is CryptographicException or JsonException) {
             return null;
         }
+    }
+
+    // 选图和回忆采用相同的去重规则，不把受邀相册的分享标识发到客户端。
+    private static string PhotoIdentity(Guid bindingId, SynologyPhoto photo) {
+        var key = JsonSerializer.SerializeToUtf8Bytes(new { Id = bindingId, Item = photo.Id, photo.SharedContext });
+        return Convert.ToHexString(SHA256.HashData(key));
     }
 
     /// <summary>只在原作者主动导入本篇日记的位置时调用。不遍历相册，不在浏览时补取。</summary>

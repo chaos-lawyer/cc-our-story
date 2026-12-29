@@ -493,3 +493,26 @@
     .ledger-item { grid-template-columns: 32px minmax(0, 1fr) auto; gap: 10px; padding: 12px 14px }
     .ledger-mark { width: 32px; height: 32px; font-size: 14px }
 }
+
+.shop-dialog-card, .shop-detail > p, .shop-desc-box.is-open .shop-desc {
+    overflow: auto; overscroll-behavior: contain; overflow-wrap: anywhere;
+    max-height: 52vh; max-height: 52dvh;
+}
+.shop-dialog-card { max-height: calc(100vh - 40px); max-height: calc(100dvh - 40px); min-width: 0 }
+.shop-detail > p { margin-block: 6px 10px; white-space: pre-wrap; font-size: 15px; line-height: 1.7 }
+.shop-detail summary { line-height: 44px; cursor: pointer; font-size: 14px }
+.shop-request { grid-column: 1 / -1; padding: 12px 16px; font-size: 14px; line-height: 1.6 }
+.shop-request a { display: block; text-decoration: underline; line-height: 44px }
+.shop-row-actions button:disabled, .shop-foot button:disabled { opacity: .55; cursor: wait }
+@media (max-width: 760px) {
+    .shop-dialog-card { padding: 20px 16px }
+    .shop-dialog-card p, .shop-help li > span { font-size: 15px; line-height: 1.65 }
+    .shop-help li { grid-template-columns: 1fr; gap: 6px }
+    .shop-dialog-actions, .shop-row-actions { flex-wrap: wrap }
+    .shop-dialog-actions button, .shop-row-actions form { flex: 1 auto; min-height: 44px }
+    .shop-title-row h2, .shop-row-title strong, .ledger-body > strong { white-space: normal; overflow-wrap: anywhere }
+    .shop-title-row, .shop-row-title { flex-wrap: wrap }
+    .shop-desc-toggle, .shop-page .shop-link { min-height: 44px }
+    .shop-meta, .shop-desc { font-size: 14px; overflow-wrap: anywhere }
+    .shop-meta span { max-width: 100%; white-space: normal }
+}

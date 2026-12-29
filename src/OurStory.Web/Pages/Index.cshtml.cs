@@ -32,7 +32,14 @@ public class IndexModel(
     HeartbeatTokenService tokens,
     MomentUnlockStore unlockStore,
     MemoryBook book,
+    EditorDrafts drafts,
     OurStory.Core.Time.SiteClock clock) : PageModel {
+    public DateTimeOffset LoveStart => clock.ToUtc(Site.LoveStartedAt);
+    public int DaysTogether => Math.Max(0, (DateTimeOffset.UtcNow - LoveStart).Days);
+
+    public bool HasDrafts { get; private set; }
+    public AnniversaryOccurrence? NextAnniversary { get; private set; }
+
     public IReadOnlyList<MemoryEntry> Memories { get; private set; } = [];
 
     /// <summary>
@@ -102,10 +109,15 @@ public class IndexModel(
         Site = await settingsService.GetAsync(cancellationToken);
 
         var viewer = new MomentViewer(User.IsOwner(), unlockStore.UnlockedIds(), User.UserId());
-        if (User.UserId() is { } me) Memories = await book.OnThisDayAsync(me, clock.Today, cancellationToken);
+        if (User.UserId() is { } me) {
+            Memories = await book.OnThisDayAsync(me, clock.Today, cancellationToken);
+            HasDrafts = await drafts.HasAnyAsync(me, cancellationToken);
+        }
         LatestMoments = await moments.GetLatestAsync(3, viewer, cancellationToken);
         MomentsCount = await moments.CountPublishedAsync(cancellationToken);
-        AnniversariesCount = await anniversaries.CountForViewerAsync(User.IsOwner(), cancellationToken);
+        var dates = await anniversaries.GetForViewerAsync(User.IsOwner(), cancellationToken);
+        AnniversariesCount = dates.Count;
+        NextAnniversary = dates.Where(item => item.NextDate.HasValue).MinBy(item => item.NextDate);
 
         var shopViewer = new ShopViewer(User.Role(), User.UserId());
         var latestShop = await shop.GetPageAsync(

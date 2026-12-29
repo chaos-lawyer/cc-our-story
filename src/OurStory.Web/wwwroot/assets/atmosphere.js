@@ -31,6 +31,7 @@
         if (!box) {
             box = document.createElement('div');
             box.className = 'atmosphere-probe';
+            box.setAttribute('role', 'status');
             item.appendChild(box);
         }
 
@@ -80,22 +81,31 @@
         form.addEventListener('submit', async (event) => {
             const button = event.submitter || form.pressed;
 
-            // 无法确定提交来源时保留浏览器默认表单行为
-            if (!button) {
-                return;
-            }
-
             event.preventDefault();
+            if (!button || button.disabled || form.confirming) return;
 
-            form.pressed = button;
-            busy(form, true);
-
+            const topic = form.querySelector('select[name="topicId"]');
             const payload = {
                 memberId: form.querySelector('input[name="id"]').value,
-                topicId: Number(form.querySelector('select[name="topicId"]').value || 0),
+                topicId: Number(topic.value || 0),
                 persist: button.value === 'true'
             };
 
+            const text = '「' + form.dataset.roleName + '」会把「' + topic.selectedOptions[0].text + '」的内容和相关留言发送到已配置的模型。'
+                + (payload.persist ? '生成的留言会直接发布到评论区。' : '仅在本页预览生成结果。');
+            form.confirming = true;
+            const ok = window.storyConfirm
+                ? await window.storyConfirm({
+                    title: payload.persist ? '确认发布模型留言？' : '确认测试模型？',
+                    icon: payload.persist ? 'send' : 'sparkles', danger: false,
+                    text, ok: payload.persist ? '发送并留言' : '发送并测试', cancel: '取消'
+                })
+                : window.confirm(text);
+            form.confirming = false;
+            form.pressed = null;
+            if (!ok) return;
+            form.pressed = button;
+            busy(form, true);
             try {
                 const response = await fetch(ENDPOINT, {
                     method: 'POST',
@@ -110,12 +120,12 @@
 
                 report(item, probe || {
                     ok: false,
-                    message: '暂时无法读取服务端的回复，可以稍后再试。详细原因请查看站点日志。'
+                    message: payload.persist ? '还没确认是否留言成功，请先核对评论区。' : '暂时无法读取服务端的回复。请稍后再试。'
                 });
             } catch {
                 report(item, {
                     ok: false,
-                    message: '暂时无法连接到站点服务，请检查网络或稍后再试。'
+                    message: payload.persist ? '还没确认是否留言成功，请先核对评论区。' : '暂时无法连接到站点服务，请检查网络或稍后再试。'
                 });
             } finally {
                 busy(form, false);

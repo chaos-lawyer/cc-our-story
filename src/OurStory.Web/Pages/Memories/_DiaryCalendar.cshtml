@@ -7,15 +7,19 @@
     var groups = Model.Entries.GroupBy(e => e.Date).OrderBy(g => g.Key).ToDictionary(g => g.Key, g => g.ToArray());
 }
 <div class="mem-calendar">
-    <nav class="mem-pager" aria-label="切换月份">
+    <nav class="mem-period" aria-label="切换月份">
         @if (first > new DateOnly(2, 1, 1))
         {
-            <a href="@IndexModel.CalendarUrl(first.AddMonths(-1))" class="mem-link">@Icon("arrow-left")上个月</a>
+            <a href="@IndexModel.CalendarUrl(first.AddMonths(-1))" class="mem-link" aria-label="上个月">@Icon("chevron-left")</a>
         }
-        <a href="/memories/calendar" class="mem-link">回到本月</a>
+        <form method="get" action="/memories/calendar">
+            <input type="month" name="period" min="0002-01" max="9998-12" value="@first.ToString("yyyy-MM", System.Globalization.CultureInfo.InvariantCulture)" aria-label="选择年月" required>
+            <button class="mem-action" type="submit">查看</button>
+        </form>
+        <a href="@IndexModel.CalendarUrl(Model.Today)#day-@Model.Today.Day" class="mem-link">今天</a>
         @if (first < new DateOnly(9998, 12, 1))
         {
-            <a href="@IndexModel.CalendarUrl(first.AddMonths(1))" class="mem-link">下个月 @Icon("arrow-right")</a>
+            <a href="@IndexModel.CalendarUrl(first.AddMonths(1))" class="mem-link" aria-label="下个月">@Icon("chevron-right")</a>
         }
     </nav>
     <div class="mem-days">
@@ -42,19 +46,28 @@
             }
             else
             {
-                <span class="mem-day" aria-current="@current">@day</span>
+                <a href="#day-@day" class="mem-day is-empty" aria-current="@current" aria-label="@day 日，记这一天">@day</a>
             }
         }
     </div>
 </div>
 @if (groups.Count == 0)
 {
-    <p class="mem-empty">这个月还没有已发布的日记。</p>
+    <p class="mem-empty mem-calendar-tip">这个月还没有已发布的日记。点选日期，记下那一天。</p>
+}
+@for (var d = 1; d <= days; d++)
+{
+    var date = first.AddDays(d - 1);
+    if (groups.ContainsKey(date)) continue;
+    <section class="mem-day-list mem-add-day" id="day-@d" tabindex="-1">
+        <h3>@date.ToString("M 月 d 日")</h3>
+        <a class="mem-action" href="/admin/moments/edit?date=@date.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)&amp;from=calendar">@Icon("pen-line")记这一天</a>
+    </section>
 }
 @foreach (var (date, entries) in groups)
 {
     <section class="mem-day-list" id="day-@date.Day">
-        <h3>@date.ToString("M 月 d 日")</h3>
+        <h3>@date.ToString("M 月 d 日") <a class="mem-link" href="/admin/moments/edit?date=@date.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)&amp;from=calendar">@Icon("pen-line")再写一篇</a></h3>
         <div class="mem-story-grid">
             @foreach (var entry in entries)
             {

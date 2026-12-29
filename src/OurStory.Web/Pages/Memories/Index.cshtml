@@ -5,7 +5,8 @@
     ViewData["ActiveNav"] = "memories";
     ViewData["Bundle"] = "memories";
     ViewData["Title"] = Model.Label;
-    var needsYear = Model.Section is "year" or "calendar";
+    var needsYear = Model.Section == "year";
+    var compact = new[] { "相册", "时间轴", "日历" };
 }
 <main id="main" class="memory-page">
     <header class="mem-intro">
@@ -13,14 +14,26 @@
         <h1>两个人的回忆</h1>
     </header>
     <nav class="mem-nav" aria-label="回忆视图">
-        @foreach (var tab in IndexModel.Tabs)
+        @for (var i = 0; i < IndexModel.Tabs.Length; i++)
         {
-            <a href="@Model.PathFor(tab.Key)" aria-current="@(tab.Key == Model.Section ? "page" : null)">@Icon(tab.Icon)@tab.Label</a>
+            var tab = IndexModel.Tabs[i];
+            <a href="@Model.PathFor(tab.Key)" class="@(i >= 3 ? "mem-secondary" : null)" aria-current="@(tab.Key == Model.Section ? "page" : null)">
+                @Icon(tab.Icon)<span class="mem-long">@tab.Label</span>
+                @if (i < 3) { <span class="mem-short">@compact[i]</span> }
+            </a>
         }
+        <button type="button" class="mem-short mem-more" aria-haspopup="dialog" aria-controls="mem-view-choice" aria-expanded="false">@Icon("ellipsis")更多视图</button>
     </nav>
-    <div class="mem-tools">
+    <dialog id="mem-view-choice" aria-labelledby="mem-view-title">
+        <header><h2 id="mem-view-title">更多回忆视图</h2><button type="button" data-close-views aria-label="关闭">@Icon("x")</button></header>
+        @foreach (var tab in IndexModel.Tabs.Skip(3))
+        {
+            <a class="mem-link" href="@Model.PathFor(tab.Key)" aria-current="@(tab.Key == Model.Section ? "page" : null)">@Icon(tab.Icon)@tab.Label</a>
+        }
+    </dialog>
+    <div class="mem-tools @(needsYear ? "mem-sticky" : null)">
         <h2>@Model.Label</h2>
-        @if (Model.Section != "today")
+        @if (Model.Section is not ("today" or "calendar"))
         {
             <form method="get" action="@Model.PathFor(Model.Section)" class="mem-filter">
                 <select name="year" aria-label="选择年份">
@@ -33,19 +46,10 @@
                         <option value="@year" selected="@(year == Model.Year)">@year 年</option>
                     }
                 </select>
-                @if (Model.Section == "calendar")
-                {
-                    <select name="month" aria-label="选择月份">
-                        @for (var i = 1; i <= 12; i++)
-                        {
-                            <option value="@i" selected="@(i == Model.MonthStart.Month)">@i 月</option>
-                        }
-                    </select>
-                }
                 <button type="submit" class="mem-action">查看</button>
             </form>
         }
-        else
+        else if (Model.Section == "today")
         {
             <span>@Model.Today.ToString("M 月 d 日")</span>
         }
@@ -58,7 +62,7 @@
         case "today":
             @if (Model.Entries.Count == 0)
             {
-                <p class="mem-empty">往年的今天还没有已发布的日记。<a href="/admin/moments/edit" class="mem-link">写下今天 @Icon("arrow-right")</a></p>
+                <p class="mem-empty">往年的今天还没有已发布的日记。<a href="/admin/moments/edit?from=memories" class="mem-link">写下今天 @Icon("arrow-right")</a></p>
             }
             else
             {

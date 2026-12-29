@@ -62,10 +62,16 @@ public sealed partial class SynologyPhotosClient {
             // 网络中断后无法判断 DSM 是否已落盘，绝不自动重发。
             reply = await PostAsync(form, session, Megabyte, cancellationToken, fields => Multipart(fields, fileName, bytes));
         } catch (SynologyException error) when (!error.Expired) {
-            throw new SynologyException(UnconfirmedUpload);
+            throw new SynologyException(UnconfirmedUpload, unconfirmed: true);
         }
 
-        var data = ReadReply(reply, "upload_to_folder");
+        JsonElement data;
+        try {
+            data = ReadReply(reply, "upload_to_folder");
+        } catch (SynologyException error) when (error.Message == UnconfirmedUpload) {
+            // 即使响应无法解析，原图也可能已写入。禁止把不确定的结果当作可安全重试。
+            throw new SynologyException(UnconfirmedUpload, unconfirmed: true);
+        }
         var action = Text(data, "action");
         if (action == "ignore") {
             // DSM 在跳过重名文件时返回的是原有照片的编号，不能将其关联到日记。
@@ -73,7 +79,7 @@ public sealed partial class SynologyPhotosClient {
         }
 
         if (action is not ("new" or "rename")) {
-            throw new SynologyException(UnconfirmedUpload);
+            throw new SynologyException(UnconfirmedUpload, unconfirmed: true);
         }
 
         if (action == "rename" || Number(data, "id") is not > 0) {

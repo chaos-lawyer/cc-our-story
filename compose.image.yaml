@@ -8,6 +8,9 @@ services:
       OURSTORY_TRUSTED_PROXIES: "${OURSTORY_TRUSTED_PROXIES:-}"
       OURSTORY_PHOTO_CACHE_MB: "${OURSTORY_PHOTO_CACHE_MB:-64}"
       OURSTORY_BACKUP_DIR: "/backups"
+      Mobile__Navigation: "${MOBILE_NAVIGATION:-true}"
+      Mobile__Editor: "${MOBILE_EDITOR:-true}"
+      Mobile__Picker: "${MOBILE_PICKER:-true}"
     ports:
       - "${HTTP_BIND:-127.0.0.1}:${HTTP_PORT:-8080}:8080"
     volumes:

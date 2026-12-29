@@ -52,6 +52,54 @@ public sealed class SynologyLibraryTests : IDisposable {
     }
 
     [Fact]
+    public async Task PickerSeparatesSharedSourcesAndDoesNotUploadAfterRebinding() {
+        await using var harness = SqliteHarness.Create();
+        var (a, b) = await harness.SeedCoupleAsync();
+        var library = Library(harness.Db);
+        Assert.Null((await library.PickerStateAsync(a, default)).Scope);
+        await library.ConnectAsync(a, "original", "pw", null, default);
+        var first = await library.PickerStateAsync(a, default);
+        Assert.NotNull(first.Scope);
+        async Task<PhotoChoice> Choice(int user, long? album) =>
+            Assert.Single((await library.PhotosAsync(user, album, 0, default)).Items);
+        var personal = await Choice(a, null);
+        var mine = await Choice(a, 17);
+        var shared = await Choice(a, 10);
+        Assert.Equal(personal.Id, mine.Id);
+        Assert.NotEqual(personal.Id, shared.Id);
+        Assert.DoesNotContain("private-invite", shared.Id);
+        Assert.DoesNotContain("sid-", first.Scope);
+        await library.ConnectAsync(a, "original", "pw", null, default);
+        var current = await library.PickerStateAsync(a, default);
+        Assert.NotEqual(first.Scope, current.Scope);
+        await Assert.ThrowsAsync<SynologyException>(() => library.UploadAsync(a, Gif, null, default, first.Scope));
+        await Assert.ThrowsAsync<SynologyException>(() => library.SelectAsync(a, [personal.Token], default));
+        _client.UserId = "2";
+        await library.ConnectAsync(b, "partner", "pw", null, default);
+        Assert.NotEqual(personal.Id, (await Choice(b, null)).Id);
+        await Assert.ThrowsAsync<SynologyException>(() => library.UploadAsync(b, Gif, null, default, current.Scope));
+        Assert.Empty(_client.Uploads);
+        _ = await library.UploadAsync(a, Gif, null, default, current.Scope);
+        Assert.Single(_client.Uploads);
+        await library.UnbindAsync(a, default);
+        Assert.Null((await library.PickerStateAsync(a, default)).Scope);
+    }
+
+    [Fact]
+    public async Task SelectRejectsThirtyOneAndPreservesThirtyOrderedChoices() {
+        await using var harness = SqliteHarness.Create();
+        var (a, _) = await harness.SeedCoupleAsync();
+        var library = Library(harness.Db);
+        await library.ConnectAsync(a, "owner", "pw", null, default);
+        var choice = Assert.Single((await library.PhotosAsync(a, null, 0, default)).Items);
+        await Assert.ThrowsAsync<SynologyException>(() =>
+            library.SelectAsync(a, Enumerable.Repeat(choice.Token, 31).ToArray(), default));
+        Assert.Empty(await harness.Db.SynologyReferences.ToListAsync());
+        var photos = await library.SelectAsync(a, Enumerable.Repeat(choice.Token, 30).ToArray(), default);
+        Assert.Equal(30, photos.Distinct().Count());
+    }
+
+    [Fact]
     public async Task UpgradeKeepsExistingDiaryAndDoesNotRequireBinding() {
         await using var harness = SqliteHarness.Create(false);
         var db = harness.Db;
@@ -578,7 +626,7 @@ public sealed class SynologyLibraryTests : IDisposable {
             Expired ? throw new SynologyException("已过期", true) : Task.FromResult(new SynologyPage<SynologyAlbum>([], false));
         public Task<SynologyPage<SynologyPhoto>> PhotosAsync(SynologySession session, long? albumId, int offset, int limit,
             CancellationToken cancellationToken, DateOnly? date = null) =>
-            Task.FromResult(new SynologyPage<SynologyPhoto>([new SynologyPhoto(44, "personal.jpg", "key", albumId, SharedContext: "private-invite")], false));
+            Task.FromResult(new SynologyPage<SynologyPhoto>([new SynologyPhoto(44, "personal.jpg", "key", albumId, SharedContext: albumId == 10 ? "private-invite" : null)], false));
         public Task<SynologyImage> ImageAsync(SynologySession session, SynologyPhoto photo, SynologySize size, CancellationToken cancellationToken) {
             Reads.Add((session.Sid, size));
             if (Failure is not null) {

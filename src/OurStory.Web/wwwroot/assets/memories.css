@@ -136,3 +136,59 @@ a.mem-day { background: var(--pink-soft); color: var(--pink-dark) }
     .mem-nav a { font-size: 12px; gap: 3px }
     .mem-nav .icon { font-size: 14px }
 }
+
+.mem-day.is-empty { color: var(--muted); background: var(--surface-soft) }
+.mem-day.is-selected { box-shadow: inset 0 0 0 3px var(--pink-dark) }
+.mem-day.is-selected b { text-decoration: underline }
+.mem-add-day:not(:target) { display: none }
+.mem-add-day:target { display: flex; align-items: center; gap: 12px; flex-wrap: wrap }
+.mem-add-day:target h3 { margin: 0 }
+.mem-calendar-tip { padding: 18px; margin-top: 16px }
+.mem-period { display: flex; gap: 4px; align-items: center; justify-content: center; flex-wrap: wrap; margin-bottom: 12px }
+.mem-period form { display: flex; align-items: center; min-width: 0; gap: 4px }
+.mem-period input { width: 10em; min-width: 0; max-width: 100%; height: 44px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink); font: 16px var(--sans); border-radius: 12px; padding: 0 5px }
+.mem-period .mem-link { min-width: 44px; min-height: 44px; justify-content: center; font-size: 16px }
+.mem-period.js-period form { flex: 1; max-width: 170px }
+.mem-period.js-period button, .memory-page .mem-short { display: none }
+.mem-sticky { position: sticky; top: var(--mobile-top, 74px); background: var(--paper); padding: 8px 0; z-index: 4 }
+#mem-view-choice { width: min(calc(100% - 24px),400px); max-height: 90dvh; border: solid 1px var(--line); border-radius: 22px; background: var(--surface); color: var(--ink); padding: 16px }
+#mem-view-choice::backdrop { background: var(--scrim) }
+#mem-view-choice header { display: flex; align-items: center; justify-content: space-between }
+#mem-view-choice button { width: 44px; height: 44px }
+#mem-view-choice a { display: flex; padding: 14px 8px; font-size: 16px }
+#mem-view-choice a[aria-current] { font-weight: 700; text-decoration: underline }
+.mem-card { min-width: 0 }
+.mem-card a, .mem-card summary { min-height: 44px; padding-block: 8px }
+.mem-day-list, .mem-year-block { scroll-margin-top: calc(var(--mobile-top, 74px) + 88px) }
+@media (max-width: 760px) {
+    .memory-page { width: calc(100% - 32px); padding: calc(var(--mobile-top, 60px) + 18px) 0 40px }
+    .mem-intro > p:first-child { display: none }
+    .mem-intro { margin-bottom: 15px }
+    .mem-intro h1 { font-size: 27px; margin-block: 0 }
+    .memory-page.views-ready .mem-nav { grid-template-columns: repeat(4, minmax(0,1fr)); margin-bottom: 16px }
+    .views-ready .mem-nav .mem-secondary, .views-ready .mem-long { display: none }
+    .views-ready .mem-short { display: flex }
+    .views-ready .mem-nav a, .views-ready .mem-nav button { flex-direction: column; align-items: center; justify-content: center; font-size: 13px; min-height: 54px; padding: 5px 0; gap: 4px; border-radius: 13px }
+    .mem-nav .mem-more { color: var(--muted) }
+    .mem-nav .mem-more.is-current { color: var(--pink-dark); font-weight: 700; background: var(--pink-soft) }
+    .mem-link, .mem-action { min-height: 44px }
+    .mem-filter select { height: 44px; font-size: 16px }
+    .mem-tools h2 { font-size: 21px }
+    .mem-tools:has(+ .mem-calendar) { margin-bottom: 6px }
+    .mem-blurb { gap: 0 }
+    .mem-gallery { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+    .mem-chart { grid-template-columns: repeat(6, minmax(0,1fr)); row-gap: 14px }
+    .mem-chart span { font-size: 12px }
+    .mem-chart a { min-height: 44px }
+    .mem-review h3 { font-size: 20px }
+    .mem-pager { gap: 15px; margin: 10px 0 }
+}
+@media (max-width: 360px) {
+    .memory-page { width: calc(100% - 24px) }
+    .mem-period { gap: 1px }
+    .mem-period.js-period form { max-width: calc(100% - 136px) }
+    .mem-stats { gap: 12px }
+}
+@media (max-height: 450px) { .mem-sticky { position: static } }
+.mem-data { display: flex; align-items: center; gap: 6px; min-height: 44px; cursor: pointer }
+.mem-data input { width: 18px; height: 18px; accent-color: var(--pink-dark) }

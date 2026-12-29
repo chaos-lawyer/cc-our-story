@@ -2,6 +2,7 @@
 // Licensed under the MIT License.
 // See LICENSE file in the project root for full license information.
 
+using OurStory.Core;
 using OurStory.Core.Entities;
 using OurStory.Core.Models;
 
@@ -17,11 +18,15 @@ public interface IMomentService {
     /// <param name="page">页码，从 1 开始</param>
     /// <param name="viewer">当前访问者身份及权限信息</param>
     /// <param name="cancellationToken">取消令牌</param>
+    /// <param name="author">按作者身份筛选</param>
+    /// <param name="year">站点时区下的发生年份</param>
     /// <returns>异步操作任务结果，分页后的回忆卡片列表</returns>
     Task<PagedList<MomentCard>> GetPageAsync(
         int page,
         MomentViewer viewer,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default,
+        UserRole? author = null,
+        int? year = null);
 
     /// <summary>
     /// 获取最新的回忆卡片列表
@@ -74,12 +79,13 @@ public interface IMomentService {
     /// <param name="authorId">只要这个人发的；传 null 表示不限作者</param>
     /// <param name="cancellationToken">取消令牌</param>
     /// <param name="viewerId">当前账号，仅能查看自己的草稿</param>
+    /// <param name="draftsOnly">仅列出当前用户的正式草稿</param>
     /// <returns>异步操作任务结果，后台回忆分页列表</returns>
     Task<PagedList<Moment>> ListForAdminAsync(
         int page,
         int pageSize,
         int? authorId = null,
-        CancellationToken cancellationToken = default, int? viewerId = null);
+        CancellationToken cancellationToken = default, int? viewerId = null, bool draftsOnly = false);
 
     /// <summary>
     /// 异步获取回忆总数，含草稿

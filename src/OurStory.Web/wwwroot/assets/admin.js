@@ -1,15 +1,6 @@
 (function () {
   'use strict';
 
-  const root = document.documentElement;
-  document.querySelectorAll('[data-theme-toggle]').forEach((toggle) => {
-    toggle.addEventListener('click', () => {
-      const next = root.dataset.theme === 'dark' ? 'light' : 'dark';
-      root.dataset.theme = next;
-      try { localStorage.setItem('cc-color-mode', next); } catch (e) {}
-    });
-  });
-
   const sheet = document.querySelector('[data-sheet]');
   if (sheet) {
     const openers = document.querySelectorAll('[data-sheet-open]');
@@ -18,13 +9,19 @@
       sheet.classList.toggle('is-open', open);
       document.body.classList.toggle('sheet-open', open);
       openers.forEach((button) => button.setAttribute('aria-expanded', String(open)));
+      const card = sheet.querySelector('.admin-sheet-card');
+      if (open) {
+        window.storyLayers.open(card, () => setSheet(false), openers[0]);
+        card.scrollTop = 0;
+        card.focus({ preventScroll: true });
+      } else window.storyLayers.close(card);
     };
 
     openers.forEach((button) => button.addEventListener('click', () => setSheet(!sheet.classList.contains('is-open'))));
     sheet.querySelectorAll('[data-sheet-close]').forEach((button) => button.addEventListener('click', () => setSheet(false)));
 
-    document.addEventListener('keydown', (event) => {
-      if (event.key === 'Escape' && sheet.classList.contains('is-open')) setSheet(false);
+    window.matchMedia('(max-width: 760px)').addEventListener('change', event => {
+      if (!event.matches && sheet.classList.contains('is-open')) setSheet(false);
     });
   }
 
@@ -55,7 +52,8 @@
     const close = (answer) => {
       if (!host || !host.classList.contains('is-open')) return;
       host.classList.remove('is-open');
-      document.body.classList.remove('sheet-open');
+      window.storyLayers.close(host);
+      if (!sheet?.classList.contains('is-open')) document.body.classList.remove('sheet-open');
 
       const done = settle;
       settle = null;
@@ -117,13 +115,15 @@
       opener = document.activeElement;
       host.classList.add('is-open');
       document.body.classList.add('sheet-open');
-      okButton.focus();
+      window.storyLayers.open(host, () => close(false), opener);
+      (cancelButton.hidden ? okButton : cancelButton).focus();
     });
   }());
 
+  window.storyConfirm = confirmDialog;
   document.querySelectorAll('form[data-confirm], form[data-confirm-title]').forEach((form) => {
     form.addEventListener('submit', (event) => {
-      if (form.dataset.confirmed === 'yes') return;
+      if ((!form.dataset.confirm && !form.dataset.confirmTitle) || form.dataset.confirmed === 'yes') return;
 
       event.preventDefault();
       confirmDialog({
@@ -133,8 +133,9 @@
       }).then((yes) => {
         if (!yes) return;
         form.dataset.confirmed = 'yes';
-        if (form.requestSubmit) form.requestSubmit();
+        if (form.requestSubmit) form.requestSubmit(event.submitter || undefined);
         else form.submit();
+        delete form.dataset.confirmed;
       });
     });
   });
@@ -428,6 +429,14 @@
     const previewButton = composer.querySelector('[data-markdown-preview-button]');
     const status = composer.querySelector('[data-markdown-status]');
     let renderedValue = null;
+    let sequence = 0, controller;
+    const invalidate = () => {
+      sequence++;
+      controller?.abort();
+      controller = null;
+      if (status.textContent === '正在生成预览…') status.textContent = '';
+    };
+    editor?.addEventListener('input', invalidate);
 
     if (!editor || !editorPane || !previewPane) return;
 
@@ -441,33 +450,43 @@
     };
 
     editButton.addEventListener('click', () => {
+      invalidate();
       setMode(false);
       editor.focus();
     });
 
+    // 预览与发布核对复用同一个渲染器。核对照片时无需切换视图或加载图片。
+    composer.renderMarkdown = async (snapshot, signal) => {
+      const body = new FormData();
+      body.append('content', snapshot);
+      const verification = editor.form.elements.namedItem('__RequestVerificationToken');
+      if (verification) body.append('__RequestVerificationToken', verification.value);
+      const response = await fetch('/admin/media?handler=Preview', { method: 'POST', body, signal });
+      const data = await response.json();
+      if (!response.ok || !data.ok) throw new Error('preview failed');
+      return data.html;
+    };
+
     previewButton.addEventListener('click', async () => {
-      if (renderedValue === editor.value) {
+      invalidate();
+      const snapshot = editor.value;
+      const request = sequence;
+      if (renderedValue === snapshot) {
         setMode(true);
         return;
       }
 
-      const body = new FormData();
-      body.append('content', editor.value);
-      const verification = editor.form.elements.namedItem('__RequestVerificationToken');
-      if (verification) body.append('__RequestVerificationToken', verification.value);
+      controller = new AbortController();
       status.textContent = '正在生成预览…';
-
       try {
-        const response = await fetch('/admin/media?handler=Preview', { method: 'POST', body: body });
-        const data = await response.json();
-        if (!response.ok || !data.ok) throw new Error('preview failed');
-
-        previewPane.innerHTML = data.html || '<p class="markdown-preview-empty">填写内容后，在此预览最终排版</p>';
-        renderedValue = editor.value;
+        const html = await composer.renderMarkdown(snapshot, controller.signal);
+        if (request !== sequence || snapshot !== editor.value) return;
+        previewPane.innerHTML = html || '<p class="markdown-preview-empty">填写内容后，在此预览最终排版</p>';
+        renderedValue = snapshot;
         setMode(true);
         status.textContent = '预览已更新。';
       } catch (error) {
-        status.textContent = '预览暂时生成不了，请稍后重试。';
+        if (request === sequence) status.textContent = '预览暂时生成不了，请稍后重试。';
       }
     });
   });

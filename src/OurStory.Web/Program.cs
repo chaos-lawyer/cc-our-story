@@ -49,6 +49,8 @@ builder.Services.AddOurStory(store, loaded.Configuration, store.DataDirectory);
 builder.Services.AddSingleton(_ => new PrivatePhotoCache(PrivatePhotoCache.Capacity(builder.Configuration)));
 builder.Services.AddSiteAccess(builder.Configuration);
 builder.Services.AddScoped<EditorDrafts>();
+builder.Services.AddSingleton<NotificationLinks>();
+builder.Services.AddSingleton<OurStory.Services.Notifications.INotificationLinks>(sp => sp.GetRequiredService<NotificationLinks>());
 builder.Services.AddScoped<MemoryBook>();
 builder.Services.AddScoped<MemoryLocations>();
 
@@ -73,6 +75,15 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
         options.ExpireTimeSpan = TimeSpan.FromDays(30);
         options.SlidingExpiration = true;
         options.Events.OnValidatePrincipal = SiteAccess.ValidateAsync;
+        options.Events.OnRedirectToLogin = context => {
+            var request = context.Request;
+            if (request.Path.StartsWithSegments("/api") || request.Headers["X-Requested-With"] == "XMLHttpRequest") {
+                context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+            } else {
+                context.Response.Redirect("/login" + QueryString.Create("returnUrl", SiteAccess.ReturnPath(request)));
+            }
+            return Task.CompletedTask;
+        };
     });
 
 builder.Services.AddAuthorization();
@@ -157,6 +168,8 @@ app.MapGet("/avatars/{role}/{id:guid}.webp", async (
     return image is null ? Results.NotFound() : Results.File(image, "image/webp");
 });
 app.MapPushEndpoints();
+app.MapGet("/api/session/viewer", (HttpContext context) =>
+    context.User.UserId() is { } viewer ? Results.Json(new { userId = viewer }) : Results.NotFound());
 app.MapAtmosphereEndpoints();
 app.MapCycleInsightEndpoints();
 

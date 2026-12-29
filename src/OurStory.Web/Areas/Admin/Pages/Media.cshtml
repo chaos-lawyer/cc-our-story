@@ -29,7 +29,7 @@
     }
     else
     {
-        <p class="admin-panel-hint">共 @Model.Items.TotalCount 张。附件链接可直接访问，请谨慎分享。这里的操作不会影响群晖照片。</p>
+        <p class="admin-panel-hint">共 @Model.Items.TotalCount 张。本地附件受站点访问设置保护，站外链接可能仍可直接访问。这里的操作不会影响群晖照片。</p>
         <div class="media-grid">
             @foreach (var item in Model.Items.Items)
             {
@@ -50,13 +50,13 @@
                                 </time>
                             </span>
                             <span class="media-actions">
-                                <button class="media-copy" type="button" data-copy="@item.Url" title="复制图片链接">@Icon("copy")<span aria-live="polite">复制</span></button>
+                                <button class="media-copy" type="button" data-copy="@item.Url" aria-label="复制图片链接 @item.Name" title="复制图片链接">@Icon("copy")<span aria-live="polite">复制</span></button>
                                 <form method="post" asp-page-handler="Delete"
                                       data-confirm-title="删除图片"
-                                      data-confirm="删除后无法恢复，确定继续吗？"
+                                      data-confirm="将删除「@item.Name」及其派生图片，删除后无法恢复。仍被引用的图片会被拦截。群晖照片不受影响。"
                                       data-confirm-ok="删除">
                                     <input type="hidden" name="objectKey" value="@item.ObjectKey">
-                                    <button class="media-delete" type="submit" title="删除图片">@Icon("trash-2")<span>删除</span></button>
+                                    <button class="media-delete" type="submit" aria-label="删除图片 @item.Name" title="删除图片">@Icon("trash-2")<span>删除</span></button>
                                 </form>
                             </span>
                         </span>

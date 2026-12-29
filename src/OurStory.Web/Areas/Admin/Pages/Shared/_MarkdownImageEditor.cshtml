@@ -1,4 +1,5 @@
 @model MarkdownEditorModel
+@{ var journal = ViewData["MomentEditor"] is true; }
 <section class="markdown-composer" data-markdown-composer>
     <div class="markdown-composer-head">
         <label for="@Model.Id">@Model.Label</label>
@@ -9,7 +10,7 @@
     </div>
 
     <div class="markdown-editor-pane" data-markdown-editor-pane>
-        <textarea id="@Model.Id" name="@Model.FieldName" data-markdown-editor placeholder="@Model.Placeholder" maxlength="@Model.MaxLength">@Model.Value</textarea>
+        <textarea id="@Model.Id" name="@Model.FieldName" data-markdown-editor placeholder="@Model.Placeholder" maxlength="@Model.MaxLength" required="@journal">@Model.Value</textarea>
     </div>
     <div class="markdown-preview-pane article-body" data-markdown-preview-pane hidden>
         <p class="markdown-preview-empty" data-markdown-preview-empty>写下一些内容后，在这里查看最终排版。</p>
@@ -28,6 +29,20 @@
         <small data-markdown-status role="status"></small>
     </div>
 
+    @if (journal)
+    {
+        <div class="write-images" data-images></div>
+        <div class="write-cover">
+            <img alt="封面" data-cover-image hidden>
+            <span data-cover-label>封面随正文首图</span>
+            <button class="btn btn-ghost write-js" type="button" data-cover-change>更换</button>
+            @if (ViewData["SynologyPicker"] is true)
+            {
+                <button class="btn btn-ghost write-js" type="button" data-cover-link>填链接</button>
+            }
+            <button class="btn btn-ghost write-js" type="button" data-cover-auto hidden>恢复自动</button>
+        </div>
+    }
     <label class="field markdown-cover-field">
         <span>封面图地址</span>
         <input name="@Model.CoverFieldName" type="text" maxlength="500" value="@Model.CoverUrl" placeholder="留空时自动使用正文中的第一张图片">

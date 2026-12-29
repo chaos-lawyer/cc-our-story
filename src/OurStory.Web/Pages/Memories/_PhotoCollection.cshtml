@@ -6,13 +6,33 @@
 <div class="mem-blurb">
     <p>@(timeline ? "按日记发生月份排列。每月内相同的照片只显示一次。" : "来自双方已发布的日记。点照片看大图，点标题回到日记。")</p>
     <span>@Model.PhotoCount 张照片</span>
+    @if (Model.SynologyEnabled && Model.PhotoCount > 0)
+    {
+        <label class="mem-data"><input type="checkbox" data-preview-only>省流量，群晖仅看预览，按需取原图</label>
+    }
 </div>
 @if (Model.Photos.Count == 0)
 {
     <div class="mem-empty">
-        <p>这里还没有可显示的照片。发布一篇带群晖照片的日记，两个人就能在这里一起看。</p>
-        <a class="mem-link" href="/admin/moments/edit">@Icon("pen-line")写日记</a>
-        <a class="mem-link" href="/admin/account#synology">检查群晖绑定 @Icon("arrow-right")</a>
+        @if (Model.Year != null)
+        {
+            <p>@Model.Year 年没有可显示的照片。</p>
+            <a class="mem-link" href="@Model.PathFor(Model.Section)">查看全部年份</a>
+        }
+        else if (!Model.SynologyEnabled)
+        {
+            <p>还没有可显示的日记照片。本站没有启用群晖相册，仍可在日历中翻看文字记录。</p>
+            <a class="mem-link" href="/memories/calendar">@Icon("calendar-days")日记日历</a>
+        }
+        else
+        {
+            <p>@(Model.Binding?.Warning ?? "还没有日记照片。发布一篇带群晖照片的日记，两个人就能在这里一起看。")</p>
+            @if (Model.Binding?.Warning != null)
+            {
+                <a class="mem-link" href="/admin/account#synology">@(Model.Binding.Account == null ? "绑定群晖账号" : "检查群晖绑定") @Icon("arrow-right")</a>
+            }
+        }
+        <a class="mem-link" href="/admin/moments/edit?from=memories">@Icon("pen-line")写日记</a>
     </div>
 }
 else if (timeline)

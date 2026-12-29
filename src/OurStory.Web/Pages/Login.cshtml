@@ -17,13 +17,13 @@
 
     @if (!string.IsNullOrEmpty(Model.Error))
     {
-        <p class="auth-error">@Icon("circle-alert")@Model.Error</p>
+        <p class="auth-error" role="alert">@Icon("circle-alert")@Model.Error</p>
     }
 
     <form method="post">
         <label>
             <span>登录名</span>
-            <input asp-for="UserName" autocomplete="username" maxlength="32" required autofocus>
+            <input asp-for="UserName" autocomplete="username" maxlength="32" required autocapitalize="none" spellcheck="false" enterkeyhint="next">
         </label>
         <label>
             <span>口令</span>
@@ -31,10 +31,13 @@
         </label>
         <label class="auth-remember">
             <input asp-for="RememberMe" type="checkbox">
-            <span>三十天内不用再登录</span>
+            <span>在这台设备上保持登录 30 天</span>
         </label>
-        <button type="submit">@Icon("arrow-right")进入后台</button>
+        <button type="submit">登录 @Icon("arrow-right")</button>
     </form>
 
-    <a class="auth-back" href="/">@Icon("arrow-left")回到首页</a>
+    @if (Model.CanBrowse)
+    {
+        <a class="auth-back" href="/">@Icon("arrow-left")回到首页</a>
+    }
 </div>

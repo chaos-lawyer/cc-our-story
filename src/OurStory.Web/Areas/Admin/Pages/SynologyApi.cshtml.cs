@@ -13,6 +13,9 @@ namespace OurStory.Web.Areas.Admin.Pages;
 public sealed class SynologyApiModel(SynologyLibrary library, SynologyOptions options) : PageModel {
     public IActionResult OnGet() => NotFound();
 
+    public Task<IActionResult> OnGetPickerAsync(CancellationToken ct) => RunAsync(async userId =>
+        new JsonResult(await library.PickerStateAsync(userId, ct)));
+
     public Task<IActionResult> OnGetStatusAsync(CancellationToken ct) => RunAsync(async userId =>
         new JsonResult(await library.StatusAsync(userId, ct)));
 
@@ -60,10 +63,13 @@ public sealed class SynologyApiModel(SynologyLibrary library, SynologyOptions op
     public Task<IActionResult> OnGetUploadAlbumsAsync(int offset, CancellationToken ct) => RunAsync(async userId =>
         new JsonResult(await library.UploadAlbumsAsync(userId, offset, ct)));
 
-    public Task<IActionResult> OnPostUploadAsync([FromForm] IFormFile? file, [FromForm] long? albumId, CancellationToken ct) =>
+    public Task<IActionResult> OnPostUploadAsync([FromForm] IFormFile? file, [FromForm] long? albumId, [FromForm] string? scope, CancellationToken ct) =>
         RunAsync(async userId => {
+            if (string.IsNullOrWhiteSpace(scope)) {
+                return BadRequest(new { error = "请重新打开选图窗口并确认上传账号。" });
+            }
             var bytes = await ImageUpload.ReadAsync(file, AvatarImages.MaxOriginalBytes, ct);
-            return new JsonResult(await library.UploadAsync(userId, bytes, albumId, ct));
+            return new JsonResult(await library.UploadAsync(userId, bytes, albumId, ct, scope));
         });
 
     public Task<IActionResult> OnGetPreviewAsync(string token, CancellationToken ct) => RunAsync(async userId => {
@@ -103,7 +109,7 @@ public sealed class SynologyApiModel(SynologyLibrary library, SynologyOptions op
         } catch (InvalidDataException ex) {
             return BadRequest(new { error = ex.Message });
         } catch (SynologyException ex) {
-            return new JsonResult(new { error = ex.Message }) { StatusCode = ex.Expired ? 409 : 400 };
+            return new JsonResult(new { error = ex.Message, ex.Expired, ex.Offline, ex.Unconfirmed }) { StatusCode = ex.Expired ? 409 : 400 };
         } catch (DbUpdateException) {
             return new JsonResult(new { error = "绑定状态发生变化，请刷新后再试。" }) { StatusCode = 409 };
         }

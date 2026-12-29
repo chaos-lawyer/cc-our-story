@@ -29,6 +29,11 @@ public sealed record ShopItemCard(
     DateTime? UsedAt) {
 
     /// <summary>
+    /// 兑换成功后可使用的天数，与剩余上架天数分开显示。
+    /// </summary>
+    public int ValidDays { get; init; }
+
+    /// <summary>
     /// 获取这件心愿是不是还能被兑换
     /// </summary>
     public bool IsOnSale => Status == ShopItemStatus.Listed;

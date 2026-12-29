@@ -2,6 +2,7 @@
 // Licensed under the MIT License.
 // See LICENSE file in the project root for full license information.
 
+using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.EntityFrameworkCore;
@@ -11,6 +12,7 @@ using OurStory.Core.Time;
 using OurStory.Services.Moments;
 using OurStory.Web.Infrastructure;
 using System.ComponentModel.DataAnnotations;
+using System.Globalization;
 
 namespace OurStory.Web.Areas.Admin.Pages.Moments;
 
@@ -18,7 +20,31 @@ namespace OurStory.Web.Areas.Admin.Pages.Moments;
 /// 表示 EditModel
 /// </summary>
 public class EditModel(IMomentService moments, SiteClock clock, EditorDrafts drafts) : PageModel {
-    [BindProperty] public Guid DraftId { get; set; } = Guid.NewGuid();
+    [BindProperty] public Guid DraftId { get; set; }
+    [BindProperty] public Guid SubmissionId { get; set; }
+    [BindProperty] public Guid? WriteId { get; set; }
+    [BindProperty] public int? EditorId { get; set; }
+    [BindProperty] public bool? ReviewedPrivate { get; set; }
+    [BindProperty] public string? Intent { get; set; }
+    [BindProperty] public bool ConfirmAudience { get; set; }
+    [BindProperty] public bool ConfirmWithdrawal { get; set; }
+    [BindProperty(SupportsGet = true, Name = "from")] public string? Origin { get; set; }
+    [BindProperty(SupportsGet = true, Name = "date")] public string? OriginDate { get; set; }
+    public bool Published { get; private set; }
+    public bool OtherCopies { get; private set; }
+    private bool WantsJson => Request.Headers["X-Requested-With"] == "XMLHttpRequest";
+
+    private DateOnly? CalendarDay => Origin == "calendar" &&
+        DateOnly.TryParseExact(OriginDate, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day)
+        && day.Year is >= 2 and <= 9998 ? day : null;
+
+    public string ReturnPath => Origin switch {
+        "home" => "/",
+        "moments" => "/moments",
+        "memories" => "/memories",
+        "calendar" when CalendarDay is { } day => $"/memories/calendar?year={day.Year}&month={day.Month}#day-{day.Day}",
+        _ => "/admin/moments"
+    };
     [BindProperty] public int DraftRevision { get; set; }
     [BindProperty] public long? SourceVersion { get; set; }
     public bool Conflict { get; private set; }
@@ -51,8 +77,14 @@ public class EditModel(IMomentService moments, SiteClock clock, EditorDrafts dra
     /// 处理 GET 请求
     /// </summary>
     public async Task<IActionResult> OnGetAsync(int? id, Guid? resume, CancellationToken cancellationToken) {
+        if (User.UserId() is not { } userId) return Unauthorized();
+        EditorId = userId;
+        DraftId = Guid.NewGuid();
+        SubmissionId = Guid.NewGuid();
+        ReviewedPrivate = await drafts.IsPrivateAsync(cancellationToken);
         if (id is null) {
-            Input = new InputModel { MomentDate = clock.LocalNow };
+            OtherCopies = !resume.HasValue && await drafts.HasAnyAsync(userId, cancellationToken);
+            Input = new InputModel { MomentDate = CalendarDay?.ToDateTime(TimeOnly.MinValue) ?? clock.LocalNow };
             return await RestoreAsync(resume, cancellationToken);
         }
 
@@ -67,6 +99,7 @@ public class EditModel(IMomentService moments, SiteClock clock, EditorDrafts dra
             return Redirect($"/moments/{moment.Slug}");
         }
 
+        Published = moment.Status == MomentStatus.Published;
         MomentId = moment.Id;
         SourceVersion = moment.UpdatedAt.ToUnixTimeMilliseconds();
         HasPhotos = SynologyPictures.HasPhotos(moment);
@@ -104,14 +137,33 @@ public class EditModel(IMomentService moments, SiteClock clock, EditorDrafts dra
         return Page();
     }
 
+    // 回包丢失、切换应用或同账号重新登录后，只取版本和提交回执，不把副本内容写进 URL 或浏览器存储。
+    public async Task<IActionResult> OnGetCheckAsync(int? id, int owner, Guid draft, Guid submission,
+        [FromServices] IAntiforgery antiforgery, CancellationToken ct) {
+        if (User.UserId() is not { } userId || owner != userId) return Unauthorized();
+        var receipt = await drafts.ReceiptAsync(userId, submission, id, ct);
+        if (receipt != null) return await SuccessAsync(receipt, userId, ct, true);
+        var version = await drafts.VersionAsync(userId, draft, id, ct);
+        var moment = id.HasValue ? await moments.GetByIdAsync(id.Value, ct, userId) : null;
+        if (id.HasValue && (moment == null || !SynologyPictures.CanManage(moment, userId))) return StatusCode(403);
+        return new JsonResult(new {
+            userId, revision = version?.Revision ?? 0, version?.LastWriteId,
+            sourceVersion = moment?.UpdatedAt.ToUnixTimeMilliseconds(),
+            isPrivate = await drafts.IsPrivateAsync(ct),
+            token = antiforgery.GetAndStoreTokens(HttpContext).RequestToken
+        });
+    }
+
     public async Task<IActionResult> OnPostAutosaveAsync(int? id, CancellationToken ct) {
-        if (User.UserId() is not { } userId) return Unauthorized();
+        if (User.UserId() is not { } userId || EditorId != userId) return Unauthorized();
+        if (SubmissionId == Guid.Empty || await drafts.ReceiptAsync(userId, SubmissionId, id, ct) != null)
+            return StatusCode(409);
         // 允许尚未输入标题、正文的副本，格式错误的日期、版本等不能静默替换。
         if (ModelState.Any(pair => pair.Value?.Errors.Count > 0 &&
                 pair.Key is not ("Input.Title" or "Input.Content")) ||
             Input.Title?.Length > 180 || Input.Content?.Length > 1_000_000) return BadRequest();
         try {
-            var revision = await drafts.SaveAsync(userId, DraftId, DraftRevision, id, SourceVersion, Input, ct);
+            var revision = await drafts.SaveAsync(userId, DraftId, DraftRevision, id, SourceVersion, Input, ct, WriteId);
             return new JsonResult(new { revision });
         } catch (DbUpdateConcurrencyException) {
             return StatusCode(409);
@@ -125,39 +177,91 @@ public class EditModel(IMomentService moments, SiteClock clock, EditorDrafts dra
     /// </summary>
     public async Task<IActionResult> OnPostAsync(int? id, CancellationToken cancellationToken) {
         MomentId = id;
+        if (User.UserId() is not { } userId) return Unauthorized();
+        if (EditorId == null || SubmissionId == Guid.Empty)
+            return BadRequest("这是旧版编辑页，请返回保留本页文字，再打开新版编辑器。未执行保存或发布。");
+        if (EditorId != userId) return Unauthorized();
+        if (DraftId == Guid.Empty || DraftRevision < 0 ||
+            id.HasValue != SourceVersion.HasValue || Intent is not ("draft" or "publish" or "update" or "withdraw"))
+            return BadRequest("编辑页已更新，请保留本页文字并重新打开编辑器。");
+        var receipt = await drafts.ReceiptAsync(userId, SubmissionId, id, cancellationToken);
+        if (receipt != null) return receipt.Intent == Intent
+            ? await SuccessAsync(receipt, userId, cancellationToken) : StatusCode(409);
         if (id is { } existingId) {
-            var moment = await moments.GetByIdAsync(existingId, cancellationToken, User.UserId());
-            if (moment is null) {
-                return NotFound();
-            }
-            CanPickSynology = moment.AuthorId == User.UserId();
+            var moment = await moments.GetByIdAsync(existingId, cancellationToken, userId);
+            if (moment == null || !SynologyPictures.CanManage(moment, userId)) return NotFound();
+            CanPickSynology = moment.AuthorId == userId;
             Slug = moment.Slug;
             HasPhotos = SynologyPictures.HasPhotos(moment);
-            if (!SynologyPictures.CanManage(moment, User.UserId())) return NotFound();
-            if (SourceVersion != moment.UpdatedAt.ToUnixTimeMilliseconds()) {
-                Conflict = true;
-                ModelState.AddModelError("", "原记录已更新，请复制需要的改动，再打开最新记录。");
-            }
+            Published = moment.Status == MomentStatus.Published;
+            if (SourceVersion != moment.UpdatedAt.ToUnixTimeMilliseconds()) Conflict = true;
         }
 
-        if (!ModelState.IsValid) {
-            return Page();
-        }
+        if (Conflict) return ProblemPage("原记录已更新。请保留改动，再查看最新记录。");
+        if ((Published && Intent is not ("update" or "withdraw")) ||
+            (!Published && Intent is not ("publish" or "draft")) || (!CanPickSynology && Intent != "update"))
+            return BadRequest("当前记录不允许此操作。");
 
+        if (Intent is "publish" or "update" && !ConfirmAudience)
+            return ProblemPage("尚未发布。请核对可见范围，再勾选确认。");
+        if (Intent == "withdraw" && !ConfirmWithdrawal)
+            return ProblemPage("尚未撤回。请先确认撤回后照片和地图位置的变化。");
+
+        // 只由明确动作决定发布状态，旧表单的 Input.Status 不具备发布权限。
+        Input.Status = Intent is "publish" or "update" ? MomentStatus.Published : MomentStatus.Draft;
+        if (!ModelState.IsValid) return ProblemPage();
         try {
-            return await SaveAsync(id, cancellationToken);
+            return await SaveAsync(id, userId, cancellationToken);
+        } catch (AudienceChangedException ex) {
+            ReviewedPrivate = await drafts.IsPrivateAsync(cancellationToken);
+            ModelState.Remove(nameof(ReviewedPrivate));
+            return ProblemPage(ex.Message);
         } catch (PhotoSelectionException ex) {
-            ModelState.AddModelError(string.Empty, ex.Message);
-        } catch (DbUpdateConcurrencyException) {
+            return ProblemPage(ex.Message);
+        } catch (DbUpdateException ex) when (ex is DbUpdateConcurrencyException ||
+            ex.InnerException is Microsoft.Data.Sqlite.SqliteException { SqliteErrorCode: 19 }) {
+            // 可能另一请求刚刚提交了同一操作，也可能是不同端的版本冲突。
+            receipt = await drafts.ReceiptAsync(userId, SubmissionId, id, cancellationToken);
+            if (receipt != null && receipt.Intent == Intent) return await SuccessAsync(receipt, userId, cancellationToken);
             Conflict = true;
-            ModelState.AddModelError(string.Empty, "记录或副本已变更，请先复制需要的改动，再打开最新记录。");
+            return ProblemPage("记录或副本已变更，请保留改动，再查看最新版本。");
         }
-        return Page();
     }
 
-    private async Task<IActionResult> SaveAsync(int? id, CancellationToken cancellationToken) {
+    private IActionResult ProblemPage(string? message = null) {
+        if (message != null) ModelState.AddModelError("", message);
+        if (!WantsJson) return Page();
+        var errors = ModelState.Where(p => p.Value?.Errors.Count > 0)
+            .Select(p => new { field = p.Key, message = p.Value!.Errors[0].ErrorMessage }).ToArray();
+        return new JsonResult(new { errors, isPrivate = ReviewedPrivate }) { StatusCode = Conflict ? 409 : 422 };
+    }
+
+    private async Task<IActionResult> SuccessAsync(SubmissionReceipt receipt, int userId, CancellationToken ct, bool check = false) {
+        var moment = receipt.MomentId.HasValue ? await moments.GetByIdAsync(receipt.MomentId.Value, ct, userId) : null;
+        if (moment == null) return StatusCode(409);
+        var published = moment.Status == MomentStatus.Published;
+        var message = receipt.Intent switch {
+            "publish" or "update" when !published => "上次提交已完成。这篇日记当前是草稿。",
+            "draft" or "withdraw" when published => "上次提交已完成。这篇日记当前已发布。",
+            "withdraw" => "已撤回为草稿。",
+            "draft" => "草稿已保存，只有你可见。",
+            "update" => "已更新发布的日记。",
+            _ => "已发布，对方现在可以查看。"
+        };
+        var path = published ? "/admin/moments" : "/admin/moments?filter=drafts";
+        if (check || WantsJson) return new JsonResult(new {
+            complete = true, userId, message, path, published, view = $"/moments/{moment.Slug}", intent = receipt.Intent
+        });
+        TempData["Flash"] = message;
+        return Redirect(path);
+    }
+
+    private async Task<IActionResult> SaveAsync(int? id, int userId, CancellationToken cancellationToken) {
         var model = new MomentEditModel {
-            EditorId = User.UserId(),
+            EditorId = userId,
+            SubmissionId = SubmissionId,
+            ReviewedPrivate = ReviewedPrivate,
+            Intent = Intent,
             EditorDraftId = DraftId,
             DraftRevision = DraftRevision,
             SourceVersion = SourceVersion,
@@ -175,19 +279,12 @@ public class EditModel(IMomentService moments, SiteClock clock, EditorDrafts dra
             AllowComment = Input.AllowComment
         };
 
-        if (id is null) {
-            var authorId = User.UserId() ?? 0;
-            _ = await moments.CreateAsync(model, authorId, cancellationToken);
-            TempData["Flash"] = "记录已经保存好了，快去看看吧。";
-            return Redirect("/admin/moments");
-        }
-
-        if (!await moments.UpdateAsync(id.Value, model, cancellationToken)) {
+        if (id == null) {
+            id = (await moments.CreateAsync(model, userId, cancellationToken)).Id;
+        } else if (!await moments.UpdateAsync(id.Value, model, cancellationToken)) {
             return NotFound();
         }
-
-        TempData["Flash"] = "改动已经保存。";
-        return Redirect("/admin/moments");
+        return await SuccessAsync(new SubmissionReceipt(id, Intent!), userId, cancellationToken);
     }
 
     /// <summary>
@@ -212,6 +309,8 @@ public class EditModel(IMomentService moments, SiteClock clock, EditorDrafts dra
         /// <summary>
         /// 获取或设置 Content
         /// </summary>
+        [Required(ErrorMessage = "请填写正文")]
+        [StringLength(1_000_000)]
         public string Content { get; set; } = string.Empty;
 
         /// <summary>
@@ -257,7 +356,7 @@ public class EditModel(IMomentService moments, SiteClock clock, EditorDrafts dra
         /// <summary>
         /// 获取或设置 Status
         /// </summary>
-        public MomentStatus Status { get; set; } = MomentStatus.Published;
+        public MomentStatus Status { get; set; } = MomentStatus.Draft;
 
         /// <summary>
         /// 获取或设置 AllowComment

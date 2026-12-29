@@ -61,7 +61,9 @@ public static class SynologyEndpoints {
             }
 
             try {
-                var image = await library.ReadAsync(viewerId, id, size.Value, ct);
+                // 原图继续使用 img 流式载入。受权页面可从资源计时读到简短分类，无需再次下载。
+                var image = await library.ReadAsync(viewerId, id, size.Value, ct,
+                    kind => context.Response.Headers["Server-Timing"] = "photo-" + kind);
                 return image is null ? Results.NotFound() : image;
             } catch (Exception ex) when (ex is SynologyException or CryptographicException) {
                 return Results.NotFound();

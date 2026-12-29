@@ -396,6 +396,7 @@ public class SynologyPhotosClientTests {
         var error = await Assert.ThrowsAsync<SynologyException>(() =>
             new SynologyPhotosClient(http).UploadAsync(Session, "one.jpg", Image, null, UploadDate, default));
         Assert.Contains("避免重复上传", error.Message);
+        Assert.True(error.Unconfirmed);
         Assert.Single(nas.Files);
         Assert.Equal(2, nas.Forms.Count);
     }

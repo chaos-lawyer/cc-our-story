@@ -6,7 +6,7 @@
     ViewData["Title"] = "点点滴滴";
 
     string? lastYear = null;
-    var pager = new PaginationModel(Model.Items.Page, Model.Items.TotalPages, "/moments");
+    var pager = new PaginationModel(Model.Items.Page, Model.Items.TotalPages, Model.ListUrl);
 }
 <main class="content-page moments-page" id="main">
     <header class="page-heading moments-heading">
@@ -23,9 +23,23 @@
         @if (User.IsOwner())
         {
             <a class="write-moment" href="/memories">@Icon("image")共同相册</a>
-            <a class="write-moment" href="/admin/moments/edit">@Icon("pen-line")记录这一刻</a>
+            <a class="write-moment" href="/admin/moments/edit?from=moments">@Icon("pen-line")记录这一刻</a>
         }
     </header>
+
+    <details class="moment-filters" open="@(Model.Year != null || Model.Author != null)">
+        <summary>@Icon("calendar-days") 按年份和作者筛选</summary>
+        <form method="get" action="/moments">
+            <input type="number" name="year" inputmode="numeric" min="2" max="9998" placeholder="全部年份" value="@Model.Year" aria-label="发生年份">
+            <select name="author" aria-label="记录人">
+                <option value="">全部作者</option>
+                <option value="boy" selected="@(Model.Author == "boy")">@Model.Site.RoleName(UserRole.Boy)</option>
+                <option value="girl" selected="@(Model.Author == "girl")">@Model.Site.RoleName(UserRole.Girl)</option>
+            </select>
+            <button type="submit">查看</button>
+            <a href="/moments">清除</a>
+        </form>
+    </details>
 
     @if (Model.Items.Items.Count > 0)
     {
@@ -39,7 +53,7 @@
                     <p class="timeline-year"><span>@year</span></p>
                 }
 
-                <article class="moment-entry">
+                <article class="moment-entry" id="entry-@moment.Slug">
                     <div class="moment-date">
                         <strong>@moment.MomentDate.ToString("dd")</strong>
                         <span>@moment.MomentDate.ToString("MMM", System.Globalization.CultureInfo.InvariantCulture).ToUpperInvariant()</span>
@@ -77,6 +91,13 @@
         </div>
         <partial name="_Pagination" model="pager" />
     }
+    else if (Model.Year != null || Model.Author != null || Model.PageNumber > 1)
+    {
+        <section class="moment-empty">
+            <h2>没有符合条件的日记</h2>
+            <a class="write-moment" href="/moments">查看全部日记</a>
+        </section>
+    }
     else
     {
         <section class="moment-empty">
@@ -86,7 +107,7 @@
             @if (User.IsOwner())
             {
                 <a class="write-moment" href="/memories">@Icon("image")共同相册</a>
-            <a class="write-moment" href="/admin/moments/edit">@Icon("pen-line")现在就写一条</a>
+            <a class="write-moment" href="/admin/moments/edit?from=moments">@Icon("pen-line")现在就写一条</a>
             }
         </section>
     }

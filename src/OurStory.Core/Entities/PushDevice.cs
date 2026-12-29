@@ -16,6 +16,9 @@ public class PushDevice {
     /// </summary>
     public long Id { get; set; }
 
+    /// <summary>设备明确选择后，才在系统通知里展示原始标题和正文。</summary>
+    public bool ShowDetails { get; set; }
+
     /// <summary>
     /// 获取或设置这台设备是谁的，只会是男主或女主
     /// </summary>

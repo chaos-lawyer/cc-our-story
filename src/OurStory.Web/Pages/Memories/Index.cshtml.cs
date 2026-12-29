@@ -5,10 +5,12 @@ using OurStory.Core.Models;
 using OurStory.Core.Time;
 using OurStory.Services.Settings;
 using OurStory.Web.Infrastructure;
+using OurStory.Web.Synology;
 
 namespace OurStory.Web.Pages.Memories;
 
-public sealed class IndexModel(MemoryBook book, MemoryLocations locations, SiteClock clock, ISettingsService settings) : PageModel {
+public sealed class IndexModel(MemoryBook book, MemoryLocations locations, SiteClock clock, ISettingsService settings,
+    SynologyLibrary library, SynologyOptions synology) : PageModel {
     public static readonly (string Key, string Label, string Icon)[] Tabs = [
         ("album", "共同相册", "image"), ("timeline", "照片时间轴", "history"),
         ("calendar", "日记日历", "calendar-days"), ("today", "那年今日", "clock"),
@@ -16,6 +18,8 @@ public sealed class IndexModel(MemoryBook book, MemoryLocations locations, SiteC
     ];
 
     private const int PageSize = 36;
+    public bool SynologyEnabled => synology.Enabled;
+    public PickerState? Binding { get; private set; }
     public string Section { get; private set; } = "album";
     public string Label => Tabs.Single(t => t.Key == Section).Label;
     public string PathFor(string key) => key == "album" ? "/memories" : "/memories/" + key;
@@ -41,6 +45,12 @@ public sealed class IndexModel(MemoryBook book, MemoryLocations locations, SiteC
         Section = view?.ToLowerInvariant() ?? "album";
         if (!Tabs.Any(t => t.Key == Section)) return NotFound();
         if (!ModelState.IsValid || year is < 2 or > 9998 || month is < 1 or > 12) return BadRequest();
+        if (Section == "calendar" && Request.Query.TryGetValue("period", out var monthText)) {
+            if (!DateOnly.TryParseExact(monthText + "-01", "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.None, out var picked) || picked.Year is < 2 or > 9998) return BadRequest();
+            year = picked.Year;
+            month = picked.Month;
+        }
         Today = clock.Today;
         Year = year ?? (Section is "calendar" or "year" ? Today.Year : null);
         Site = await settings.GetAsync(ct);
@@ -69,6 +79,9 @@ public sealed class IndexModel(MemoryBook book, MemoryLocations locations, SiteC
             Photos = photos.Take(5).ToArray();
             Anniversaries = await book.AnniversariesAsync(Year!.Value, ct);
         } else {
+            if (PhotoCount == 0 && synology.Enabled && Year == null) {
+                Binding = await library.PickerStateAsync(me, ct);
+            }
             PageNumber = Math.Min(Request.PageNumber("p"), Math.Max(1, PageCount));
             Photos = photos.Skip((PageNumber - 1) * PageSize).Take(PageSize).ToArray();
         }

@@ -239,3 +239,29 @@ body.modal-open { overflow: hidden }
     .lightbox-frame:before { animation: none }
     .lightbox-full { transition: none }
 }
+
+.lightbox { z-index: 85; grid-template-rows: auto minmax(0,1fr) auto }
+.lightbox-bar { padding-top: calc(8px + env(safe-area-inset-top)); padding-inline: max(12px,env(safe-area-inset-left)) max(12px,env(safe-area-inset-right)) }
+.lightbox-bottom { padding-bottom: calc(8px + env(safe-area-inset-bottom)) }
+.lightbox-caption { overflow-wrap: anywhere; max-height: 13dvh; overflow-y: auto; padding: 6px 14px; font-size: 14px }
+.lightbox-button { width: 44px; height: 44px }
+.lightbox-count { font-size: 13px; letter-spacing: .06em }
+.lightbox-network { display: flex; justify-content: center; gap: 12px }
+.lightbox-network button { padding: 0 14px; border-radius: 16px; background: #ffffff26; font-size: 14px; color: #fff; min-height: 44px; cursor: pointer }
+.lightbox-network button[aria-pressed=true] { background: #813d59 }
+.lightbox-hint { left: 12px; top: calc(72px + env(safe-area-inset-top)); bottom: auto; max-width: calc(100% - 24px); font-size: 13px; color: white; background: #17151bcf }
+@media (max-width: 640px) {
+    .lightbox { grid-template-columns: 44px minmax(0,1fr) 44px; grid-template-rows: auto minmax(0,1fr) auto }
+    .lightbox-stage { grid-column: 1 / -1; grid-row: 2 }
+    .lightbox-bar { grid-column: 1 / -1; grid-row: 1 }
+    .lightbox-bottom { grid-column: 2; grid-row: 3; min-height: calc(54px + env(safe-area-inset-bottom)) }
+    .lightbox-nav { display: grid; grid-row: 3; position: static; margin: 0; width: 44px; height: 44px; border-radius: 12px }
+    .lightbox-nav.is-prev { grid-column: 1 }
+    .lightbox-nav.is-next { grid-column: 3 }
+    .lightbox-network { gap: 4px }
+    .lightbox-network button { padding-inline: 8px; font-size: 13px }
+}
+@media (max-height: 460px) {
+    .lightbox-caption { display: none }
+    .lightbox-bar { padding-bottom: 4px }
+}

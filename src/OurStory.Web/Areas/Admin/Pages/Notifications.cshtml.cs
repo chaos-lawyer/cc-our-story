@@ -185,6 +185,13 @@ public class NotificationsModel(
         return RedirectToPage();
     }
 
+    public async Task<IActionResult> OnPostPreviewAsync(long deviceId, bool showDetails, CancellationToken ct) {
+        if (User.UserId() is not { } userId) return Forbid();
+        if (!await notifications.SetDevicePreviewAsync(userId, deviceId, showDetails, ct)) return NotFound();
+        TempData["Flash"] = showDetails ? "这台设备的通知将显示详情。" : "这台设备的通知已隐藏详情。";
+        return RedirectToPage();
+    }
+
     #region 私有方法
 
     private async Task LoadAsync(int userId, CancellationToken cancellationToken) {

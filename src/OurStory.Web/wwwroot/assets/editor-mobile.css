@@ -1,0 +1,107 @@
+/* 只影响日记编辑器。没有脚本时保留普通表单和明确的发布动作。 */
+[data-moment-editor] [hidden], [data-moment-editor][hidden], .write-finished[hidden],
+[data-moment-editor]:not(.write-ready) .write-js { display: none !important }
+.write-tools { display: none }
+[data-moment-editor] :is(a,button,summary) { min-height: 44px }
+[data-moment-editor] :is(input,textarea,select,summary) { scroll-margin-block: 90px }
+[data-moment-editor] button:disabled { opacity: .55; cursor: not-allowed }
+[data-moment-editor] .btn { font-size: 14px; justify-content: center; white-space: normal }
+.write-top {
+    position: sticky; top: -30px; z-index: 12; display: flex; gap: 10px; align-items: center;
+    padding: 9px 0; background: var(--surface-soft); border-bottom: 1px solid var(--line); margin-bottom: 16px;
+}
+.write-top a { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0 }
+.write-top .btn { flex-shrink: 0; padding: 9px 14px }
+.write-top [role="status"] { flex: 1; min-width: 0; text-align: center; font-size: 14px; line-height: 1.5; overflow-wrap: anywhere }
+.write-notice { padding: 13px 16px; background: var(--danger-soft); border-radius: 13px; margin-bottom: 14px }
+.write-notice .btn { margin: 8px 6px 0 0 }
+.write-notice p, [data-review-error] { color: var(--danger-strong); overflow-wrap: anywhere }
+.write-caption { font-size: 13px; margin-bottom: 12px; color: var(--muted) }
+.write-caption a { display: inline-flex; align-items: center; margin-inline-start: 5px; color: var(--pink-dark) }
+[data-moment-editor] summary, .copy-options summary { cursor: pointer; line-height: 44px }
+.write-more summary span { color: var(--muted); font-size: 13px; line-height: 1.6; display: block; overflow-wrap: anywhere }
+.write-more summary { margin-bottom: 12px }
+.write-index .admin-panel-hint { margin: 0 auto 0 0 }
+.write-index .btn { min-height: 44px; white-space: nowrap }
+@media (max-width: 490px) {
+    .admin-toolbar.write-index { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px }
+    .write-index .admin-panel-hint { grid-column: 1/-1 }
+    .write-index .btn { justify-content: center; padding-inline: 9px }
+}
+.write-desktop > * + * { margin-top: 10px }
+.write-desktop .btn { width: 100% }
+[data-moment-editor] .markdown-composer-foot { flex-wrap: wrap; align-items: center; flex-direction: row }
+.write-images, .write-cover { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 12px }
+.write-images:empty { display: none }
+.write-images img, .write-cover img, .write-overview img { width: 52px; height: 52px; border-radius: 11px; object-fit: cover; background: var(--surface-muted); flex: none }
+.write-cover span { font-size: 13px; flex: 1 1 86px }
+.write-cover .btn { padding: 8px 10px }
+.write-ready .markdown-cover-field:not(.write-expanded) { display: none }
+.write-action { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap }
+.write-dialog { margin: auto; width: min(480px, 100%); max-width: 100%; padding: 0; color: var(--ink); background: var(--surface); border: 0; border-radius: 22px; max-height: 90dvh; overscroll-behavior: contain }
+.write-dialog::backdrop { background: var(--scrim) }
+.write-review { overflow-wrap: anywhere }
+.write-review h2 { outline: none }
+.write-review .field { margin: 12px 0 }
+.write-review .field-check { min-height: 44px }
+.write-review p { margin: 12px 0 }
+.write-dialog .admin-panel { border: none; margin: 0; box-shadow: none }
+.write-overview { display: flex; align-items: center; gap: 12px; margin-block: 16px }
+.write-overview p { margin: 0; color: var(--muted) }
+.write-audience, .write-review [data-withdraw-note] { background: var(--pink-softer); padding: 12px; border-radius: 13px }
+.admin-panel.write-finished { width: min(100%, 480px); margin: clamp(24px, 19dvh, 230px) auto 0; text-align: center }
+.write-check { display: inline-grid; place-items: center; width: 62px; height: 62px; border-radius: 50%; background: var(--pink-soft); color: var(--pink-dark); font-size: 30px }
+.admin-panel.write-finished h2 { justify-content: center; margin: 16px 0 8px; font: 22px/1.5 var(--serif); outline: none }
+.write-finished p { margin: 0 0 22px; color: var(--muted); overflow-wrap: anywhere }
+.write-finished .btn { min-height: 44px; margin: 3px }
+.write-review [data-external] { color: var(--muted); font-size: 13px }
+.write-review [data-pending] { border-block: 1px solid var(--line); padding-bottom: 12px; margin-bottom: 12px }
+[data-moment-editor] .markdown-preview-pane, [data-moment-editor] .markdown-preview-empty { min-height: 120px; height: auto }
+[data-moment-editor] .markdown-editor-pane textarea { font-size: 16px }
+[data-moment-editor][aria-busy=true] button { cursor: wait }
+@media(max-width: 760px) {
+    [data-moment-editor] .field :is(input, textarea), [data-moment-editor] [data-date-input] { font-size: 16px; min-width: 0 }
+    [data-moment-editor] .markdown-mode button { font-size: 14px }
+    [data-moment-editor] .markdown-composer-head { gap: 8px }
+    [data-moment-editor] .markdown-composer-foot .btn { flex: 1; padding-inline: 8px }
+    [data-moment-editor] .markdown-composer-foot small { width: 100%; font-size: 13px }
+    [data-moment-editor] .markdown-hint { font-size: 13px; color: var(--muted) }
+    .write-dialog { max-height: 94dvh; margin: auto 0 0; border-radius: 22px 22px 0 0; padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left) }
+    .write-action .btn { flex: 1 0 auto }
+    .write-top { top: -20px }
+    .admin:has(.write-ready[data-mobile="1"]) :is(.admin-bar, .admin-top, .admin-to-top) { display: none !important }
+    .admin:has(.write-ready[data-mobile="1"]) .admin-main {
+        padding: 0 max(12px, env(safe-area-inset-right)) calc(88px + env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+        scroll-padding: 74px 0 82px; scrollbar-gutter: auto;
+    }
+    .write-ready[data-mobile="1"] .write-top { top: 0; margin-bottom: 12px; padding-top: max(7px, env(safe-area-inset-top)); gap: 5px }
+    .write-top .btn { padding: 8px 12px }
+    .write-ready[data-mobile="1"] .write-desktop { display: none }
+    .write-ready[data-mobile="1"] .write-tools {
+        position: fixed; bottom: 0; left: 0; right: 0; z-index: 12; display: flex !important; background: var(--surface);
+        box-shadow: 0 -3px 18px var(--line); border-top: 1px solid var(--line);
+        padding: 6px max(8px, env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+    }
+    .write-tools button {
+        display: flex; flex: 1 1 0; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-width: 0;
+        font: 13px/1.3 var(--sans); background: none; border: none; padding: 5px 0; color: var(--ink); cursor: pointer;
+    }
+    .write-tools button:first-child, .write-tools button:last-child { color: var(--pink-dark) }
+    .write-tools button .icon { font-size: 19px }
+    .write-ready[data-mobile="1"] .editor-body > .admin-panel { padding: 16px 13px; min-height: 0; height: auto }
+    .write-ready[data-mobile="1"] .markdown-editor-pane { flex: auto; min-height: 180px; height: clamp(200px, 36dvh, 440px) }
+    .write-ready[data-mobile="1"] .markdown-editor-pane textarea { font-family: var(--sans); padding: 12px }
+    .write-ready[data-mobile="1"] .markdown-preview-pane { flex: auto; max-height: none; padding: 14px }
+    .write-ready[data-mobile="1"] .markdown-composer-head { align-items: center; flex-direction: row; justify-content: space-between }
+    .write-ready[data-mobile="1"] .markdown-mode { align-self: auto }
+    .write-ready[data-mobile="1"] .markdown-mode button { white-space: nowrap }
+    .write-ready[data-mobile="1"] .write-more { padding: 10px 16px }
+}
+@media(max-height: 475px) {
+    .write-ready[data-mobile="1"] .write-tools { position: static; padding-bottom: 6px }
+    .write-top { position: static }
+}
+@media(max-width: 760px) {
+    .write-ready.write-keyboard[data-mobile="1"] .write-tools { bottom: var(--write-keyboard); padding-block: 1px }
+    .write-keyboard .write-tools button .icon { display: none }
+}

@@ -1,0 +1,64 @@
+@{
+    var owner = User.IsOwner();
+    string? active = ViewData["ActiveNav"] as string;
+    var source = active is "moments" or "memories" ? active : "home";
+    var extra = new[] {
+        ("anniversaries", "/anniversaries", "calendar-heart", "纪念日"),
+        ("affinity", "/affinity", "sparkles", "心有灵犀"),
+        ("cycles", "/cycles", "calendar-days", "花信如期"),
+        ("shop", "/shop", "store", "心意商城")
+    };
+    var extraActive = extra.Any(item => item.Item1 == active && (owner || active != "anniversaries"));
+}
+<nav class="mobile-dock" aria-label="主要导航">
+    <a href="/" aria-current="@(active == "home" ? "page" : null)">@Icon("house")首页</a>
+    <a href="/moments" aria-current="@(active == "moments" ? "page" : null)">@Icon("book-heart")日记</a>
+    @if (owner)
+    {
+        <a href="/admin/moments/edit?from=@source" class="dock-compose"><span>@Icon("pen-line")</span>写一篇</a>
+        <a href="/memories" aria-current="@(active == "memories" ? "page" : null)">@Icon("image")回忆</a>
+    }
+    else
+    {
+        <a href="/anniversaries" aria-current="@(active == "anniversaries" ? "page" : null)">@Icon("calendar-heart")纪念日</a>
+    }
+    <button type="button" aria-haspopup="dialog" aria-controls="more-places" aria-expanded="false" class="@(extraActive ? "is-active" : null)" data-more-open>@Icon("ellipsis")更多</button>
+</nav>
+<dialog class="more-places" id="more-places" aria-labelledby="more-title">
+    <header><h2 id="more-title">更多</h2><button type="button" data-more-close aria-label="关闭更多" autofocus>@Icon("x")</button></header>
+    <div class="more-grid">
+        @foreach (var (key, url, icon, label) in extra)
+        {
+            if (owner || key == "shop")
+            {
+                <a href="@url" aria-current="@(key == active ? "page" : null)">@Icon(icon)@label</a>
+            }
+        }
+    </div>
+    @if (owner && ViewData["ActiveNav"] as string == "home")
+    {
+        <details class="choose-pins">
+            <summary>自定义首页常用入口</summary>
+            <p>仅保存在这台设备上，最多选两个。</p>
+            <div>
+                @foreach (var (key, url, icon, label) in extra)
+                {
+                    <label><input type="checkbox" data-pin="@key" data-path="@url">@label</label>
+                }
+            </div>
+        </details>
+    }
+    <div class="more-utils">
+        @if (owner)
+        {
+            <a href="/admin">@Icon("layout-dashboard")管理后台</a>
+            <a href="/admin/account">@Icon("user-round")账号与相册</a>
+            <a href="/admin/notifications">@Icon("bell")通知与安装</a>
+        }
+        else
+        {
+            <a href="/login">@Icon("user-round")登录</a>
+        }
+        <button type="button" data-theme-toggle>@Icon("sun-moon")配色 · <span data-mode-label>跟随系统</span></button>
+    </div>
+</dialog>

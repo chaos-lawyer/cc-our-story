@@ -130,6 +130,30 @@ public sealed class MemoryBookTests : IDisposable {
     }
 
     [Fact]
+    public async Task DiaryListAppliesAuthorAndLocalYearBeforePagingWithoutUncoveringDraftsOrLockedText() {
+        await using var h = SqliteHarness.Create();
+        var (a, b) = await h.SeedCoupleAsync();
+        var rollover = new DateTimeOffset(2024, 12, 31, 16, 0, 0, TimeSpan.Zero);
+        var locked = Story(a, "secret", rollover);
+        locked.Password = "password";
+        locked.Summary = "private text";
+        h.Db.Moments.AddRange(locked, Story(a, "old", rollover.AddSeconds(-1)), Story(a, "draft", rollover, true),
+            Story(b, "partner", rollover));
+        await h.Db.SaveChangesAsync();
+        var service = new MomentService(h.Db, new SettingsStub(), TestDoubles.Markdown(),
+            TestDoubles.NoPoints(), TestDoubles.Notifications(), TestDoubles.Atmosphere(), _clock);
+        var guest = await service.GetPageAsync(1, MomentViewer.Anonymous, author: UserRole.Boy, year: 2025);
+        var card = Assert.Single(guest.Items);
+        Assert.Equal("secret", card.Slug);
+        Assert.DoesNotContain("private text", card.Excerpt);
+        Assert.True(card.IsLocked);
+        var partner = new MomentViewer(true, new HashSet<int>(), b);
+        Assert.Single((await service.GetPageAsync(1, partner, author: UserRole.Boy, year: 2025)).Items);
+        var owner = new MomentViewer(true, new HashSet<int>(), a);
+        Assert.Equal(2, (await service.GetPageAsync(1, owner, author: UserRole.Boy, year: 2025)).TotalCount);
+    }
+
+    [Fact]
     public async Task AnnualReviewHandlesLunarRepeatAndOneOffEvents() {
         await using var h = SqliteHarness.Create();
         var db = h.Db;

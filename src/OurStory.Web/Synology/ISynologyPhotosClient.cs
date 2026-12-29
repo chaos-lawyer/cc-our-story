@@ -15,7 +15,9 @@ public sealed record SynologyPage<T>(IReadOnlyList<T> Items, bool HasMore, int? 
 public enum SynologySize { Thumb, Preview, Original }
 
 /// <summary>Only expose a user-safe message. Never include DSM response data or secrets.</summary>
-public sealed class SynologyException(string message, bool expired = false, bool offline = false) : Exception(message) {
+public sealed class SynologyException(string message, bool expired = false, bool offline = false, bool unconfirmed = false, bool denied = false) : Exception(message) {
+    public bool Denied { get; } = denied;
+    public bool Unconfirmed { get; } = unconfirmed;
     public bool Expired { get; } = expired;
     public bool Offline { get; } = offline;
 }

@@ -92,6 +92,51 @@ public static class SiteAccess {
             response.ContentLength = 0;
             return;
         }
-        response.Redirect("/login" + QueryString.Create("returnUrl", request.PathBase.Add(path).ToString()));
+        response.Redirect("/login" + QueryString.Create("returnUrl", ReturnPath(request)));
+    }
+
+    // 只恢复浏览位置。口令、令牌、编辑副本标识及任意跳转参数均不转发。
+    internal static string ReturnPath(HttpRequest request) {
+        var path = request.Path.Value?.TrimEnd('/').ToLowerInvariant();
+        if (path is "/login" or "/logout" || request.Path.StartsWithSegments("/api") ||
+            request.Path.StartsWithSegments("/private") || request.Path.StartsWithSegments("/admin/synology")) return "/";
+        var safe = QueryString.Empty;
+        void Keep(string key, int min, int max) {
+            var value = request.Query[key];
+            if (value.Count == 1 && int.TryParse(value[0], NumberStyles.None, CultureInfo.InvariantCulture, out var n)
+                && n >= min && n <= max) safe = safe.Add(key, n.ToString(CultureInfo.InvariantCulture));
+        }
+
+        if (path is "/memories" or "/memories/timeline" or "/memories/map" or "/memories/calendar" or "/memories/year") {
+            Keep("year", 2, 9998);
+            if (path == "/memories/calendar") {
+                Keep("month", 1, 12);
+                if (DateOnly.TryParseExact(request.Query["period"] + "-01", "yyyy-MM-dd",
+                    CultureInfo.InvariantCulture, DateTimeStyles.None, out var period) && period.Year is >= 2 and <= 9998) {
+                    safe = QueryString.Create("period", period.ToString("yyyy-MM", CultureInfo.InvariantCulture));
+                }
+            }
+            if (path is "/memories" or "/memories/timeline") Keep("p", 1, 1000000);
+        }
+        if (path == "/admin/moments" && request.Query["filter"] == "drafts") safe = safe.Add("filter", "drafts");
+        if (path is "/moments" or "/shop" or "/shop/warehouse" or "/affinity" or "/cycles" or "/admin/moments"
+            or "/admin/anniversaries" or "/admin/comments" or "/admin/media" or "/admin/shop") {
+            Keep(PageNumbers.Key, 1, 1000000);
+            if (path is "/shop" or "/shop/warehouse") Keep("focus", 1, int.MaxValue);
+            if (path == "/shop") {
+                var seller = request.Query["seller"].ToString();
+                if (seller is "boy" or "girl") safe = safe.Add("seller", seller);
+            }
+            if (path == "/cycles") {
+                Keep("year", 2, 9998);
+                Keep("month", 1, 12);
+            }
+            if (path == "/moments") {
+                Keep("year", 2, 9998);
+                var author = request.Query["author"].ToString();
+                if (author is "boy" or "girl") safe = safe.Add("author", author);
+            }
+        }
+        return request.PathBase.Add(request.Path).ToString() + safe;
     }
 }

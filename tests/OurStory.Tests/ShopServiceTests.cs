@@ -81,6 +81,25 @@ public class ShopServiceTests {
     }
 
     [Fact]
+    public async Task 兑换确认需要区分上架天数与实际使用期限() {
+        await using var harness = SqliteHarness.Create();
+        var (boyId, girlId) = await harness.SeedCoupleAsync();
+        await GiveAsync(harness, girlId, 60);
+        var shop = Shop(harness);
+        var wish = Wish();
+        wish.ListingDays = 2;
+        wish.ValidDays = 15;
+        Assert.True((await shop.PublishAsync(wish, boyId)).Success);
+
+        var card = Assert.Single((await shop.GetPageAsync(new ShopQuery(), new ShopViewer(UserRole.Girl, girlId))).Items);
+        Assert.Equal(2, card.DaysLeft);
+        Assert.Equal(15, card.ValidDays);
+        Assert.True((await shop.PurchaseAsync(card.Id, girlId)).Success);
+        var holding = Assert.Single(await shop.GetWarehouseAsync(girlId));
+        Assert.Equal(card.ValidDays, holding.DaysLeft);
+    }
+
+    [Fact]
     public async Task 已兑换的心愿不能再兑换() {
         await using var harness = SqliteHarness.Create();
         var (boyId, girlId) = await harness.SeedCoupleAsync();

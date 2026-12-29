@@ -14,6 +14,9 @@ public class MomentEditModel {
     public Guid? EditorDraftId { get; set; }
     public int DraftRevision { get; set; }
     public long? SourceVersion { get; set; }
+    public Guid? SubmissionId { get; set; }
+    public string? Intent { get; set; }
+    public bool? ReviewedPrivate { get; set; }
 
     /// <summary>更新时由登录票据提供。不能从请求表单绑定。</summary>
     public int? EditorId { get; set; }

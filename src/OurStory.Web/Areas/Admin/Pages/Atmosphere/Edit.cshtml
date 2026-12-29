@@ -7,7 +7,7 @@
     ViewData["BackUrl"] = "/admin/atmosphere";
 }
 
-<form method="post" data-dirty-guard>
+<form method="post" data-dirty-guard data-module-edit>
     <input asp-for="Input.Id" type="hidden">
 
     @if (!string.IsNullOrEmpty(Model.Error))
