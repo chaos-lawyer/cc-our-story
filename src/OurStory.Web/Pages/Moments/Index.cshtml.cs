@@ -50,7 +50,7 @@ public class IndexModel(
         Site = await settingsService.GetAsync(cancellationToken);
         PageNumber = Request.PageNumber();
 
-        var viewer = new MomentViewer(User.IsOwner(), unlockStore.UnlockedIds());
+        var viewer = new MomentViewer(User.IsOwner(), unlockStore.UnlockedIds(), User.UserId());
         Items = await moments.GetPageAsync(PageNumber, viewer, cancellationToken);
 
         LoveDays = LoveTimeline.DayNumber(clock.LocalNow, Site.LoveStartedAt);

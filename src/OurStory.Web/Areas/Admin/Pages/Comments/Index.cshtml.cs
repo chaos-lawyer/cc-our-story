@@ -37,7 +37,7 @@ public class IndexModel(ICommentService comments, SiteClock clock) : PageModel {
     /// <returns></returns>
     public async Task OnGetAsync(CancellationToken cancellationToken) {
         PageNumber = Request.PageNumber();
-        Items = await comments.ListForAdminAsync(PageNumber, PageSize, cancellationToken);
+        Items = await comments.ListForAdminAsync(PageNumber, PageSize, cancellationToken, viewerId: User.UserId());
     }
 
     /// <summary>
@@ -48,7 +48,7 @@ public class IndexModel(ICommentService comments, SiteClock clock) : PageModel {
     /// <param name="cancellationToken"></param>
     /// <returns></returns>
     public async Task<IActionResult> OnPostToggleAsync(int id, bool approved, CancellationToken cancellationToken) {
-        _ = await comments.SetApprovedAsync(id, approved, cancellationToken);
+        _ = await comments.SetApprovedAsync(id, approved, cancellationToken, viewerId: User.UserId());
         TempData["Flash"] = approved ? "这条留言已放出（可见）" : "这条留言已被压下（不可见）";
         return BackToList();
     }
@@ -60,7 +60,7 @@ public class IndexModel(ICommentService comments, SiteClock clock) : PageModel {
     /// <param name="cancellationToken"></param>
     /// <returns></returns>
     public async Task<IActionResult> OnPostDeleteAsync(int id, CancellationToken cancellationToken) {
-        _ = await comments.DeleteAsync(id, cancellationToken);
+        _ = await comments.DeleteAsync(id, cancellationToken, viewerId: User.UserId());
         TempData["Flash"] = "留言已经删掉了。";
         return BackToList();
     }

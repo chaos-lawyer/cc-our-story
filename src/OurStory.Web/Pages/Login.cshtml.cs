@@ -50,7 +50,9 @@ public class LoginModel(IUserService users, ISettingsService settingsService) : 
     /// 处理 GET 请求
     /// </summary>
     public async Task<IActionResult> OnGetAsync(string? returnUrl, CancellationToken cancellationToken) {
-        SiteTitle = (await settingsService.GetAsync(cancellationToken)).SiteTitle;
+        if (!await SiteAccess.IsPrivateAsync(settingsService, cancellationToken)) {
+            SiteTitle = (await settingsService.GetAsync(cancellationToken)).SiteTitle;
+        }
 
         return User.IsOwner()
             ? Redirect(SafeReturnUrl(returnUrl))
@@ -61,7 +63,9 @@ public class LoginModel(IUserService users, ISettingsService settingsService) : 
     /// 处理 Async(string?, CancellationToken) 的 POST 请求
     /// </summary>
     public async Task<IActionResult> OnPostAsync(string? returnUrl, CancellationToken cancellationToken) {
-        SiteTitle = (await settingsService.GetAsync(cancellationToken)).SiteTitle;
+        if (!await SiteAccess.IsPrivateAsync(settingsService, cancellationToken)) {
+            SiteTitle = (await settingsService.GetAsync(cancellationToken)).SiteTitle;
+        }
 
         var user = await users.AuthenticateAsync(UserName, Password, cancellationToken);
         if (user is null) {
@@ -74,6 +78,7 @@ public class LoginModel(IUserService users, ISettingsService settingsService) : 
         {
             new(ClaimTypes.NameIdentifier, user.Id.ToString(CultureInfo.InvariantCulture)),
             new(ClaimTypes.Name, user.UserName),
+            new(SiteAccess.SessionClaim, user.SessionVersion.ToString(CultureInfo.InvariantCulture)),
             new(ClaimTypes.Role, user.Role.ToString())
         };
 

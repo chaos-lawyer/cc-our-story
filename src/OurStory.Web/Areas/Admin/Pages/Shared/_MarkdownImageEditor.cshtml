@@ -16,17 +16,20 @@
     </div>
 
     <div class="markdown-composer-foot">
-        <label class="upload-drop">
-            @Icon("upload")<span>上传图片并插入正文</span>
-            <input type="file" accept="image/*" multiple data-markdown-upload>
-        </label>
-        <small data-markdown-status></small>
+        @if (ViewData["SynologyPicker"] is true)
+        {
+            <button type="button" class="btn btn-ghost" aria-haspopup="dialog" aria-controls="synology-picker" data-synology-open>
+                @Icon("image")从群晖选图
+            </button>
+            <button type="button" class="btn btn-ghost" aria-haspopup="dialog" aria-controls="synology-picker" data-synology-upload>
+                @Icon("upload")上传到群晖
+            </button>
+        }
+        <small data-markdown-status role="status"></small>
     </div>
 
-    <partial name="_UploadProgress" />
-
     <label class="field markdown-cover-field">
-        <span>封面图</span>
+        <span>封面图地址</span>
         <input name="@Model.CoverFieldName" type="text" maxlength="500" value="@Model.CoverUrl" placeholder="留空时自动使用正文中的第一张图片">
     </label>
     <small class="markdown-hint">@Model.Hint</small>

@@ -46,9 +46,10 @@ internal sealed class MediaLibraryService(
             .Where(item => item.Content.Contains(objectKey)
                 || item.ContentHtml.Contains(objectKey)
                 || (item.CoverUrl != null && item.CoverUrl.Contains(objectKey)))
-            .Select(item => new { item.Id, item.Title, item.Content, item.ContentHtml, item.CoverUrl })
+            .Select(item => new { item.Id, item.Status, item.Title, item.Content, item.ContentHtml, item.CoverUrl })
             .ToListAsync(cancellationToken);
-        references.AddRange(moments.Select(item => new MediaReference(
+        references.AddRange(moments.Select(item => item.Status != OurStory.Core.MomentStatus.Published
+            ? new MediaReference("点点滴滴", "私人草稿", "/admin/moments") : new MediaReference(
             "点点滴滴",
             $"点点滴滴「{item.Title}」{Fields((item.Content.Contains(objectKey) || item.ContentHtml.Contains(objectKey), "正文"), (item.CoverUrl?.Contains(objectKey) == true, "封面"))}",
             $"/admin/moments/edit/{item.Id}")));
@@ -77,8 +78,9 @@ internal sealed class MediaLibraryService(
         var comments = await db.Comments.AsNoTracking()
             .Where(item => (item.AuthorUrl != null && item.AuthorUrl.Contains(objectKey))
                 || (item.LlmAvatarUrl != null && item.LlmAvatarUrl.Contains(objectKey)))
-            .Select(item => new { item.Id, item.AuthorName }).ToListAsync(cancellationToken);
-        references.AddRange(comments.Select(item => new MediaReference("留言", $"{item.AuthorName} 的留言资料/头像（留言 #{item.Id}）", "/admin/comments")));
+            .Select(item => new { item.Id, item.AuthorName, item.Moment!.Status }).ToListAsync(cancellationToken);
+        references.AddRange(comments.Select(item => item.Status != OurStory.Core.MomentStatus.Published
+            ? new MediaReference("留言", "私人草稿", "/admin/moments") : new MediaReference("留言", $"{item.AuthorName} 的留言资料/头像（留言 #{item.Id}）", "/admin/comments")));
 
         var settings = await db.Settings.AsNoTracking()
             .Where(item => item.Value.Contains(objectKey))

@@ -1,0 +1,87 @@
+@page "/memories/{view?}"
+@model OurStory.Web.Pages.Memories.IndexModel
+@using OurStory.Web.Pages.Memories
+@{
+    ViewData["ActiveNav"] = "memories";
+    ViewData["Bundle"] = "memories";
+    ViewData["Title"] = Model.Label;
+    var needsYear = Model.Section is "year" or "calendar";
+}
+<main id="main" class="memory-page">
+    <header class="mem-intro">
+        <p>OUR MEMORIES</p>
+        <h1>两个人的回忆</h1>
+    </header>
+    <nav class="mem-nav" aria-label="回忆视图">
+        @foreach (var tab in IndexModel.Tabs)
+        {
+            <a href="@Model.PathFor(tab.Key)" aria-current="@(tab.Key == Model.Section ? "page" : null)">@Icon(tab.Icon)@tab.Label</a>
+        }
+    </nav>
+    <div class="mem-tools">
+        <h2>@Model.Label</h2>
+        @if (Model.Section != "today")
+        {
+            <form method="get" action="@Model.PathFor(Model.Section)" class="mem-filter">
+                <select name="year" aria-label="选择年份">
+                    @if (!needsYear)
+                    {
+                        <option value="">全部年份</option>
+                    }
+                    @foreach (var year in Model.Years)
+                    {
+                        <option value="@year" selected="@(year == Model.Year)">@year 年</option>
+                    }
+                </select>
+                @if (Model.Section == "calendar")
+                {
+                    <select name="month" aria-label="选择月份">
+                        @for (var i = 1; i <= 12; i++)
+                        {
+                            <option value="@i" selected="@(i == Model.MonthStart.Month)">@i 月</option>
+                        }
+                    </select>
+                }
+                <button type="submit" class="mem-action">查看</button>
+            </form>
+        }
+        else
+        {
+            <span>@Model.Today.ToString("M 月 d 日")</span>
+        }
+    </div>
+    @switch (Model.Section)
+    {
+        case "calendar":
+            <partial name="_DiaryCalendar" model="Model" />
+            break;
+        case "today":
+            @if (Model.Entries.Count == 0)
+            {
+                <p class="mem-empty">往年的今天还没有已发布的日记。<a href="/admin/moments/edit" class="mem-link">写下今天 @Icon("arrow-right")</a></p>
+            }
+            else
+            {
+                <div class="mem-story-grid">
+                    @foreach (var entry in Model.Entries)
+                    {
+                        <partial name="_MemoryStory" model="entry" />
+                    }
+                </div>
+            }
+            break;
+        case "year":
+            <partial name="_YearInReview" model="Model" />
+            break;
+        case "map":
+            <div class="mem-blurb">
+                <p>只显示主动导入的约略位置。底图从本站加载。</p>
+                <a class="mem-link" href="/memories/map/manage">管理我的照片位置 @Icon("arrow-right")</a>
+            </div>
+            <partial name="_MemoryMap" model="Model.Places" />
+            break;
+        default:
+            <partial name="_PhotoCollection" model="Model" />
+            break;
+    }
+</main>

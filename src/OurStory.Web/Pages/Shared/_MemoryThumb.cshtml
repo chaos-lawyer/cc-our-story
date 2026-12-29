@@ -1,0 +1,14 @@
+@model string
+@inject MediaUrls Media
+@{
+    var url = Media.Cover(Model);
+}
+@if (OurStory.Services.Moments.SynologyPictures.IsPhoto(Model))
+{
+    <img data-photo-src="@url" loading="lazy" alt="" decoding="async">
+    <noscript><img src="@url" alt="" loading="lazy"></noscript>
+}
+else
+{
+    <img src="@url" loading="lazy" alt="" decoding="async">
+}

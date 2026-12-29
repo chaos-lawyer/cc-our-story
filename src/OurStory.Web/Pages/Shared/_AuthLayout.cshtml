@@ -13,7 +13,7 @@
     <link rel="icon" href="/favicon.ico">
     <link rel="stylesheet" href="@Assets.Url("assets/variables.css")">
     <link rel="stylesheet" href="@Assets.Url("assets/admin.css")">
-    <script>
+    <script nonce="@Context.Items["ScriptNonce"]">
         (function () {
             var mode = null;
             try { mode = localStorage.getItem('cc-color-mode'); } catch (e) {}

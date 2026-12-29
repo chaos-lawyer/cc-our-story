@@ -17,8 +17,7 @@ public static class MediaEndpoints {
     /// <c>/media/cover/ourstory/public/2026/08/x.png</c>，正文那一档换成
     /// <c>/media/preview/…</c>。
     ///
-    /// 第一次访问时现压一张缓存下来，之后直接发文件。原图本来就由静态文件中间件
-    /// 公开挂在 /uploads 上，所以这里不额外要求登录。
+    /// 第一次访问时现压一张缓存下来，之后直接发文件。原图和派生图都在全站访问检查之后返回。
     /// </summary>
     public static void MapMediaEndpoints(this WebApplication app) {
         ArgumentNullException.ThrowIfNull(app);
@@ -39,7 +38,7 @@ public static class MediaEndpoints {
                     return Results.Redirect(storage.PublicUrl(objectKey));
                 }
 
-                context.Response.Headers.CacheControl = "public, max-age=31536000, immutable";
+                context.Response.Headers.CacheControl = "private, no-store";
                 return Results.File(path, "image/webp");
             });
     }

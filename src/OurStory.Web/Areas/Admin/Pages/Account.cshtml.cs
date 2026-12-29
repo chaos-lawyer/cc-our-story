@@ -2,6 +2,7 @@
 // Licensed under the MIT License.
 // See LICENSE file in the project root for full license information.
 
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using OurStory.Core.Entities;
@@ -61,8 +62,9 @@ public class AccountModel(IUserService users) : PageModel {
             return Page();
         }
 
-        TempData["Flash"] = "口令已经改好了。";
-        return RedirectToPage();
+        await HttpContext.SignOutAsync();
+        TempData["LoginNotice"] = "口令已更改，所有设备上的旧登录已失效。请使用新口令登录。";
+        return Redirect("/login?returnUrl=%2Fadmin%2Faccount");
     }
 
     private async Task<User?> LoadAsync(CancellationToken cancellationToken) {

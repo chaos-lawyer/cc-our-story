@@ -24,7 +24,10 @@ internal class CommentService(
     ILlmAtmosphereScheduler atmosphere,
     INotificationQueue notifications,
     SiteClock clock) : ICommentService {
-    public async Task<IReadOnlyList<CommentNode>> GetTreeAsync(int momentId, CancellationToken cancellationToken = default) {
+    private IQueryable<Comment> Readable(int? viewerId) => db.Comments
+        .Where(c => c.Moment!.Status == MomentStatus.Published || c.Moment!.AuthorId == viewerId);
+
+    public async Task<IReadOnlyList<CommentNode>> GetTreeAsync(int momentId, CancellationToken cancellationToken = default, int? viewerId = null) {
         var site = await settings.GetAsync(cancellationToken);
 
         // 「作者」角标只给写这篇记录的那一位，另一半过来留言也是普通身份
@@ -33,7 +36,7 @@ internal class CommentService(
             .Select(moment => (int?)moment.AuthorId)
             .FirstOrDefaultAsync(cancellationToken);
 
-        var comments = await db.Comments
+        var comments = await Readable(viewerId)
             .Where(comment => comment.MomentId == momentId && comment.IsApproved)
             .OrderBy(comment => comment.CreatedAt)
             .Include(comment => comment.Author)
@@ -71,9 +74,14 @@ internal class CommentService(
     public async Task<Comment> AddAsync(CommentSubmission submission, CancellationToken cancellationToken = default) {
         ArgumentNullException.ThrowIfNull(submission);
 
+        var parent = submission.ParentId;
+        if (parent.HasValue && !await db.Comments.AnyAsync(c =>
+                c.Id == parent && c.MomentId == submission.MomentId, cancellationToken)) {
+            parent = null;
+        }
         var comment = new Comment {
             MomentId = submission.MomentId,
-            ParentId = submission.ParentId,
+            ParentId = parent,
             AuthorId = submission.AuthorId,
             AuthorName = submission.AuthorName.Trim(),
             AuthorMail = Trim(submission.AuthorMail),
@@ -93,12 +101,12 @@ internal class CommentService(
         return comment;
     }
 
-    public async Task<PagedList<Comment>> ListForAdminAsync(int page, int pageSize, CancellationToken cancellationToken = default) {
+    public async Task<PagedList<Comment>> ListForAdminAsync(int page, int pageSize, CancellationToken cancellationToken = default, int? viewerId = null) {
         page = page < 1 ? 1 : page;
         pageSize = pageSize < 1 ? 20 : pageSize;
 
-        var total = await db.Comments.CountAsync(cancellationToken);
-        var items = await db.Comments
+        var total = await Readable(viewerId).CountAsync(cancellationToken);
+        var items = await Readable(viewerId)
             .OrderByDescending(comment => comment.CreatedAt)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
@@ -109,11 +117,11 @@ internal class CommentService(
         return new PagedList<Comment>(items, page, pageSize, total);
     }
 
-    public Task<int> CountAsync(CancellationToken cancellationToken = default) =>
-        db.Comments.CountAsync(cancellationToken);
+    public Task<int> CountAsync(CancellationToken cancellationToken = default, int? viewerId = null) =>
+        Readable(viewerId).CountAsync(cancellationToken);
 
-    public async Task<bool> SetApprovedAsync(int id, bool approved, CancellationToken cancellationToken = default) {
-        var comment = await db.Comments.FirstOrDefaultAsync(item => item.Id == id, cancellationToken);
+    public async Task<bool> SetApprovedAsync(int id, bool approved, CancellationToken cancellationToken = default, int? viewerId = null) {
+        var comment = await Readable(viewerId).FirstOrDefaultAsync(item => item.Id == id, cancellationToken);
         if (comment is null) {
             return false;
         }
@@ -123,8 +131,8 @@ internal class CommentService(
         return true;
     }
 
-    public async Task<bool> DeleteAsync(int id, CancellationToken cancellationToken = default) {
-        var comment = await db.Comments.FirstOrDefaultAsync(item => item.Id == id, cancellationToken);
+    public async Task<bool> DeleteAsync(int id, CancellationToken cancellationToken = default, int? viewerId = null) {
+        var comment = await Readable(viewerId).FirstOrDefaultAsync(item => item.Id == id, cancellationToken);
         if (comment is null) {
             return false;
         }

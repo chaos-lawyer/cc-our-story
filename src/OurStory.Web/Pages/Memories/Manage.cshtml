@@ -1,0 +1,53 @@
+@page "/memories/map/manage"
+@model OurStory.Web.Pages.Memories.ManageModel
+@{
+    ViewData["ActiveNav"] = "memories";
+    ViewData["Bundle"] = "memories";
+    ViewData["Title"] = "管理我的照片位置";
+}
+<main id="main" class="memory-page memory-manage">
+    <a class="mem-link" href="/memories/map">@Icon("arrow-left")回到回忆地图</a>
+    <header class="mem-intro">
+        <p>MY PLACES</p>
+        <h1>管理我的照片位置</h1>
+        <p>仅列出你已发布并配有群晖照片的日记。勾选并确认后，本站才会读取该篇中属于你本人的照片定位，跳过受邀相册。经纬度保留两位小数并加密保存，双方可见。</p>
+        <p>不会下载原图或把位置交给在线地图。撤回后将清除本篇保存的位置。日记改为草稿时也会清除，重新发布需要再次授权。</p>
+    </header>
+    @if (Model.Notice is { } message)
+    {
+        <p class="photo-warning" role="status">@message</p>
+    }
+    @if (Model.Items.Count == 0)
+    {
+        <p class="mem-empty">还没有可以导入的日记。<a class="mem-link" href="/admin/moments/edit">写一篇日记 @Icon("arrow-right")</a></p>
+    }
+    @foreach (var item in Model.Items)
+    {
+        <article class="map-choice" id="entry-@item.Id">
+            <div>
+                <small>@item.Date.ToString("yyyy.MM.dd") · @item.Total 张配图 · @item.Imported 张已定位</small>
+                <h2>@item.Title</h2>
+            </div>
+            @if (item.CanImport)
+            {
+                <form method="post" asp-page-handler="Import">
+                    <input type="hidden" name="momentId" value="@item.Id">
+                    <input type="hidden" name="version" value="@item.Version">
+                    <label><input type="checkbox" name="consent" value="true" required> 允许读取本篇照片位置并向对方展示</label>
+                    <button class="mem-action" type="submit">@(item.Imported == 0 ? "导入位置" : "重新导入并替换")</button>
+                </form>
+            }
+            else
+            {
+                <a class="mem-link" href="/admin/account#synology">检查群晖绑定 @Icon("arrow-right")</a>
+            }
+            @if (item.Imported != 0)
+            {
+                <form method="post" asp-page-handler="Revoke">
+                    <input type="hidden" name="momentId" value="@item.Id">
+                    <button class="mem-link" type="submit">撤回本篇位置</button>
+                </form>
+            }
+        </article>
+    }
+</main>

@@ -33,6 +33,9 @@ public class User {
     /// </summary>
     public string PasswordHash { get; set; } = string.Empty;
 
+    /// <summary>修改或重置密码后递增，使旧登录票据失效。</summary>
+    public int SessionVersion { get; set; }
+
     /// <summary>
     /// 获取或设置用户是否启用，禁用的用户无法登录后台
     /// </summary>

@@ -5,6 +5,7 @@
 using OurStory.Core.Configuration;
 using OurStory.Core.Options;
 using OurStory.Services.Storage;
+using OurStory.Services.Moments;
 
 namespace OurStory.Web.Infrastructure;
 
@@ -38,6 +39,9 @@ public sealed class MediaUrls(StoragePaths paths, ActiveConfiguration configurat
     /// </returns>
     public string Preview(string? url) => For(url, ImageVariant.Preview);
 
+    /// <summary>只有打开图片查看器时才使用这个地址。</summary>
+    public static string Original(string url) => SynologyPictures.IsPhoto(url) ? $"{url}/original" : url;
+
     /// <summary>
     /// 根据指定规格生成图片地址。
     /// </summary>
@@ -52,6 +56,10 @@ public sealed class MediaUrls(StoragePaths paths, ActiveConfiguration configurat
 
         if (string.IsNullOrEmpty(url)) {
             return string.Empty;
+        }
+
+        if (SynologyPictures.IsPhoto(url)) {
+            return $"{url}/{variant.Name}";
         }
 
         // 本地附件地址已包含公开路径，转换为媒体接口路径。

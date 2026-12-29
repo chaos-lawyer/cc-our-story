@@ -1,0 +1,65 @@
+@using OurStory.Web.Pages.Memories
+@model OurStory.Web.Pages.Memories.IndexModel
+@{
+    var first = Model.MonthStart;
+    var start = ((int)first.DayOfWeek + 6) % 7;
+    var days = DateTime.DaysInMonth(first.Year, first.Month);
+    var groups = Model.Entries.GroupBy(e => e.Date).OrderBy(g => g.Key).ToDictionary(g => g.Key, g => g.ToArray());
+}
+<div class="mem-calendar">
+    <nav class="mem-pager" aria-label="切换月份">
+        @if (first > new DateOnly(2, 1, 1))
+        {
+            <a href="@IndexModel.CalendarUrl(first.AddMonths(-1))" class="mem-link">@Icon("arrow-left")上个月</a>
+        }
+        <a href="/memories/calendar" class="mem-link">回到本月</a>
+        @if (first < new DateOnly(9998, 12, 1))
+        {
+            <a href="@IndexModel.CalendarUrl(first.AddMonths(1))" class="mem-link">下个月 @Icon("arrow-right")</a>
+        }
+    </nav>
+    <div class="mem-days">
+        @foreach (var label in new[] { "一", "二", "三", "四", "五", "六", "日" })
+        {
+            <span class="mem-week">@label</span>
+        }
+        @for (var i = 0; i < start; i++) { <span></span> }
+        @for (var day = 1; day <= days; day++)
+        {
+            var date = first.AddDays(day - 1);
+            var current = date == Model.Today ? "date" : null;
+            if (groups.TryGetValue(date, out var items))
+            {
+                var cover = items.FirstOrDefault(e => e.Thumbnail != null)?.Thumbnail;
+                <a href="#day-@day" class="mem-day @(cover == null ? "" : "pictured")" aria-current="@current" aria-label="@day 日 · @items.Length 篇日记">
+                    @if (cover != null)
+                    {
+                        <partial name="_MemoryThumb" model="cover" />
+                    }
+                    <b>@day</b>
+                    @if (items.Length > 1) { <em>@items.Length 篇</em> }
+                </a>
+            }
+            else
+            {
+                <span class="mem-day" aria-current="@current">@day</span>
+            }
+        }
+    </div>
+</div>
+@if (groups.Count == 0)
+{
+    <p class="mem-empty">这个月还没有已发布的日记。</p>
+}
+@foreach (var (date, entries) in groups)
+{
+    <section class="mem-day-list" id="day-@date.Day">
+        <h3>@date.ToString("M 月 d 日")</h3>
+        <div class="mem-story-grid">
+            @foreach (var entry in entries)
+            {
+                <partial name="_MemoryStory" model="entry" />
+            }
+        </div>
+    </section>
+}

@@ -15,7 +15,7 @@ namespace OurStory.Web.Pages.Anniversaries;
 /// <summary>
 /// 纪念日前台页面
 /// </summary>
-public class IndexModel(IAnniversaryService anniversaries, SiteClock clock) : PageModel {
+public class IndexModel(IAnniversaryService anniversaries, SiteClock clock, MediaUrls media) : PageModel {
     /// <summary>
     /// 获取按下一次发生日期排序的纪念日
     /// </summary>
@@ -163,7 +163,7 @@ public class IndexModel(IAnniversaryService anniversaries, SiteClock clock) : Pa
         });
     }
 
-    private static JsonResult Page(AnniversaryOccurrence[] source, DateOnly today, int skip, int take) {
+    private JsonResult Page(AnniversaryOccurrence[] source, DateOnly today, int skip, int take) {
         skip = Math.Max(0, skip);
         take = Math.Clamp(take, 1, 10);
         var items = source.Skip(skip).Take(take).Select(item => new {
@@ -172,7 +172,7 @@ public class IndexModel(IAnniversaryService anniversaries, SiteClock clock) : Pa
             title = item.Title,
             summary = item.Summary,
             authorName = item.AuthorName,
-            coverUrl = item.CoverUrl,
+            coverUrl = media.Cover(item.CoverUrl),
             kind = item.Kind.ToString().ToLowerInvariant(),
             kindName = KindName(item.Kind),
             calendarType = item.CalendarType.ToString().ToLowerInvariant(),

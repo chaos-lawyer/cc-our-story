@@ -17,12 +17,8 @@ namespace OurStory.Web.Infrastructure;
 /// </summary>
 internal sealed class NotificationScheduler(
     IServiceScopeFactory scopes,
+    SiteClock clock,
     ILogger<NotificationScheduler> logger) : BackgroundService {
-    /// <summary>
-    /// 检查间隔。提醒时间精确到分钟，一分钟一趟刚好够用
-    /// </summary>
-    private static readonly TimeSpan Interval = TimeSpan.FromMinutes(1);
-
     /// <summary>
     /// 迟到多久就不再补发。站点停了一整天再开机，昨晚那条提醒已经没意义了
     /// </summary>
@@ -32,14 +28,13 @@ internal sealed class NotificationScheduler(
     /// 执行后台循环
     /// </summary>
     protected override async Task ExecuteAsync(CancellationToken stoppingToken) {
-        using var timer = new PeriodicTimer(Interval);
-
-        while (await timer.WaitForNextTickAsync(stoppingToken)) {
+        while (!stoppingToken.IsCancellationRequested) {
             try {
                 await TickAsync(stoppingToken);
             } catch (Exception exception) when (exception is not OperationCanceledException) {
                 logger.LogError(exception, "检查纪念日提醒时出错");
             }
+            await Task.Delay(ReminderSchedule.NextDelay(clock.LocalNow), stoppingToken);
         }
     }
 
@@ -55,7 +50,6 @@ internal sealed class NotificationScheduler(
         }
 
         var db = provider.GetRequiredService<OurStoryDbContext>();
-        var clock = provider.GetRequiredService<SiteClock>();
 
         var today = clock.TodayKey;
         var minutes = (clock.LocalNow.Hour * 60) + clock.LocalNow.Minute;

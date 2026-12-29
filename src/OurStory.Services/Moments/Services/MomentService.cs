@@ -65,8 +65,8 @@ internal class MomentService(
     public Task<int> CountPublishedAsync(CancellationToken cancellationToken = default) =>
         db.Moments.CountAsync(moment => moment.Status == MomentStatus.Published, cancellationToken);
 
-    public Task<int> CountAsync(CancellationToken cancellationToken = default) =>
-        db.Moments.CountAsync(cancellationToken);
+    public Task<int> CountAsync(CancellationToken cancellationToken = default, int? viewerId = null) =>
+        Readable(viewerId).CountAsync(cancellationToken);
 
     public async Task<MomentDetail?> GetDetailAsync(string slug, MomentViewer viewer, CancellationToken cancellationToken = default) {
         var moment = await Visible(viewer)
@@ -101,7 +101,7 @@ internal class MomentService(
             Id = moment.Id,
             Title = moment.Title,
             Slug = moment.Slug,
-            ContentHtml = locked ? string.Empty : moment.ContentHtml,
+            ContentHtml = locked ? string.Empty : SynologyPictures.Body(moment, viewer),
             Mood = Fallback(moment.Mood, "日常"),
             Location = moment.Location ?? string.Empty,
             MomentDate = localDate,
@@ -118,7 +118,7 @@ internal class MomentService(
 
     public async Task<int?> UnlockAsync(string slug, string password, CancellationToken cancellationToken = default) {
         var moment = await db.Moments.AsNoTracking()
-            .FirstOrDefaultAsync(item => item.Slug == slug, cancellationToken);
+            .FirstOrDefaultAsync(item => item.Slug == slug && item.Status == MomentStatus.Published, cancellationToken);
 
         if (moment is null || !moment.IsProtected) {
             return null;
@@ -128,13 +128,12 @@ internal class MomentService(
         return string.Equals(moment.Password, password, StringComparison.Ordinal) ? moment.Id : null;
     }
 
-    public async Task<PagedList<Moment>> ListForAdminAsync(int page, int pageSize, int? authorId = null, CancellationToken cancellationToken = default) {
+    public async Task<PagedList<Moment>> ListForAdminAsync(int page, int pageSize, int? authorId = null, CancellationToken cancellationToken = default, int? viewerId = null) {
         page = page < 1 ? 1 : page;
         pageSize = pageSize < 1 ? 20 : pageSize;
 
-        var query = authorId is { } id
-            ? db.Moments.Where(moment => moment.AuthorId == id)
-            : db.Moments;
+        var query = Readable(viewerId);
+        if (authorId is { } id) query = query.Where(moment => moment.AuthorId == id);
 
         var total = await query.CountAsync(cancellationToken);
         var items = await query
@@ -149,19 +148,22 @@ internal class MomentService(
         return new PagedList<Moment>(items, page, pageSize, total);
     }
 
-    public Task<Moment?> GetByIdAsync(int id, CancellationToken cancellationToken = default) =>
-        db.Moments.AsNoTracking().FirstOrDefaultAsync(moment => moment.Id == id, cancellationToken);
+    public Task<Moment?> GetByIdAsync(int id, CancellationToken cancellationToken = default, int? viewerId = null) =>
+        Readable(viewerId).AsNoTracking().FirstOrDefaultAsync(moment => moment.Id == id, cancellationToken);
 
     public async Task<Moment> CreateAsync(MomentEditModel model, int authorId, CancellationToken cancellationToken = default) {
         ArgumentNullException.ThrowIfNull(model);
 
+        var draft = await FindDraftAsync(model, authorId, null, cancellationToken);
         var moment = new Moment {
             AuthorId = authorId,
             CreatedAt = DateTimeOffset.UtcNow
         };
 
         await ApplyAsync(moment, model, cancellationToken);
+        await SynologyPictures.AttachAsync(db, moment, authorId, false, cancellationToken, draft?.Id);
         _ = db.Moments.Add(moment);
+        CompleteDraft(draft);
         _ = await db.SaveChangesAsync(cancellationToken);
         await AwardAsync(moment, cancellationToken);
         await NotifyAsync(moment, cancellationToken);
@@ -178,8 +180,29 @@ internal class MomentService(
         }
 
         var wasDraft = moment.Status == MomentStatus.Draft;
+        var hadPhotos = SynologyPictures.HasPhotos(moment);
+
+        if (hadPhotos && model.EditorId != moment.AuthorId) {
+            throw new PhotoSelectionException("含群晖照片的记录只能由原作者编辑和发布。");
+        }
+
+        if ((wasDraft || model.Status != MomentStatus.Published) && model.EditorId != moment.AuthorId) {
+            return false;
+        }
+        if (model.SourceVersion.HasValue && model.SourceVersion != moment.UpdatedAt.ToUnixTimeMilliseconds()) {
+            throw new DbUpdateConcurrencyException();
+        }
+        var draft = await FindDraftAsync(model, model.EditorId, id, cancellationToken);
 
         await ApplyAsync(moment, model, cancellationToken);
+        try {
+            await SynologyPictures.AttachAsync(db, moment, model.EditorId, hadPhotos, cancellationToken, draft?.Id);
+            CompleteDraft(draft);
+        } catch (PhotoSelectionException) {
+            var entry = db.Entry(moment);
+            entry.CurrentValues.SetValues(entry.OriginalValues);
+            throw;
+        }
         _ = await db.SaveChangesAsync(cancellationToken);
 
         // 只有「草稿转正」才算一次发布
@@ -192,9 +215,9 @@ internal class MomentService(
         return true;
     }
 
-    public async Task<bool> DeleteAsync(int id, CancellationToken cancellationToken = default) {
+    public async Task<bool> DeleteAsync(int id, int? editorId, CancellationToken cancellationToken = default) {
         var moment = await db.Moments.FirstOrDefaultAsync(item => item.Id == id, cancellationToken);
-        if (moment is null) {
+        if (moment is null || !SynologyPictures.CanManage(moment, editorId)) {
             return false;
         }
 
@@ -209,6 +232,27 @@ internal class MomentService(
     }
 
     #region 私有方法
+
+    private async Task<EditorDraft?> FindDraftAsync(MomentEditModel model, int? editorId, int? momentId, CancellationToken ct) {
+        if (model.EditorDraftId is not { } id) {
+            if (model.DraftRevision != 0) throw new DbUpdateConcurrencyException();
+            return null;
+        }
+        var draft = await db.EditorDrafts.SingleOrDefaultAsync(d => d.Id == id, ct);
+        if (draft == null && model.DraftRevision == 0) return null;
+        if (draft == null || draft.UserId != editorId || draft.MomentId != momentId ||
+            draft.Revision != model.DraftRevision || draft.SourceVersion != model.SourceVersion) {
+            throw new DbUpdateConcurrencyException();
+        }
+        return draft;
+    }
+
+    private void CompleteDraft(EditorDraft? draft) {
+        if (draft == null) return;
+        // 先让 EF 识别已经转为正式引用的照片，未采用的临时引用再随副本级联删除。
+        db.ChangeTracker.DetectChanges();
+        db.EditorDrafts.Remove(draft);
+    }
 
     private async Task AwardAsync(Moment moment, CancellationToken cancellationToken) {
         if (moment.Status != MomentStatus.Published) {
@@ -269,11 +313,13 @@ internal class MomentService(
         moment.ContentHtml = markdown.ToHtml(moment.Content);
         moment.Mood = Trim(model.Mood);
         moment.Location = Trim(model.Location);
+        moment.IsTrip = model.IsTrip;
         moment.Password = Trim(model.Password);
         moment.Status = model.Status;
         moment.AllowComment = model.AllowComment;
         moment.MomentDate = clock.ToUtc(model.MomentDate);
-        moment.UpdatedAt = DateTimeOffset.UtcNow;
+        moment.UpdatedAt = DateTimeOffset.FromUnixTimeMilliseconds(Math.Max(
+            DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), moment.UpdatedAt.ToUnixTimeMilliseconds() + 1));
 
         moment.Summary = Trim(model.Summary) ?? HtmlText.Excerpt(moment.ContentHtml, 140);
         moment.CoverUrl = Trim(model.CoverUrl) ?? NullIfEmpty(HtmlText.FirstImage(moment.ContentHtml));
@@ -300,9 +346,10 @@ internal class MomentService(
     }
 
     private IQueryable<Moment> Visible(MomentViewer viewer) =>
-        viewer.IsOwner
-            ? db.Moments
-            : db.Moments.Where(moment => moment.Status == MomentStatus.Published);
+        Readable(viewer.IsOwner ? viewer.UserId : null);
+
+    private IQueryable<Moment> Readable(int? viewerId) => db.Moments
+        .Where(moment => moment.Status == MomentStatus.Published || moment.AuthorId == viewerId);
 
     private async Task<Dictionary<int, int>> CommentCountsAsync(List<Moment> moments, CancellationToken cancellationToken) {
         if (moments.Count == 0) {
@@ -326,7 +373,8 @@ internal class MomentService(
             Title = moment.Title,
             Slug = moment.Slug,
             Excerpt = locked ? "这段回忆已上锁，输入密码后才能查看" : moment.Summary ?? string.Empty,
-            CoverUrl = locked ? string.Empty : moment.CoverUrl ?? string.Empty,
+            CoverUrl = locked || (SynologyPictures.IsPhoto(moment.CoverUrl) && !SynologyPictures.CanView(moment, viewer))
+                ? string.Empty : moment.CoverUrl ?? string.Empty,
             Mood = Fallback(moment.Mood, "日常"),
             Location = moment.Location ?? string.Empty,
             MomentDate = localDate,

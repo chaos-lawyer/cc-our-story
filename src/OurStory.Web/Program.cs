@@ -4,7 +4,7 @@
 
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.DataProtection;
-using Microsoft.AspNetCore.HttpOverrides;
+using OurStory.Web.Infrastructure.Backups;
 using Microsoft.AspNetCore.StaticFiles;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.FileProviders;
@@ -15,10 +15,12 @@ using OurStory.Services;
 using OurStory.Services.Storage;
 using OurStory.Web.Api;
 using OurStory.Web.Infrastructure;
+using OurStory.Web.Synology;
 using System.Text.Encodings.Web;
 using System.Text.Unicode;
 
 // 维护命令与 Web 应用共用配置和依赖注入，执行完成后直接退出，不启动端口监听。
+if (args.FirstOrDefault() == "--verify-backup") return await BackupCommands.RunAsync(args);
 var maintenance = MaintenanceCommand.Parse(args);
 
 var builder = WebApplication.CreateBuilder(MaintenanceCommand.StripFrom(args));
@@ -44,10 +46,20 @@ if (lanUrl is not null) {
 
 builder.Services.AddOurStory(store, loaded.Configuration, store.DataDirectory);
 
+builder.Services.AddSingleton(_ => new PrivatePhotoCache(PrivatePhotoCache.Capacity(builder.Configuration)));
+builder.Services.AddSiteAccess(builder.Configuration);
+builder.Services.AddScoped<EditorDrafts>();
+builder.Services.AddScoped<MemoryBook>();
+builder.Services.AddScoped<MemoryLocations>();
+
 // 持久化数据保护密钥，确保容器重启后登录状态与解锁记录保持有效。
 builder.Services.AddDataProtection()
     .PersistKeysToFileSystem(new DirectoryInfo(Path.Combine(store.DataDirectory, "keys")))
     .SetApplicationName("CC.OurStory");
+
+// 数据保护服务先初始化密钥环，再允许首次日常备份扫描 keys 目录。
+builder.Services.AddSiteBackups(builder.Configuration["OURSTORY_BACKUP_DIR"]);
+builder.Services.AddSynology(new SynologyOptions(builder.Configuration["OURSTORY_SYNOLOGY_URL"]));
 
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(options => {
@@ -60,6 +72,7 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
         options.AccessDeniedPath = "/login";
         options.ExpireTimeSpan = TimeSpan.FromDays(30);
         options.SlidingExpiration = true;
+        options.Events.OnValidatePrincipal = SiteAccess.ValidateAsync;
     });
 
 builder.Services.AddAuthorization();
@@ -67,6 +80,7 @@ builder.Services.AddAuthorization();
 builder.Services.AddRazorPages(options => {
     // 后台区域统一要求登录；登录页位于前台区域，不受该规则影响。
     _ = options.Conventions.AuthorizeAreaFolder("Admin", "/");
+    _ = options.Conventions.AuthorizeFolder("/Memories");
 });
 
 builder.Services.Configure<RouteOptions>(options => options.LowercaseUrls = true);
@@ -79,6 +93,7 @@ builder.Services.AddSingleton<AssetVersionProvider>();
 builder.Services.AddSingleton<DailyVisitLedger>();
 builder.Services.AddSingleton<MediaUrls>();
 builder.Services.AddSingleton<ArticleMedia>();
+builder.Services.AddScoped<AccountAvatars>();
 builder.Services.AddScoped<HeartbeatTokenService>();
 builder.Services.AddScoped<VisitorIdentityAccessor>();
 builder.Services.AddScoped<MomentUnlockStore>();
@@ -91,16 +106,10 @@ builder.Services.AddHostedService<LlmAtmosphereWorker>();
 builder.Services.AddHostedService<LlmAtmosphereSweeper>();
 builder.Services.AddHostedService<CycleInsightWorker>();
 
-builder.Services.Configure<ForwardedHeadersOptions>(options => {
-    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
-    // 反向代理通常与应用位于同一主机，且网段不可预知，因此不限制代理来源。
-    options.KnownIPNetworks.Clear();
-    options.KnownProxies.Clear();
-});
-
 var app = builder.Build();
 
 app.LogConfigurationSource(loaded);
+if (maintenance?.Action != MaintenanceAction.Help) await app.BackupBeforeMigrationAsync();
 
 if (maintenance is not null) {
     return await app.ExecuteAsync(maintenance);
@@ -121,6 +130,12 @@ contentTypes.Mappings[".webmanifest"] = "application/manifest+json";
 
 app.UseStaticFiles(new StaticFileOptions { ContentTypeProvider = contentTypes });
 
+app.UseSynology();
+app.UseRouting();
+app.UseRateLimiter();
+app.UseAuthentication();
+app.Use(SiteAccess.GateAsync);
+
 // 附件存放在数据目录中，使应用发布覆盖不会影响用户数据。
 var uploadsRoot = app.Services.GetRequiredService<StoragePaths>().UploadsRoot;
 app.UseStaticFiles(new StaticFileOptions {
@@ -129,18 +144,25 @@ app.UseStaticFiles(new StaticFileOptions {
     ServeUnknownFileTypes = false
 });
 
-app.UseRouting();
-app.UseAuthentication();
 app.UseAuthorization();
 app.UseDailyVisitReward();
 app.MapRazorPages();
 app.MapHeartbeatEndpoints();
 app.MapMediaEndpoints();
+app.MapGet("/avatars/{role}/{id:guid}.webp", async (
+    string role, Guid id, HttpContext context, AccountAvatars avatars, CancellationToken ct) => {
+    context.Response.Headers.CacheControl = "private, no-store";
+    context.Response.Headers.XContentTypeOptions = "nosniff";
+    var image = await avatars.ReadAsync(role, id, ct);
+    return image is null ? Results.NotFound() : Results.File(image, "image/webp");
+});
 app.MapPushEndpoints();
 app.MapAtmosphereEndpoints();
 app.MapCycleInsightEndpoints();
 
-// 存活探针供容器与反向代理判断站点状态，仅检查数据库连接，
+app.MapGet("/livez", () => Results.Text("ok"));
+
+// 就绪探针供容器与反向代理判断站点状态，仅检查数据库连接，
 // 不查询业务数据或渲染页面。
 app.MapGet("/healthz", async (OurStoryDbContext db, CancellationToken cancellationToken) =>
     await db.Database.CanConnectAsync(cancellationToken)

@@ -19,6 +19,7 @@ button, a { font: inherit }
 a { text-decoration: none; color: inherit }
 button { color: inherit; border: 0; background: none }
 img { max-width: 100%; display: block }
+img[data-photo-src]:not([src]) { visibility: hidden }
 ::selection { background: var(--pink); color: #fff }
 
 :focus-visible {
@@ -315,6 +316,11 @@ p > .article-figure-frame { display: inline-block; width: auto; max-width: 100%;
 
 :root.has-js .article-figure-frame.is-failed:after { content: "这张图没能加载出来" }
 
+:root.has-js .article-figure-frame.is-failed[data-full^="/private/photos/"]:after {
+    content: "群晖照片暂不可用，请作者检查账号登录状态和相册权限";
+    padding: 12px;
+}
+
 /* 图片查看器的样式在 lightbox.css 里，前台和后台各自引一份 */
 
 .will-reveal {
@@ -391,4 +397,26 @@ p > .article-figure-frame { display: inline-block; width: auto; max-width: 100%;
 
     /* 骨架不扫光，留一块素色占位就够了 */
     :root.has-js [data-cover]:before { background: var(--surface-muted); animation: none !important }
+}
+
+/* 登录后的回忆入口与日历、首页共用的日记卡片 */
+.mem-story-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,304px),1fr)); gap: 14px }
+.mem-story { display: flex; align-items: center; gap: 14px; background: var(--surface); padding: 12px; border-radius: 18px; border: 1px solid var(--line); overflow: hidden }
+.mem-story:hover { box-shadow: var(--shadow-sm) }
+.mem-story-pic { width: 80px; height: 80px; flex: none; border-radius: 13px; overflow: hidden; background: var(--pink-soft); color: var(--pink-dark); display: grid; place-items: center }
+.mem-story-pic img { width: 100%; height: 100%; object-fit: cover; min-height: 0 }
+.mem-story-pic .icon { font-size: 24px }
+.mem-story > span:nth-child(2) { min-width: 0 }
+.mem-story small { font-size: 12px; color: var(--muted); line-height: 1.6 }
+.mem-story strong, .mem-story small { display: block; white-space: nowrap; text-overflow: ellipsis; overflow: hidden }
+.mem-story strong { margin: 3px 0; font: 600 17px/1.5 var(--serif) }
+.mem-story > .icon { color: var(--pink-dark); margin-left: auto; flex: none }
+@media (max-width: 1140px) {
+    .site-nav nav.with-memories a { padding-inline: 11px }
+}
+@media (max-width: 1040px) {
+    .site-nav nav.with-memories a span { display: none }
+}
+@media (max-width: 560px) {
+    .site-nav nav.with-memories a { padding-inline: clamp(4px, calc(7vw - 19px), 10px) }
 }

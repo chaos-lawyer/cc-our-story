@@ -149,7 +149,8 @@ body.modal-open { overflow: hidden }
 .lightbox-slide.is-ready .lightbox-frame,
 .lightbox-slide.is-full .lightbox-frame { background: transparent }
 
-.lightbox-frame img {
+.lightbox-frame img,
+.lightbox-frame canvas {
     position: absolute;
     inset: 0;
     width: 100%;
@@ -184,6 +185,7 @@ body.modal-open { overflow: hidden }
 }
 
 .lightbox-hint[hidden] { display: none }
+.lightbox-hint.is-fallback .lightbox-dot { display: none }
 
 .lightbox-dot {
     width: 12px;

@@ -1,0 +1,73 @@
+@using System.Globalization
+@model IReadOnlyList<OurStory.Web.Infrastructure.MemoryPlace>
+@inject AssetVersionProvider Assets
+@{
+    var places = Model.Where(p => p.Latitude is >= -90 and <= 90 && p.Longitude is >= -180 and <= 180 && Url.IsLocalUrl(p.Url))
+        .OrderByDescending(p => p.Date)
+        .GroupBy(p => (p.Latitude, p.Longitude))
+        .ToList();
+}
+<link rel="stylesheet" href="@Assets.Url("assets/memory-map.css")">
+@if (places.Count == 0)
+{
+    <section class="memory-map-empty">
+        @Icon("map-pin")
+        <h2>还没有标记的地点</h2>
+        <p>经作者允许，已发布日记中带定位的群晖照片会在这里留下足迹。</p>
+    </section>
+}
+else
+{
+    <section class="memory-map" data-memory-map data-base-map="@Assets.Url("assets/maps/earth.json")" aria-label="回忆地点">
+        <div class="mm-frame" hidden>
+            <canvas tabindex="0" role="group" aria-label="离线地图，可用方向键移动，加减键缩放，Home 键查看全部"></canvas>
+            <div class="mm-pins"></div>
+            <div class="mm-zoom">
+                <button type="button" data-zoom="in" aria-label="放大地图" title="放大">@Icon("plus")</button>
+                <button type="button" data-zoom="out" aria-label="缩小地图" title="缩小">
+                    <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14" /></svg>
+                </button>
+            </div>
+            <button type="button" class="mm-fit" data-fit title="查看全部地点">
+                <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5" /><circle cx="12" cy="12" r="2" /></svg>
+                全景
+            </button>
+            <div class="mm-selection" hidden></div>
+            <template>
+                <button type="button" class="mm-pin">@Icon("heart")</button>
+            </template>
+        </div>
+        <aside class="mm-panel" aria-label="地点列表">
+            <header>
+                <h2 aria-live="polite">去过的地方 <small>@places.Count 处</small></h2>
+                <button type="button" data-fit hidden>显示全部</button>
+            </header>
+            <ol>
+            @for (var i = 0; i < places.Count; i++)
+            {
+                var place = places[i];
+                var label = place.Select(p => p.Label).FirstOrDefault(s => !string.IsNullOrWhiteSpace(s)) ?? $"地图标记 {i + 1}";
+                <li data-lat="@place.Key.Latitude.ToString(CultureInfo.InvariantCulture)" data-lon="@place.Key.Longitude.ToString(CultureInfo.InvariantCulture)">
+                    <div class="mm-place">
+                        <button type="button" disabled aria-label="在地图上查看@(label)">@Icon("map-pin")<strong>@label</strong></button>
+                        <small>@place.Sum(p => p.PhotoCount) 张照片</small>
+                    </div>
+                    @foreach (var entry in place.DistinctBy(p => p.MomentId))
+                    {
+                        <a href="@entry.Url">
+                            <time datetime="@entry.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)">@entry.Date.ToString("yyyy.MM.dd", CultureInfo.InvariantCulture)</time>
+                            <span>@entry.Title</span>
+                            @Icon("chevron-right")
+                        </a>
+                    }
+                </li>
+            }
+            </ol>
+        </aside>
+        <footer>
+            <span class="mm-note" role="status">地点来自已授权的照片。底图仅供参考。</span>
+            <span>离线底图 · Natural Earth</span>
+        </footer>
+    </section>
+    <script src="@Assets.Url("assets/memory-map.js")" defer></script>
+}

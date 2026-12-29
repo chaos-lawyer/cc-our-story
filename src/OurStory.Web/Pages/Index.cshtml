@@ -27,6 +27,7 @@
 <main id="main">
     <section class="home-hero">
         <div class="hero-content">
+            <partial name="_PhotoStatus" />
             <p class="kicker"><i></i> WELCOME TO OUR LITTLE WORLD <i></i></p>
             <h1>两个人的<span>小宇宙</span></h1>
             <p class="subtitle">@site.HomeSentence</p>
@@ -130,6 +131,25 @@
             }
         </div>
 
+        @if (Model.Memories.Count > 0)
+        {
+            <section class="recent-moments" aria-labelledby="on-this-day">
+                <div class="section-title">
+                    <div>
+                        <p>ON THIS DAY</p>
+                        <h2 id="on-this-day">那年今日</h2>
+                    </div>
+                    <a class="section-more" href="/memories/today">往年的今天 @Icon("arrow-right")</a>
+                </div>
+                <div class="mem-story-grid">
+                    @foreach (var entry in Model.Memories.Take(3))
+                    {
+                        <partial name="_MemoryStory" model="entry" />
+                    }
+                </div>
+            </section>
+        }
+
         @if (Model.LatestMoments.Count > 0)
         {
             <section class="recent-moments" aria-labelledby="recent-moments-title">
@@ -148,7 +168,7 @@
                             <span class="recent-cover"@(moment.CoverUrl.Length > 0 ? Html.Raw(" data-cover") : null)>
                                 @if (moment.CoverUrl.Length > 0)
                                 {
-                                    <img src="@Media.Cover(moment.CoverUrl)" alt="@moment.Title" loading="lazy" decoding="async">
+                                    <partial name="_MomentCover" model="moment" />
                                 }
                                 else
                                 {

@@ -2,7 +2,7 @@
  * 图片查看器。
  *
  * 支持跟手滑动与渐进加载：滑动时预加载前后压缩图，当前图片优先展示缩略图，
- * 原图后台加载并解码后无感替换，避免闪烁、白屏和布局跳动。
+ * 群晖原图只加载当前所选的一张，解码后再替换预览。
  *
  * 图片尺寸通过 data-width/data-height 提前占位，防止加载过程中页面抖动。
  *
@@ -46,6 +46,16 @@
 
   const icon = (name) => '<svg class="icon" aria-hidden="true"><use href="#i-' + name + '"></use></svg>';
 
+  const photoPath = (url) => {
+    if (!url) return '';
+    try {
+      const parsed = new URL(url, document.baseURI);
+      return parsed.origin === location.origin && /^\/private\/photos\//i.test(parsed.pathname) ? parsed.pathname : '';
+    } catch {
+      return '';
+    }
+  };
+
   /* ---- 建结构 ---- */
 
   const build = () => {
@@ -71,7 +81,7 @@
       '<div class="lightbox-track" data-track></div>' +
       '</div>' +
       '<p class="lightbox-caption" data-caption></p>' +
-      '<span class="lightbox-hint" data-hint hidden aria-live="polite"><i class="lightbox-dot" aria-hidden="true"></i>高清加载中</span>';
+      '<span class="lightbox-hint" data-hint hidden aria-live="polite"><i class="lightbox-dot" aria-hidden="true"></i><span data-status></span></span>';
 
     document.body.append(node);
 
@@ -80,6 +90,7 @@
       track: node.querySelector('[data-track]'),
       caption: node.querySelector('[data-caption]'),
       hint: node.querySelector('[data-hint]'),
+      status: node.querySelector('[data-status]'),
       count: node.querySelector('.lightbox-count'),
       prev: node.querySelector('[data-act="prev"]'),
       next: node.querySelector('[data-act="next"]')
@@ -118,7 +129,7 @@
     item.frame = frame;                     // fit() 要用，得先挂上
     if (item.ratio) frame.style.setProperty('--lightbox-ratio', item.ratio);
 
-    const preview = document.createElement('img');
+    const preview = document.createElement(item.pageImage ? 'canvas' : 'img');
     preview.className = 'lightbox-preview';
     preview.decoding = 'async';
     preview.draggable = false;
@@ -138,7 +149,12 @@
 
     preview.addEventListener('load', () => {
       slide.classList.add('is-ready');
-      fit(item, preview.naturalWidth, preview.naturalHeight);
+      if (!item.fullDone) fit(item, preview.naturalWidth, preview.naturalHeight);
+      if (item.synology && item.fullFailed) showFallback(item);
+    });
+    preview.addEventListener('error', () => {
+      item.previewFailed = true;
+      if (item.synology && item.fullFailed) showFallback(item);
     });
 
     frame.append(preview, full, note);
@@ -153,15 +169,66 @@
 
   /* ---- 加载：压缩图先顶上，原图后台读好再换 ---- */
 
+  // 群晖响应禁止缓存。直接使用页面上已经加载的预览像素，另设 img.src 会重复请求。
+  const drawPreview = (item) => {
+    const source = item.pageImage;
+    const canvas = item.previewNode;
+    // 未进入视口的相邻图也通过同一队列请求，避免重复下载正文预览。
+    if (source.dataset.photoSrc && window.ccPhotoLoader) {
+      item.releasePreview = window.ccPhotoLoader.hold(source);
+    } else {
+      source.loading = 'eager';
+      if (source.dataset.photoSrc && !source.hasAttribute('src')) source.src = source.dataset.photoSrc;
+    }
+    const render = () => {
+      if (!item.previewStarted || !item.slide.isConnected || !source.hasAttribute('src')) return;
+      item.stopWaiting?.();
+      const width = source.naturalWidth;
+      const height = source.naturalHeight;
+      const context = canvas.getContext('2d');
+      if (context && width && height) {
+        const scale = Math.min(1, 1600 / Math.max(width, height));
+        canvas.width = Math.max(1, Math.round(width * scale));
+        canvas.height = Math.max(1, Math.round(height * scale));
+        context.drawImage(source, 0, 0, canvas.width, canvas.height);
+        item.slide.classList.add('is-ready');
+        if (!item.fullDone) fit(item, width, height);
+      } else item.previewFailed = true;
+      if (item.fullFailed) showFallback(item);
+    };
+
+    if (source.hasAttribute('src') && source.complete) render();
+    else {
+      source.addEventListener('load', render);
+      source.addEventListener('error', render);
+      item.stopWaiting = () => {
+        source.removeEventListener('load', render);
+        source.removeEventListener('error', render);
+        item.stopWaiting = null;
+      };
+    }
+  };
+
   const ensurePreview = (item) => {
     if (!item || item.previewStarted || !item.previewUrl) return;
 
     item.previewStarted = true;
-    item.previewNode.src = item.previewUrl;
+    item.previewFailed = false;
+    if (item.pageImage) drawPreview(item);
+    else item.previewNode.src = item.previewUrl;
+  };
+
+  const showFallback = (item) => {
+    // 原图太大、浏览器不支持或群晖暂时离线时，不挡住仍然可看的预览图。
+    const failed = !item.synology || !item.previewUrl || item.previewFailed;
+    item.slide.classList.toggle('is-failed', failed);
+    item.note.hidden = !failed;
+    if (items[current] === item) hint();
   };
 
   const ensureFull = (item, then) => {
     if (!item) return;
+    if (item.synology && (item !== items[current] || item.fullFailed)) return;
 
     if (item.fullDone) {
       if (then) then();
@@ -174,40 +241,50 @@
 
     const loader = new Image();
     item.loader = loader;
+    item.fullFailed = false;
+    item.note.hidden = true;
+    item.slide.classList.remove('is-failed');
+    loader.className = 'lightbox-full';
+    loader.draggable = false;
+    loader.alt = item.alt;
     loader.decoding = 'async';
+    // 直接加载最终展示的节点。解码后只改可见性，不再给另一个 img 重设原图地址。
+    item.fullNode.replaceWith(loader);
+    item.fullNode = loader;
+
+    const fail = () => {
+      if (item.loader !== loader) return;
+      drop(item);
+      item.fullFailed = true;
+      showFallback(item);
+    };
 
     const swap = () => {
       // 解码这段时间里被 drop 撤掉了（已经翻远了），那就到此为止
-      if (item.loader !== loader) return;
+      if (item.loader !== loader || (item.synology && items[current] !== item)) return;
 
       const next = item.then;
 
+      loader.onload = loader.onerror = null;
       item.loader = null;
       item.then = null;
       item.fullDone = true;
 
       // 压缩图还没到就先按原图的尺寸把框摆正，别让它顶着默认比例露底色
       fit(item, loader.naturalWidth, loader.naturalHeight);
-      item.fullNode.src = item.fullUrl;
       item.slide.classList.add('is-full');
 
-      hint();
+      if (items[current] === item) hint();
       if (next) next();
     };
 
     loader.onload = () => {
       // 先在后台把它解好码再挂上去，避免边解边画，出现半张图
-      if (loader.decode) loader.decode().then(swap, swap);
+      if (loader.decode) loader.decode().then(swap, item.synology ? fail : swap);
       else swap();
     };
 
-    loader.onerror = () => {
-      item.loader = null;
-      item.then = null;
-      item.slide.classList.add('is-failed');
-      item.note.hidden = false;
-      hint();
-    };
+    loader.onerror = fail;
 
     loader.src = item.fullUrl;
   };
@@ -217,7 +294,7 @@
 
     item.loader.onload = null;
     item.loader.onerror = null;
-    item.loader.src = '';
+    item.loader.removeAttribute('src');
     item.loader = null;
     item.then = null;
   };
@@ -227,7 +304,7 @@
    *
    * 一张 4000×3000 的原图解开就是几十兆，一路翻过去全留着，
    * 手机上迟早被系统收掉整个页面。摘掉之后压缩图重新露出来，
-   * 翻回去时再从浏览器缓存里取，不会再走一趟网络。
+   * 普通图片可从浏览器缓存里取，群晖原图只在重新选中后按需请求。
    */
   const unloadFull = (item) => {
     if (!item || !item.fullDone) return;
@@ -241,7 +318,13 @@
     if (!item || !item.previewStarted) return;
 
     item.previewStarted = false;
-    item.previewNode.removeAttribute('src');
+    if (item.pageImage) {
+      item.stopWaiting?.();
+      item.releasePreview?.();
+      item.releasePreview = null;
+      item.previewNode.width = 0;
+    }
+    else item.previewNode.removeAttribute('src');
     item.slide.classList.remove('is-ready');
   };
 
@@ -263,8 +346,8 @@
     else window.setTimeout(run, 300);
   };
 
-  const neighbours = () => {
-    if (thrifty()) return;
+  const neighbours = (item) => {
+    if (items[current] !== item || item.synology || thrifty()) return;
     ensureFull(items[current - 1]);
     ensureFull(items[current + 1]);
   };
@@ -273,8 +356,7 @@
    * 停下来之后再安排加载：滑动的那几帧不动网络，也不动 DOM。
    *
    * 当前这张读原图，前后几张先把压缩图备好；
-   * 等当前这张读完了，空闲时再顺手把左右两张的原图也拉上，
-   * 于是接着翻的时候多半已经是现成的高清图了。
+   * 普通图片在空闲时预取相邻原图，群晖图片只预备相邻预览。
    */
   const settle = () => {
     for (let step = -NEAR; step <= NEAR; step++) {
@@ -288,13 +370,13 @@
 
       drop(item);
       unloadFull(item);
-      if (away > NEAR + 1) unloadPreview(item);
+      if (away > NEAR) unloadPreview(item);
     });
 
     // 当前这张读完了，空闲时再顺手把左右两张也拉上；中途翻走了就不管了
     const item = items[current];
     ensureFull(item, () => {
-      if (items[current] === item) idle(neighbours);
+      if (items[current] === item && !item.synology) idle(() => neighbours(item));
     });
   };
 
@@ -390,14 +472,16 @@
    */
   const hint = () => {
     const item = items[current];
-    const waiting = Boolean(item) && !item.fullDone && !item.slide.classList.contains('is-failed');
+    const waiting = Boolean(item) && !item.fullDone && !item.fullFailed;
 
     window.clearTimeout(hintTimer);
+    parts.hint.hidden = true;
+    const fallback = item && item.synology && item.fullFailed && item.slide.classList.contains('is-ready');
+    parts.status.textContent = fallback ? '原图暂不可用，已显示预览图' : '高清加载中';
+    parts.hint.classList.toggle('is-fallback', Boolean(fallback));
 
-    if (!waiting) {
-      parts.hint.hidden = true;
-      return;
-    }
+    if (fallback) parts.hint.hidden = false;
+    if (!waiting) return;
 
     hintTimer = window.setTimeout(() => {
       parts.hint.hidden = false;
@@ -420,7 +504,10 @@
   const goTo = (index, animate) => {
     const target = Math.min(items.length - 1, Math.max(0, index));
 
-    if (target !== current) resetZoom();
+    if (target !== current) {
+      if (items[current].synology) drop(items[current]);
+      resetZoom();
+    }
     current = target;
     dragX = 0;
     dragY = 0;
@@ -451,6 +538,7 @@
 
     // 还在半路的请求一律撤掉，节点也清空，别留着一堆原图占内存
     items.forEach(drop);
+    items.forEach(unloadPreview);
     parts.track.textContent = '';
     items = [];
 
@@ -466,14 +554,24 @@
     lastFocused = document.activeElement;
 
     items.forEach(drop);
+    items.forEach(unloadPreview);
     parts.track.textContent = '';
-    items = usable.map((item) => ({
-      fullUrl: item.full || item.preview,
-      previewUrl: item.preview || '',
-      alt: item.alt || '',
-      caption: item.caption || '',
-      ratio: item.ratio || ''
-    }));
+    items = usable.map((item) => {
+      const fullUrl = item.full || item.preview;
+      const original = photoPath(fullUrl);
+      const preview = photoPath(item.preview);
+      const isOriginal = preview && (preview === original || /\/original\/?$/i.test(preview));
+      const previewUrl = isOriginal ? '' : item.preview || '';
+      return {
+        fullUrl,
+        previewUrl,
+        synology: Boolean(original),
+        pageImage: original && previewUrl ? item.pageImage : null,
+        alt: item.alt || '',
+        caption: item.caption || '',
+        ratio: item.ratio || ''
+      };
+    });
 
     const batch = document.createDocumentFragment();
     items.forEach((item) => batch.append(makeSlide(item)));
@@ -801,7 +899,7 @@
 
     // 页面上这张就是查看器要用的那张压缩图时，它报的尺寸才作数；
     // 后台图片库列的是裁过的封面，比例和原图对不上，宁可不写
-    if ((image.currentSrc || image.src) !== preview) return '';
+    if ((image.currentSrc || image.src || image.dataset.photoSrc) !== preview) return '';
 
     const marked = Number(image.getAttribute('width'));
     const markedHeight = Number(image.getAttribute('height'));
@@ -812,11 +910,14 @@
 
   const read = (trigger) => {
     const image = trigger.querySelector('img');
-    const preview = trigger.dataset.preview || (image ? image.currentSrc || image.src : '');
+    const source = image ? image.currentSrc || image.src || image.dataset.photoSrc || '' : '';
+    const preview = trigger.dataset.preview || source;
+    const samePhoto = source === preview || (photoPath(source) && photoPath(source) === photoPath(preview));
 
     return {
       full: trigger.dataset.full || preview,
       preview: preview,
+      pageImage: samePhoto ? image : null,
       alt: trigger.dataset.alt || (image ? image.alt : ''),
       caption: trigger.dataset.caption || '',
       ratio: ratioOf(trigger, image, preview)

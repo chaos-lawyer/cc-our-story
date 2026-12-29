@@ -125,7 +125,7 @@ public class DetailModel(
 
     private async Task<MomentDetail?> LoadAsync(string slug, CancellationToken cancellationToken) {
         Site = await settingsService.GetAsync(cancellationToken);
-        var viewer = new MomentViewer(User.IsOwner(), unlockStore.UnlockedIds());
+        var viewer = new MomentViewer(User.IsOwner(), unlockStore.UnlockedIds(), User.UserId());
         return await moments.GetDetailAsync(slug, viewer, cancellationToken);
     }
 
@@ -137,7 +137,7 @@ public class DetailModel(
         // 上锁没解开时连留言都不显示，否则等于从留言里泄露了内容
         var nodes = detail.IsLocked
             ? []
-            : await comments.GetTreeAsync(detail.Id, cancellationToken);
+            : await comments.GetTreeAsync(detail.Id, cancellationToken, viewerId: User.UserId());
 
         return new CommentsViewModel {
             Slug = detail.Slug,

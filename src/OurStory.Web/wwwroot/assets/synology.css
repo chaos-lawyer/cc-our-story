@@ -1,0 +1,93 @@
+/* 账号绑定与选图窗口沿用后台配色。 */
+#synology [hidden], #synology-picker [hidden] { display: none }
+#synology .field-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 225px), 1fr)); row-gap: 0 }
+#synology .admin-panel-hint, .synology-status { color: var(--muted); font-size: 13px }
+#synology .field input { font-size: 16px }
+#synology .synology-status, #synology [data-account-impact] { margin: 12px 0; overflow-wrap: anywhere }
+#synology input:read-only { background: var(--surface-soft) }
+#synology { margin-top: 22px; scroll-margin: 20px }
+.markdown-composer-foot:has([data-synology-open]) { flex-flow: row wrap; gap: 9px }
+.markdown-composer-foot .btn { padding: 10px 13px; background: var(--pink-softer); color: var(--pink-dark); border: 1px solid var(--pink-soft); font: 12px/1.7 var(--sans) }
+.markdown-composer-foot .btn:hover { border-color: var(--pink) }
+[data-picker-upload] { max-width: 520px; margin: 0 auto 20px; text-align: left }
+[data-picker-upload] h3 { font: 18px var(--serif) }
+[data-picker-upload] p { margin: 8px 0 16px; color: var(--muted); font-size: 13px }
+[data-picker-upload] .btn, .upload-album .btn { margin: 0 }
+.field > .synology-file { display: flex; align-items: center; justify-content: center; gap: 8px; position: relative; padding: 12px; background: var(--surface-soft); color: var(--ink); font-size: 13px; border: 1px dashed var(--line-strong); border-radius: 12px }
+.synology-file:hover, .synology-file:focus-within { color: var(--pink-dark); border-color: var(--pink) }
+.synology-file input { position: absolute; inset: 0; height: 100%; opacity: 0 }
+.upload-album { margin: 0 0 14px; text-align: left }
+.upload-album .field { margin-bottom: 5px }
+.upload-album small { display: block; font-size: 12px; color: var(--muted) }
+.upload-album select { overflow: hidden; text-overflow: ellipsis }
+.synology-queue { list-style: none; padding: 0; margin: 0 }
+.synology-queue li { display: flex; gap: 12px; align-items: center; border-top: 1px solid var(--line); padding: 10px 0 }
+.synology-queue li > div { flex: 1; min-width: 0 }
+.synology-queue strong, .synology-queue small { display: block; overflow-wrap: anywhere; font-size: 13px }
+.synology-queue small { color: var(--muted); font-size: 12px }
+.synology-queue .is-error small { color: var(--danger) }
+.synology-queue progress { display: block; margin-top: 5px; width: 100%; height: 6px; accent-color: var(--pink-dark) }
+.synology-queue .synology-photo { width: 56px; flex: none }
+
+#synology-picker {
+    width: min(780px, calc(100% - 32px));
+    height: min(740px, 88vh);
+    height: min(740px, 88dvh);
+    padding: 0;
+    border: 1px solid var(--line);
+    border-radius: 22px;
+    background: var(--surface);
+    color: var(--ink);
+    box-shadow: var(--shadow-lg);
+    --gutter: 22px;
+}
+#synology-picker[open] { display: flex; flex-direction: column }
+#synology-picker::backdrop { background: var(--scrim) }
+#synology-picker button:focus-visible, [data-synology-open]:focus-visible { outline: 2px solid var(--pink-dark); outline-offset: 2px }
+.synology-head, .synology-actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 16px var(--gutter); flex: none }
+.synology-head { padding-bottom: 4px }
+.synology-head h2 { display: flex; align-items: center; gap: 10px; font: 400 20px var(--serif) }
+.synology-head h2 .icon, .synology-album .icon:first-child { color: var(--pink-dark) }
+.synology-head button { padding: 9px; font-size: 16px }
+#picker-privacy { margin: 0 var(--gutter) 14px; color: var(--muted); font-size: 12px }
+.synology-tabs { display: flex; flex: none; gap: 4px; padding: 4px; margin: 0 var(--gutter); border-radius: 13px; background: var(--surface-muted) }
+.synology-tabs button, .synology-back, .synology-album, .synology-photo { border: none; background: transparent; color: inherit; font: inherit; cursor: pointer }
+.synology-tabs button { flex: 1; padding: 7px 2px; border-radius: 10px; font-size: 13px }
+.synology-tabs button[aria-pressed="true"] { background: var(--surface); box-shadow: var(--shadow-sm); color: var(--pink-dark) }
+.synology-dates { display: flex; flex: none; gap: 6px; align-items: center; justify-content: center; margin: 12px var(--gutter) 0 }
+.synology-dates button, .synology-dates input { height: 36px; padding: 0 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--ink); cursor: pointer; font: 13px var(--sans) }
+.synology-dates input { min-width: 0; max-width: 175px; font-size: 16px }
+.synology-dates button { display: inline-flex; align-items: center; flex: none; justify-content: center; min-width: 36px }
+.synology-dates button:hover, .synology-dates button[aria-pressed="true"] { background: var(--pink-softer); color: var(--pink-dark); border-color: var(--pink) }
+.synology-dates:has([aria-pressed="true"]) input { color: var(--muted) }
+.synology-back, .synology-album { display: flex; align-items: center; gap: 10px; text-align: left }
+.synology-back { flex: none; margin: 12px var(--gutter) 0; padding: 0; color: var(--pink-dark); font-size: 13px; white-space: nowrap }
+.synology-back span { padding-left: 14px; border-left: 1px solid var(--line); color: var(--ink) }
+.synology-back span, .synology-album span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.synology-scroll { flex: 1; min-height: 120px; overflow: auto; overscroll-behavior: contain; padding: 18px var(--gutter); text-align: center }
+.synology-scroll > .btn { margin: 12px 4px 0 }
+.synology-scroll .synology-status:not(:empty) { padding: 20px 0 4px; color: var(--ink) }
+.synology-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 9px }
+.synology-grid.is-albums { grid-template-columns: repeat(auto-fit, minmax(min(100%, 275px), 1fr)) }
+.synology-album { min-width: 0; padding: 14px; border: 1px solid var(--line); border-radius: 14px }
+.synology-album small { flex: none; margin-left: auto; color: var(--muted) }
+.synology-album:hover { background: var(--surface-soft); border-color: var(--pink) }
+.synology-photo { position: relative; min-width: 0; overflow: hidden; padding: 0; border-radius: 12px; aspect-ratio: 1; background: var(--surface-muted) }
+.synology-photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover }
+.synology-failed { display: inline-flex; flex-direction: column; align-items: center; gap: 5px; font-size: 12px; color: var(--muted) }
+.synology-number { position: absolute; top: 7px; right: 7px; width: 23px; height: 23px; border: 2px solid white; border-radius: 50%; box-shadow: 0 1px 4px #0003; background: #0003; color: var(--surface); font: 600 12px/19px var(--sans) }
+.synology-photo[aria-pressed="true"]::after { content: ""; position: absolute; inset: 0; border: 3px solid var(--pink); border-radius: inherit }
+.synology-photo[aria-pressed="true"] .synology-number { background: var(--pink-dark) }
+.synology-actions { border-top: 1px solid var(--line) }
+.synology-actions > div { margin-right: auto; font-size: 13px }
+.synology-actions [data-selection-clear] { background: none; border: 0; padding: 8px 4px; cursor: pointer; color: var(--pink-dark); font: inherit }
+.synology-actions .btn { min-height: 40px }
+@media (max-width: 600px) {
+    #synology-picker { width: 100%; max-width: 100%; height: 94dvh; max-height: 100dvh; margin: auto 0 0; border-radius: 20px 20px 0 0; --gutter: 14px }
+    .synology-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px }
+    .synology-dates { gap: 4px }
+    .synology-dates input { padding: 0 3px }
+    .synology-actions { gap: 6px; padding-bottom: calc(14px + env(safe-area-inset-bottom)) }
+    .synology-actions .btn { padding-inline: 10px }
+    .synology-actions > div { font-size: 12px }
+}

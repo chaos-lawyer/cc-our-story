@@ -1,0 +1,67 @@
+#avatar [hidden] { display: none }
+#avatar { scroll-margin: 20px }
+#avatar details { margin-top: 16px; padding-top: 13px; border-top: 1px solid var(--line) }
+#avatar summary { color: var(--muted); font-size: 13px; cursor: pointer }
+#avatar details form { margin-top: 15px }
+#avatar details .form-actions { margin-top: 0; padding-top: 0; border: 0; flex-wrap: wrap }
+#avatar details .btn { padding-inline: 11px }
+.avatar-row, .avatar-buttons, .avatar-scale { display: flex; align-items: center; gap: 12px }
+.avatar-current { position: relative; display: grid; place-items: center; width: 84px; height: 84px; flex: none; border-radius: 50%; background: var(--pink-softer); font-size: 32px; color: var(--pink-dark) }
+.avatar-current img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: inherit }
+.avatar-current img:not([src]), .avatar-current:has(img[src]) .icon { display: none }
+.avatar-buttons { margin-top: 10px; flex-wrap: wrap; gap: 8px }
+.avatar-row p, #avatar-cropper p, #avatar-cropper small { color: var(--muted); font-size: 13px; line-height: 1.65 }
+[data-avatar-status]:not(:empty) { margin-top: 12px; overflow-wrap: anywhere }
+#avatar-cropper {
+    width: min(450px, calc(100% - 24px));
+    max-width: 100%;
+    max-height: 94dvh;
+    overflow: auto;
+    overscroll-behavior: contain;
+    border: 1px solid var(--line);
+    border-radius: 22px;
+    padding: 22px;
+    background: var(--surface);
+    color: var(--ink);
+    text-align: center;
+    box-shadow: var(--shadow-lg);
+}
+#avatar-cropper::backdrop { background: var(--scrim) }
+#avatar-cropper h2 { font: 400 21px var(--serif); margin-bottom: 8px }
+#avatar-cropper canvas {
+    display: block;
+    margin: 18px auto;
+    width: min(290px, 95%, 36dvh);
+    height: auto;
+    border-radius: 50%;
+    background: var(--surface-muted);
+    box-shadow: 0 0 0 4px var(--surface), 0 0 0 5px var(--line), var(--shadow-sm);
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+}
+#avatar-cropper canvas:focus-visible { outline: 2px solid var(--pink-dark); outline-offset: 4px }
+#avatar-cropper canvas:active { cursor: grabbing }
+.avatar-scale { gap: 7px; margin-bottom: 15px }
+.avatar-scale button { padding: 10px; font-size: 17px }
+.avatar-scale input { flex: 1; min-width: 0; accent-color: var(--pink-dark) }
+#avatar-cropper .field-check { text-align: left; align-items: flex-start }
+#avatar-cropper .field-check input { flex: none; margin: 3px 0 0 }
+#avatar-cropper small { display: block; font-size: 12px }
+#avatar-cropper .form-actions { margin-top: 15px; padding-top: 15px }
+#avatar-cropper .form-actions button { flex: 1; justify-content: center; min-height: 41px }
+@media (max-width: 560px) {
+    .avatar-row { flex-direction: column; text-align: center }
+    .avatar-buttons { justify-content: center }
+    .avatar-buttons .btn { padding-inline: 10px }
+    #avatar-cropper { padding: 18px 14px }
+}
+@media (max-height: 730px) {
+    #avatar-cropper { padding-block: 13px }
+    #avatar-cropper h2 { font-size: 18px; margin-bottom: 3px }
+    #avatar-cropper canvas { margin-block: 12px }
+    #avatar-cropper:has([data-avatar-sync]:checked) canvas { width: clamp(120px, calc(94dvh - 396px), 255px) }
+    #avatar-cropper .field-check, #avatar-cropper .upload-album, .avatar-scale { margin-bottom: 8px }
+    #avatar-cropper p { font-size: 12px }
+    #avatar-cropper .form-actions { margin-top: 8px; padding-top: 8px }
+}

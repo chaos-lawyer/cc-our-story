@@ -1236,6 +1236,8 @@ h2 > .push-spinner[hidden] { display: none }
 .markdown-preview-pane p { margin: 0 0 1em }
 .markdown-preview-pane h1, .markdown-preview-pane h2, .markdown-preview-pane h3 { margin: 1.4em 0 .6em; color: var(--ink); line-height: 1.4 }
 .markdown-preview-pane img { display: block; max-width: 100%; height: auto; margin: 18px auto; border-radius: 14px }
+img[data-photo-src]:not([src]) { visibility: hidden }
+.markdown-preview-pane img[data-photo-src] { width: 100%; aspect-ratio: auto 3 / 2 }
 .markdown-preview-pane a { color: var(--pink-dark); border-bottom: 1px solid currentColor }
 .markdown-preview-pane blockquote { margin: 18px 0; padding: 3px 0 3px 17px; border-left: 3px solid var(--pink); color: var(--muted) }
 .markdown-preview-pane code { padding: 2px 6px; border-radius: 6px; background: var(--surface-muted); font: .86em ui-monospace, SFMono-Regular, Consolas, monospace }
@@ -1246,7 +1248,7 @@ h2 > .push-spinner[hidden] { display: none }
 .markdown-preview-empty { display: grid; min-height: 360px; place-items: center; color: var(--faint); text-align: center }
 
 .markdown-composer-foot { display: flex; align-items: center; gap: 12px; margin-top: 12px }
-.markdown-composer-foot .upload-drop { flex: none; margin: 0; padding: 10px 13px }
+.markdown-composer-foot:has(small:only-child:empty) { margin-top: 0 }
 .markdown-composer-foot > small { color: var(--faint); font-size: 11px }
 .markdown-cover-field { margin: 13px 0 0 }
 .markdown-hint { display: block; margin-top: 7px; color: var(--faint); font-size: 11px; line-height: 1.65 }
@@ -1254,69 +1256,6 @@ h2 > .push-spinner[hidden] { display: none }
 .editor-side .admin-panel { padding: 20px 22px }
 .anniversary-editor-layout .anniversary-options { grid-template-columns: 1fr }
 .editor-preview-link .btn { justify-content: center; width: 100% }
-
-.upload-drop {
-    display: flex;
-    align-items: center;
-    gap: 9px;
-    padding: 14px 16px;
-    border: 1px dashed var(--line-strong);
-    border-radius: 14px;
-    color: var(--muted);
-    font-size: 12px;
-    cursor: pointer;
-}
-
-.upload-drop:hover { border-color: var(--pink); color: var(--pink-dark) }
-.upload-drop input { display: none }
-
-/* 选中的文件：名字排成一行小标签，长名字截断，多出来的收成「等 N 张」 */
-.file-picked {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    margin: 9px 0 0;
-    padding: 0;
-    list-style: none;
-}
-
-.file-picked[hidden] { display: none }
-
-.file-picked li {
-    max-width: 210px;
-    overflow: hidden;
-    padding: 4px 10px;
-    border-radius: 999px;
-    background: var(--surface-muted);
-    color: var(--muted);
-    font-size: 11px;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.file-picked li.is-more { background: var(--pink-soft); color: var(--pink-dark) }
-
-/* 单批图片共用一条上传进度，完成后延迟收起。 */
-.upload-progress { margin-top: 13px }
-.upload-progress[hidden] { display: none }
-
-.upload-progress-track {
-    height: 6px;
-    overflow: hidden;
-    border-radius: 999px;
-    background: var(--surface-muted);
-}
-
-.upload-progress-track > span {
-    display: block;
-    width: 0;
-    height: 100%;
-    border-radius: inherit;
-    background: var(--pink-dark);
-    transition: width .18s ease;
-}
-
-.upload-progress-text { margin-top: 7px; color: var(--faint); font-size: 11px }
 
 /* 10.1 心意商城 ---------------------------------------------------------- */
 .heart-balance-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px }
@@ -1365,9 +1304,6 @@ h2 > .push-spinner[hidden] { display: none }
 .tag.is-pending { background: var(--card-gold); color: var(--ink) }
 .tag.is-used { background: var(--ink); color: var(--paper) }
 .tag.is-dead { background: var(--surface-muted); color: var(--faint) }
-
-.cover-picker > span { display: block; margin-bottom: 7px; color: var(--muted); font-size: 12px }
-.cover-picker .upload-drop { margin-top: 10px }
 
 .admin-moment-item.is-tappable { cursor: pointer }
 .admin-moment-item.is-tappable:hover { border-color: var(--pink); background: var(--surface) }
@@ -1983,3 +1919,9 @@ body.auth-page {
     /* 骨架屏不扫光，留一块素色占位就够了 */
     :root.has-js .media-thumb:before { background: var(--surface-muted); animation: none !important }
 }
+
+.site-privacy { margin-bottom: 22px }
+.site-privacy p, [data-check-result], [data-draft-state] { color: var(--muted); line-height: 1.7 }
+.site-privacy p { margin: 0 0 14px; font-size: 14px }
+[data-check-result] { margin: 12px 0 0 }
+[data-check-links]:empty { display: none }

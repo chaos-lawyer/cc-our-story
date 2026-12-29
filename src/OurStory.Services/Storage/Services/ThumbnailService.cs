@@ -4,10 +4,7 @@
 
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.Formats;
-using SixLabors.ImageSharp.Metadata.Profiles.Exif;
-using SixLabors.ImageSharp.Processing;
+using SkiaSharp;
 
 namespace OurStory.Services.Storage;
 
@@ -17,10 +14,6 @@ internal sealed class ThumbnailService(
     IMemoryCache cache,
     ILogger<ThumbnailService> logger) : IThumbnailService {
     private static readonly SemaphoreSlim Gate = new(1, 1);
-
-    private static readonly DecoderOptions Decoding = new() {
-        MaxFrames = 1
-    };
 
     public async Task<string?> EnsureAsync(string objectKey, ImageVariant? variant = null, CancellationToken cancellationToken = default) {
         var wanted = variant ?? ImageVariant.Cover;
@@ -45,33 +38,23 @@ internal sealed class ThumbnailService(
 
             _ = Directory.CreateDirectory(Path.GetDirectoryName(cached)!);
 
-            using var image = await Image.LoadAsync(Decoding, source, cancellationToken);
+            using var codec = SKCodec.Create(source);
+            using var encoded = codec is null ? null : Render(codec, wanted, cancellationToken);
+            if (encoded is null) {
+                return null;
+            }
 
-            image.Mutate(context => {
-                _ = context.AutoOrient();
-
-                if (wanted.Crop) {
-                    _ = context.Resize(new ResizeOptions {
-                        Size = new Size(wanted.Width, wanted.Height),
-                        Mode = ResizeMode.Crop
-                    });
-                    return;
-                }
-
-                // 只压过宽的那些，本来就窄的原样留着，别放大糊了
-                if (context.GetCurrentSize().Width > wanted.Width) {
-                    _ = context.Resize(wanted.Width, 0);
-                }
-            });
-
-            await image.SaveAsWebpAsync(cached, cancellationToken);
-            return cached;
-        } catch (Exception exception) when (
-            exception is ImageFormatException
-                or ImageProcessingException
-                or NotSupportedException
-                or IOException
-                or UnauthorizedAccessException) {
+            cancellationToken.ThrowIfCancellationRequested();
+            // 生成完再替换，避免并发请求读到还没写完的缓存。
+            var temporary = cached + $".{Guid.NewGuid():N}.tmp";
+            try {
+                await File.WriteAllBytesAsync(temporary, encoded.ToArray(), cancellationToken);
+                File.Move(temporary, cached, overwrite: true);
+                return cached;
+            } finally {
+                File.Delete(temporary);
+            }
+        } catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) {
             logger.LogWarning(exception, "生成派生图失败：{ObjectKey}", objectKey);
             return null;
         } finally {
@@ -79,33 +62,29 @@ internal sealed class ThumbnailService(
         }
     }
 
-    public async Task<ImageSize?> MeasureAsync(string objectKey, CancellationToken cancellationToken = default) {
+    public Task<ImageSize?> MeasureAsync(string objectKey, CancellationToken cancellationToken = default) {
         var source = SourcePath(objectKey);
         if (source is null) {
-            return null;
+            return Task.FromResult<ImageSize?>(null);
         }
 
         var key = SizeCacheKey(objectKey);
         var stamp = File.GetLastWriteTimeUtc(source).Ticks;
         if (cache.TryGetValue<CachedImageSize>(key, out var hit) && hit is not null && hit.Stamp == stamp) {
-            return hit.Size;
+            return Task.FromResult(hit.Size);
         }
 
+        cancellationToken.ThrowIfCancellationRequested();
         ImageSize? size = null;
-
         try {
-            var info = await Image.IdentifyAsync(source, cancellationToken);
-            size = Swapped(info) ? new ImageSize(info.Height, info.Width) : new ImageSize(info.Width, info.Height);
-        } catch (Exception exception) when (
-            exception is ImageFormatException
-                or NotSupportedException
-                or IOException
-                or UnauthorizedAccessException) {
+            using var codec = SKCodec.Create(source);
+            size = codec is null ? null : OrientedSize(codec);
+        } catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) {
             logger.LogWarning(exception, "读取图片尺寸失败：{ObjectKey}", objectKey);
         }
 
         _ = cache.Set(key, new CachedImageSize(stamp, size), TimeSpan.FromHours(12));
-        return size;
+        return Task.FromResult(size);
     }
 
     public async Task ClearAsync(string objectKey, CancellationToken cancellationToken = default) {
@@ -135,10 +114,66 @@ internal sealed class ThumbnailService(
         }
     }
 
-    private static bool Swapped(ImageInfo info) =>
-        info.Metadata.ExifProfile is { } exif
-            && exif.TryGetValue(ExifTag.Orientation, out var orientation)
-            && orientation.Value is 5 or 6 or 7 or 8;
+    private static bool Swapped(SKEncodedOrigin origin) =>
+        origin is SKEncodedOrigin.LeftTop or SKEncodedOrigin.RightTop or SKEncodedOrigin.RightBottom or SKEncodedOrigin.LeftBottom;
+
+    private static ImageSize OrientedSize(SKCodec codec) => Swapped(codec.EncodedOrigin)
+        ? new ImageSize(codec.Info.Height, codec.Info.Width)
+        : new ImageSize(codec.Info.Width, codec.Info.Height);
+
+    private static SKData? Render(SKCodec codec, ImageVariant variant, CancellationToken cancellationToken) {
+        var (width, height) = OrientedSize(codec);
+        var scale = variant.Crop
+            ? Math.Max((double)variant.Width / width, (double)variant.Height / height)
+            : Math.Min(1, (double)variant.Width / width);
+        var targetWidth = variant.Crop ? variant.Width : Math.Min(variant.Width, width);
+        var targetHeight = variant.Crop ? variant.Height : Math.Max(1, (int)Math.Round(height * scale));
+
+        // WebP 单边最长 16383 像素。优先使用解码器支持的缩小尺寸，限制单帧内存。
+        var size = codec.GetScaledDimensions((float)Math.Min(1, scale));
+        if (targetWidth > 16383 || targetHeight > 16383 || (long)size.Width * size.Height > 64 * 1024 * 1024) {
+            return null;
+        }
+
+        using var pixels = new SKBitmap();
+        if (!pixels.TryAllocPixels(new SKImageInfo(size.Width, size.Height))
+            || codec.GetPixels(pixels.Info, pixels.GetPixels()) != SKCodecResult.Success) {
+            return null;
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+        pixels.SetImmutable();
+        using var frame = SKImage.FromBitmap(pixels);
+        using var output = new SKBitmap(targetWidth, targetHeight);
+        using var canvas = new SKCanvas(output);
+        canvas.Clear(SKColors.Transparent);
+        canvas.Translate(targetWidth / 2f, targetHeight / 2f);
+        Orient(canvas, codec.EncodedOrigin);
+
+        // 只画第一帧。以中心为原点，封面溢出部分由目标画布裁掉。
+        var drawWidth = variant.Crop ? (float)(width * scale) : targetWidth;
+        var drawHeight = variant.Crop ? (float)(height * scale) : targetHeight;
+        if (Swapped(codec.EncodedOrigin)) {
+            (drawWidth, drawHeight) = (drawHeight, drawWidth);
+        }
+
+        var bounds = SKRect.Create(-drawWidth / 2, -drawHeight / 2, drawWidth, drawHeight);
+        canvas.DrawImage(frame, bounds, new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear));
+        return output.Encode(SKEncodedImageFormat.Webp, 80);
+    }
+
+    private static void Orient(SKCanvas canvas, SKEncodedOrigin origin) {
+        if (origin is SKEncodedOrigin.TopRight or SKEncodedOrigin.BottomLeft or SKEncodedOrigin.LeftTop or SKEncodedOrigin.RightBottom) {
+            canvas.Scale(-1, 1);
+        }
+
+        canvas.RotateDegrees(origin switch {
+            SKEncodedOrigin.LeftTop or SKEncodedOrigin.RightTop => 90,
+            SKEncodedOrigin.BottomLeft or SKEncodedOrigin.BottomRight => 180,
+            SKEncodedOrigin.LeftBottom or SKEncodedOrigin.RightBottom => 270,
+            _ => 0
+        });
+    }
 
     private string? SourcePath(string objectKey) {
         if (!ObjectKeyFactory.IsSafe(objectKey)) {

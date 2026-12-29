@@ -73,8 +73,8 @@
                               data-shop-description></textarea>
                 </label>
 
-                <div class="field cover-picker" data-cover-uploader>
-                    <span>封面图</span>
+                <label class="field cover-picker">
+                    <span>封面图地址</span>
 
                     <input asp-for="Input.CoverUrl"
                            type="text"
@@ -82,18 +82,10 @@
                            placeholder="留空使用默认封面"
                            data-cover-target>
 
-                    <label class="upload-drop">
-                        @Icon("upload")
-                        <span>上传封面</span>
-                        <input type="file" accept="image/*" data-cover-upload>
-                    </label>
-
-                    <partial name="_UploadProgress" />
-
-                    <small data-cover-status>
+                    <small>
                         未设置封面时，将自动使用默认图标和背景。
                     </small>
-                </div>
+                </label>
             </div>
         </div>
 

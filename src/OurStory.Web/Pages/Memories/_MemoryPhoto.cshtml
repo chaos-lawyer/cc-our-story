@@ -1,0 +1,30 @@
+@model MemoryPhoto
+@inject MediaUrls Media
+@{
+    var entry = Model.Story;
+    var date = entry.Date.ToString("yyyy.MM.dd");
+}
+<article class="mem-card">
+    <button type="button" class="mem-tile" aria-label="查看照片 · @entry.Title"
+            data-lightbox="memories" data-full="@MediaUrls.Original(Model.Url)" data-preview="@Media.Preview(Model.Url)"
+            data-caption="@date · @entry.Title">
+        <partial name="_MemoryThumb" model="Model.Url" />
+    </button>
+    <div class="mem-card-copy">
+        <small>@date</small>
+        @if (Model.Stories.Count == 1)
+        {
+            <a href="@entry.Url">@entry.Title</a>
+        }
+        else
+        {
+            <details>
+                <summary>出现在 @Model.Stories.Count 篇日记中</summary>
+                @foreach (var story in Model.Stories)
+                {
+                    <a href="@story.Url">@story.Title<small>@story.Date.ToString("yyyy.MM.dd")</small></a>
+                }
+            </details>
+        }
+    </div>
+</article>

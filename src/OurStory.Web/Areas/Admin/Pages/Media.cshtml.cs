@@ -14,10 +14,9 @@ using OurStory.Web.Infrastructure;
 namespace OurStory.Web.Areas.Admin.Pages;
 
 /// <summary>
-/// 后台里贴图用的小图片库
+/// 已有图片附件的管理和编辑器预览
 /// </summary>
 public class MediaModel(
-    IAttachmentService attachments,
     IFileStorage storage,
     IMediaLibraryService library,
     MediaUrls media,
@@ -25,11 +24,6 @@ public class MediaModel(
     IMarkdownRenderer markdown,
     ArticleMedia articleMedia) : PageModel {
     private const int PageSize = PageNumbers.AdminPageSize;
-
-    /// <summary>
-    /// 获取 DriverName
-    /// </summary>
-    public string DriverName => attachments.DriverName;
 
     /// <summary>
     /// 获取或设置 Items
@@ -52,60 +46,11 @@ public class MediaModel(
     public async Task OnGetAsync(CancellationToken cancellationToken) =>
         Items = await ListFilesAsync(Request.PageNumber(), cancellationToken);
 
-    /// <summary>
-    /// 处理 Async(List{IFormFile}?, CancellationToken) 的 POST 请求
-    /// </summary>
-    public async Task<IActionResult> OnPostAsync(List<IFormFile>? files, CancellationToken cancellationToken) {
-        var picked = files?.Where(item => item.Length > 0).ToList() ?? [];
-        if (picked.Count == 0) {
-            Error = "还没有选文件。";
-            Items = await ListFilesAsync(Request.PageNumber(), cancellationToken);
-            return Page();
-        }
+    // 旧页面和已缓存的脚本仍可能向两个旧入口提交文件。直接拒绝，不接收附件。
+    public IActionResult OnPost() => StatusCode(StatusCodes.Status410Gone,
+        new { ok = false, error = "本站已关闭附件上传，请在日记编辑器中选择上传到群晖。" });
 
-        var uploaded = 0;
-        string? failure = null;
-
-        // 有一张传不上去也别停：多半是这一张的格式不对，剩下的还能接着传
-        foreach (var file in picked) {
-            await using var stream = file.OpenReadStream();
-            var result = await attachments.UploadAsync(stream, file.FileName, file.Length, cancellationToken);
-
-            if (result.Success) {
-                uploaded++;
-            } else {
-                failure ??= result.Error;
-            }
-        }
-
-        if (failure is not null) {
-            Error = uploaded == 0 ? failure : $"已上传 {uploaded} 张，部分失败：{failure}";
-            Items = await ListFilesAsync(Request.PageNumber(), cancellationToken);
-            return Page();
-        }
-
-        TempData["Flash"] = $"已上传 {uploaded} 张图片。";
-        return RedirectToPage();
-    }
-
-    /// <summary>
-    /// 编辑器里的「插图」按钮走这里，返回 JSON 给前端直接插进正文
-    /// </summary>
-    /// <param name="file"></param>
-    /// <param name="cancellationToken"></param>
-    /// <returns></returns>
-    public async Task<IActionResult> OnPostUploadAsync(IFormFile? file, CancellationToken cancellationToken) {
-        if (file is null || file.Length == 0) {
-            return new JsonResult(new { ok = false, error = "还没有选文件。" }) { StatusCode = StatusCodes.Status400BadRequest };
-        }
-
-        await using var stream = file.OpenReadStream();
-        var result = await attachments.UploadAsync(stream, file.FileName, file.Length, cancellationToken);
-
-        return result.Success
-            ? new JsonResult(new { ok = true, url = result.Url })
-            : new JsonResult(new { ok = false, error = result.Error }) { StatusCode = StatusCodes.Status400BadRequest };
-    }
+    public IActionResult OnPostUpload() => OnPost();
 
     /// <summary>
     /// 确认未被业务内容引用后，删除原图及其派生缓存

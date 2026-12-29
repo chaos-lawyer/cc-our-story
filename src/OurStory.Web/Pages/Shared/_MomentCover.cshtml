@@ -1,0 +1,14 @@
+@model MomentCard
+@inject MediaUrls Media
+@{
+    var url = Media.Cover(Model.CoverUrl);
+}
+@if (OurStory.Services.Moments.SynologyPictures.IsPhoto(Model.CoverUrl))
+{
+    <img data-photo-src="@url" alt="@Model.Title" loading="lazy" decoding="async">
+    <noscript><img src="@url" alt="@Model.Title" loading="lazy" decoding="async"></noscript>
+}
+else
+{
+    <img src="@url" alt="@Model.Title" loading="lazy" decoding="async">
+}

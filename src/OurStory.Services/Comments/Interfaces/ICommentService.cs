@@ -16,8 +16,9 @@ public interface ICommentService {
     /// </summary>
     /// <param name="momentId">动态编号</param>
     /// <param name="cancellationToken">取消令牌</param>
+    /// <param name="viewerId">当前账号，仅能查看自己的草稿</param>
     /// <returns>异步操作任务，留言树列表</returns>
-    Task<IReadOnlyList<CommentNode>> GetTreeAsync(int momentId, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<CommentNode>> GetTreeAsync(int momentId, CancellationToken cancellationToken = default, int? viewerId = null);
 
     /// <summary>
     /// 异步添加留言
@@ -33,15 +34,17 @@ public interface ICommentService {
     /// <param name="page">页码</param>
     /// <param name="pageSize">每页数量</param>
     /// <param name="cancellationToken">取消令牌</param>
+    /// <param name="viewerId">当前账号，仅能查看自己的草稿</param>
     /// <returns>异步操作任务，分页留言列表</returns>
-    Task<PagedList<Comment>> ListForAdminAsync(int page, int pageSize, CancellationToken cancellationToken = default);
+    Task<PagedList<Comment>> ListForAdminAsync(int page, int pageSize, CancellationToken cancellationToken = default, int? viewerId = null);
 
     /// <summary>
     /// 异步获取留言总数
     /// </summary>
     /// <param name="cancellationToken">取消令牌</param>
+    /// <param name="viewerId">当前账号，仅能查看自己的草稿</param>
     /// <returns>异步操作任务，留言总数量</returns>
-    Task<int> CountAsync(CancellationToken cancellationToken = default);
+    Task<int> CountAsync(CancellationToken cancellationToken = default, int? viewerId = null);
 
     /// <summary>
     /// 异步设置留言是否审核通过
@@ -49,14 +52,16 @@ public interface ICommentService {
     /// <param name="id">留言编号</param>
     /// <param name="approved">是否审核通过</param>
     /// <param name="cancellationToken">取消令牌</param>
+    /// <param name="viewerId">当前账号，仅能查看自己的草稿</param>
     /// <returns>异步操作任务，设置结果</returns>
-    Task<bool> SetApprovedAsync(int id, bool approved, CancellationToken cancellationToken = default);
+    Task<bool> SetApprovedAsync(int id, bool approved, CancellationToken cancellationToken = default, int? viewerId = null);
 
     /// <summary>
     /// 异步删除留言
     /// </summary>
     /// <param name="id">留言编号</param>
     /// <param name="cancellationToken">取消令牌</param>
+    /// <param name="viewerId">当前账号，仅能查看自己的草稿</param>
     /// <returns>异步操作任务，删除结果</returns>
-    Task<bool> DeleteAsync(int id, CancellationToken cancellationToken = default);
+    Task<bool> DeleteAsync(int id, CancellationToken cancellationToken = default, int? viewerId = null);
 }

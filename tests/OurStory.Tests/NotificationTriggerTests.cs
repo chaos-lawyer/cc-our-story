@@ -161,6 +161,7 @@ public class NotificationTriggerTests {
             TestDoubles.Clock());
 
     private static MomentEditModel Draft(string title, MomentStatus status) => new() {
+        EditorId = 1,
         Title = title,
         Content = "今天的一点小事",
         Status = status,

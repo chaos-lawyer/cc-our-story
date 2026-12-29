@@ -11,7 +11,8 @@ namespace OurStory.Services.Moments;
 /// </summary>
 /// <param name="IsOwner">已登录的男主 / 女主，能看到全部内容，包括上锁的和草稿。</param>
 /// <param name="UnlockedIds">这次会话里已经输对密码的记录。</param>
-public readonly record struct MomentViewer(bool IsOwner, IReadOnlySet<int> UnlockedIds) {
+/// <param name="UserId">站内用户编号，用于区分草稿作者与对方。</param>
+public readonly record struct MomentViewer(bool IsOwner, IReadOnlySet<int> UnlockedIds, int? UserId = null) {
     /// <summary>
     /// 获取执行 Anonymous 操作
     /// </summary>

@@ -25,6 +25,14 @@ public class SettingsModel(
     ISettingsService settings,
     ActiveConfiguration configuration) : PageModel {
 
+    public Task<bool> IsPrivateAsync() => SiteAccess.IsPrivateAsync(settings, HttpContext.RequestAborted);
+
+    public async Task<IActionResult> OnPostPrivacyAsync([FromForm] bool? makePrivate, CancellationToken ct) {
+        if (!makePrivate.HasValue) return BadRequest();
+        await settings.SetRawAsync(SiteAccess.PrivacyKey, makePrivate.Value ? "true" : "false", ct);
+        return RedirectToPage();
+    }
+
     /// <summary>
     /// 执行 Input 操作
     /// </summary>
@@ -85,8 +93,6 @@ public class SettingsModel(
             SiteDescription = site.SiteDescription,
             BoyName = site.BoyName,
             GirlName = site.GirlName,
-            BoyAvatar = site.BoyAvatar,
-            GirlAvatar = site.GirlAvatar,
             BoySentence = site.BoySentence,
             GirlSentence = site.GirlSentence,
             LoveStartedAt = site.LoveStartedAt,
@@ -130,8 +136,6 @@ public class SettingsModel(
         site.SiteDescription = Input.SiteDescription;
         site.BoyName = Input.BoyName;
         site.GirlName = Input.GirlName;
-        site.BoyAvatar = Input.BoyAvatar ?? string.Empty;
-        site.GirlAvatar = Input.GirlAvatar ?? string.Empty;
         site.BoySentence = Input.BoySentence;
         site.GirlSentence = Input.GirlSentence;
         site.LoveStartedAt = Input.LoveStartedAt;
@@ -401,18 +405,6 @@ public class SettingsModel(
         [Required(ErrorMessage = "女主名字不能为空")]
         [StringLength(32)]
         public string GirlName { get; set; } = string.Empty;
-
-        /// <summary>
-        /// 获取或设置男主头像地址
-        /// </summary>
-        [StringLength(500)]
-        public string? BoyAvatar { get; set; }
-
-        /// <summary>
-        /// 获取或设置女主头像地址
-        /// </summary>
-        [StringLength(500)]
-        public string? GirlAvatar { get; set; }
 
         /// <summary>
         /// 获取或设置男主寄语

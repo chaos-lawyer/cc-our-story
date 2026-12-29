@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information.
 
 using Microsoft.AspNetCore.Html;
+using OurStory.Services.Moments;
 using OurStory.Services.Storage;
 using System.Net;
 using System.Text;
@@ -51,14 +52,20 @@ public sealed partial class ArticleMedia(MediaUrls media, IThumbnailService thum
             _ = builder.Append(html, cursor, match.Index - cursor);
             cursor = match.Index + match.Length;
 
-            // 作者自己给图套了链接，那是他要跳去别处，别抢过来当查看器用
-            if (match.Groups["anchor"].Success) {
-                _ = builder.Append(match.Value);
-                continue;
-            }
-
             var tag = match.Groups["tag"].Value;
             var source = Attribute(tag, "src");
+
+            // 保留作者指定的链接，链接内的群晖图片也只载入预览，避免首屏下载原图。
+            if (match.Groups["anchor"].Success) {
+                if (SynologyPictures.IsPhoto(source)) {
+                    _ = builder.Append(match.Groups["open"].Value)
+                        .Append(await ShrinkAsync(tag, source, cancellationToken))
+                        .Append(match.Groups["close"].Value);
+                } else {
+                    _ = builder.Append(match.Value);
+                }
+                continue;
+            }
 
             if (source.Length == 0 || !media.CanResize(source)) {
                 _ = builder.Append(match.Value);
@@ -138,7 +145,7 @@ public sealed partial class ArticleMedia(MediaUrls media, IThumbnailService thum
             .Append("\" data-index=\"")
             .Append(index)
             .Append("\" data-full=\"")
-            .Append(encoder.Encode(source))
+            .Append(encoder.Encode(MediaUrls.Original(source)))
             .Append('"');
 
         if (caption.Length > 0) {
@@ -157,7 +164,7 @@ public sealed partial class ArticleMedia(MediaUrls media, IThumbnailService thum
         }
 
         _ = builder
-            .Append("><img src=\"")
+            .Append("><img ").Append(SynologyPictures.IsPhoto(source) ? "data-photo-src=\"" : "src=\"")
             .Append(encoder.Encode(media.Preview(source)))
             .Append("\" alt=\"")
             .Append(encoder.Encode(alternate))
@@ -169,7 +176,9 @@ public sealed partial class ArticleMedia(MediaUrls media, IThumbnailService thum
                 .Append("\" height=\"").Append(pixels.Height).Append('"');
         }
 
-        _ = builder.Append(" loading=\"lazy\" decoding=\"async\"></button>");
+        _ = builder.Append(" loading=\"lazy\" decoding=\"async\">");
+        AppendFallback(builder, source, alternate);
+        _ = builder.Append("</button>");
 
         if (figure) {
             if (caption.Length > 0) {
@@ -190,7 +199,7 @@ public sealed partial class ArticleMedia(MediaUrls media, IThumbnailService thum
             : null;
 
         var builder = new StringBuilder(192)
-            .Append("<img src=\"")
+            .Append("<img ").Append(SynologyPictures.IsPhoto(source) ? "data-photo-src=\"" : "src=\"")
             .Append(encoder.Encode(media.Preview(source)))
             .Append("\" alt=\"")
             .Append(encoder.Encode(alternate))
@@ -206,7 +215,15 @@ public sealed partial class ArticleMedia(MediaUrls media, IThumbnailService thum
                 .Append("\" height=\"").Append(pixels.Height).Append('"');
         }
 
-        return builder.Append(" loading=\"lazy\" decoding=\"async\">").ToString();
+        _ = builder.Append(" loading=\"lazy\" decoding=\"async\">");
+        AppendFallback(builder, source, alternate);
+        return builder.ToString();
+    }
+
+    private void AppendFallback(StringBuilder builder, string source, string alternate) {
+        if (!SynologyPictures.IsPhoto(source)) return;
+        builder.Append("<noscript><img src=\"").Append(encoder.Encode(media.Preview(source)))
+            .Append("\" alt=\"").Append(encoder.Encode(alternate)).Append("\" loading=\"lazy\"></noscript>");
     }
 
     private static string Attribute(string tag, string name) {
@@ -221,14 +238,14 @@ public sealed partial class ArticleMedia(MediaUrls media, IThumbnailService thum
     }
 
     [GeneratedRegex(
-        """(?<anchor><a\b[^>]*>\s*<img\b[^>]*>\s*</a>)|(?<figure><p>\s*(?<tag><img\b[^>]*>)\s*</p>)|(?<tag><img\b[^>]*>)""",
+        """(?<anchor>(?<open><a\b[^>]*>\s*)(?<tag><img\b[^>]*>)(?<close>\s*</a>))|(?<figure><p>\s*(?<tag><img\b[^>]*>)\s*</p>)|(?<tag><img\b[^>]*>)""",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Images();
 
     [GeneratedRegex("""<img\b[^>]*>""", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex PlainImages();
 
-    [GeneratedRegex("""\bsrc\s*=\s*(?:"(?<value>[^"]*)"|'(?<value>[^']*)')""", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex("""\ssrc\s*=\s*(?:"(?<value>[^"]*)"|'(?<value>[^']*)')""", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Source();
 
     [GeneratedRegex("""\balt\s*=\s*(?:"(?<value>[^"]*)"|'(?<value>[^']*)')""", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]

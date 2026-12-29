@@ -1,0 +1,85 @@
+@model bool
+@{ var forAvatar = Model; }
+<dialog id="synology-picker" aria-labelledby="picker-title" aria-describedby="picker-privacy">
+    <header class="synology-head">
+        <h2 id="picker-title">@Icon("image")群晖相册</h2>
+        <button class="btn btn-ghost" type="button" data-picker-close aria-label="关闭选图">@Icon("x")</button>
+    </header>
+    <p id="picker-privacy">@(forAvatar
+        ? "选择一张照片进行裁剪。头像跟随站点访问设置，群晖的原图和分享设置保持不变。"
+        : "记录发布后，对方才能在站内看到你选的照片。访客不可见，群晖的分享设置保持不变。")</p>
+    <div class="synology-tabs" role="group" aria-label="照片来源">
+        <button type="button" data-source="photos" aria-pressed="true">个人照片</button>
+        <button type="button" data-source="albums" aria-pressed="false">我的相册</button>
+        <button type="button" data-source="shared" aria-pressed="false">与我共享</button>
+        @if (!forAvatar)
+        {
+            <button type="button" data-source="upload" aria-pressed="false">上传</button>
+        }
+    </div>
+    @if (!forAvatar)
+    {
+        <div class="synology-dates" data-picker-dates role="group" aria-label="筛选个人照片的拍摄日期" hidden>
+            <button type="button" data-picker-previous aria-label="前一天">@Icon("chevron-left")</button>
+            <input type="date" data-picker-date aria-label="拍摄日期" min="0001-01-01" max="9999-12-31">
+            <button type="button" data-picker-next aria-label="后一天">@Icon("chevron-right")</button>
+            <button type="button" data-picker-all aria-pressed="false">全部日期</button>
+        </div>
+    }
+    <button class="synology-back" type="button" data-album-back hidden>@Icon("arrow-left")返回相册<span></span></button>
+    <div class="synology-scroll">
+        @if (!forAvatar)
+        {
+            <section data-picker-upload hidden>
+                <h3>上传到我的群晖个人空间</h3>
+                <p>原图按上传年月保存在 PhotoLibrary/OurStory/年/月，可能含有拍摄时间、位置等信息。删除日记时会保留原图。</p>
+                <label class="field">
+                    <span>可多选，每张最大 20 MB。上传后按顺序选中，最多 30 张。</span>
+                    <span class="synology-file">
+                        @Icon("image")<span>选择本地照片</span>
+                        <input type="file" multiple accept="image/jpeg,image/png,image/gif,image/webp,image/avif,image/heic,image/heif">
+                    </span>
+                </label>
+                <partial name="_SynologyUploadAlbum" />
+                <button type="button" class="btn" data-upload-confirm disabled>@Icon("upload")<span>确认上传原图</span></button>
+                <p role="status" data-upload-status></p>
+                <ol class="synology-queue" data-upload-queue aria-label="上传明细"></ol>
+                <template data-upload-row>
+                    <li>
+                        <div>
+                            <strong></strong>
+                            <small></small>
+                            <progress max="100" value="0" hidden></progress>
+                        </div>
+                        <button type="button" class="btn btn-ghost btn-small" hidden></button>
+                    </li>
+                </template>
+            </section>
+        }
+        <div class="synology-grid" data-picker-items></div>
+        <p class="synology-status" data-picker-status role="status"></p>
+        <button type="button" class="btn btn-ghost" data-picker-more hidden>加载更多</button>
+        <a class="btn btn-ghost" href="/admin/account#synology" target="_blank" rel="noopener" data-bind-link hidden>@Icon("key-round")管理群晖绑定</a>
+    </div>
+    <footer class="synology-actions">
+        <div>
+            <span role="status" data-selection-count>已选 0 张</span>
+            <button type="button" data-selection-clear hidden>清空</button>
+        </div>
+        @if (!forAvatar)
+        {
+            <button class="btn btn-ghost" type="button" data-select-cover disabled>设为封面</button>
+        }
+        <button class="btn" type="button" data-select-insert disabled>@(forAvatar ? "裁剪头像" : "插入正文")</button>
+    </footer>
+    <template data-album-template>
+        <button type="button" class="synology-album">@Icon("image")<span></span><small></small>@Icon("chevron-right")</button>
+    </template>
+    <template data-photo-template>
+        <button type="button" class="synology-photo" aria-pressed="false">
+            <img alt="" loading="lazy">
+            <span class="synology-failed" hidden>@Icon("image-off")无法预览</span>
+            <span class="synology-number" aria-hidden="true"></span>
+        </button>
+    </template>
+</dialog>

@@ -73,27 +73,30 @@ public interface IMomentService {
     /// <param name="pageSize">每页数量</param>
     /// <param name="authorId">只要这个人发的；传 null 表示不限作者</param>
     /// <param name="cancellationToken">取消令牌</param>
+    /// <param name="viewerId">当前账号，仅能查看自己的草稿</param>
     /// <returns>异步操作任务结果，后台回忆分页列表</returns>
     Task<PagedList<Moment>> ListForAdminAsync(
         int page,
         int pageSize,
         int? authorId = null,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default, int? viewerId = null);
 
     /// <summary>
     /// 异步获取回忆总数，含草稿
     /// </summary>
     /// <param name="cancellationToken">取消令牌</param>
+    /// <param name="viewerId">当前账号，仅能查看自己的草稿</param>
     /// <returns>异步操作任务结果，回忆总数量</returns>
-    Task<int> CountAsync(CancellationToken cancellationToken = default);
+    Task<int> CountAsync(CancellationToken cancellationToken = default, int? viewerId = null);
 
     /// <summary>
     /// 异步根据编号获取回忆实体
     /// </summary>
     /// <param name="id">回忆编号</param>
     /// <param name="cancellationToken">取消令牌</param>
+    /// <param name="viewerId">当前账号，仅能查看自己的草稿</param>
     /// <returns>异步操作任务结果，回忆实体；不存在时返回 null</returns>
-    Task<Moment?> GetByIdAsync(int id, CancellationToken cancellationToken = default);
+    Task<Moment?> GetByIdAsync(int id, CancellationToken cancellationToken = default, int? viewerId = null);
 
     /// <summary>
     /// 异步创建新的回忆记录
@@ -123,7 +126,8 @@ public interface IMomentService {
     /// 异步删除指定回忆记录
     /// </summary>
     /// <param name="id">回忆编号</param>
+    /// <param name="editorId">登录用户编号</param>
     /// <param name="cancellationToken">取消令牌</param>
-    /// <returns>异步操作任务结果，删除成功返回 true；记录不存在返回 false</returns>
-    Task<bool> DeleteAsync(int id, CancellationToken cancellationToken = default);
+    /// <returns>记录不存在或无管理权限时返回 false</returns>
+    Task<bool> DeleteAsync(int id, int? editorId, CancellationToken cancellationToken = default);
 }

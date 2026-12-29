@@ -4,7 +4,9 @@
 
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
+using Microsoft.EntityFrameworkCore;
 using OurStory.Core;
+using OurStory.Core.Text;
 using OurStory.Core.Time;
 using OurStory.Services.Moments;
 using OurStory.Web.Infrastructure;
@@ -15,7 +17,13 @@ namespace OurStory.Web.Areas.Admin.Pages.Moments;
 /// <summary>
 /// 表示 EditModel
 /// </summary>
-public class EditModel(IMomentService moments, SiteClock clock) : PageModel {
+public class EditModel(IMomentService moments, SiteClock clock, EditorDrafts drafts) : PageModel {
+    [BindProperty] public Guid DraftId { get; set; } = Guid.NewGuid();
+    [BindProperty] public int DraftRevision { get; set; }
+    [BindProperty] public long? SourceVersion { get; set; }
+    public bool Conflict { get; private set; }
+    public bool HasPhotos { get; private set; }
+
     /// <summary>
     /// 执行 Input 操作
     /// </summary>
@@ -37,29 +45,42 @@ public class EditModel(IMomentService moments, SiteClock clock) : PageModel {
     /// </summary>
     public bool IsNew => MomentId is null;
 
+    public bool CanPickSynology { get; private set; } = true;
+
     /// <summary>
     /// 处理 GET 请求
     /// </summary>
-    public async Task<IActionResult> OnGetAsync(int? id, CancellationToken cancellationToken) {
+    public async Task<IActionResult> OnGetAsync(int? id, Guid? resume, CancellationToken cancellationToken) {
         if (id is null) {
             Input = new InputModel { MomentDate = clock.LocalNow };
-            return Page();
+            return await RestoreAsync(resume, cancellationToken);
         }
 
-        var moment = await moments.GetByIdAsync(id.Value, cancellationToken);
+        var moment = await moments.GetByIdAsync(id.Value, cancellationToken, User.UserId());
         if (moment is null) {
             return NotFound();
         }
 
+        CanPickSynology = moment.AuthorId == User.UserId();
+        if (!CanPickSynology && SynologyPictures.HasPhotos(moment)) {
+            TempData["Flash"] = "含群晖照片的记录只能由原作者编辑。";
+            return Redirect($"/moments/{moment.Slug}");
+        }
+
         MomentId = moment.Id;
+        SourceVersion = moment.UpdatedAt.ToUnixTimeMilliseconds();
+        HasPhotos = SynologyPictures.HasPhotos(moment);
         Slug = moment.Slug;
         Input = new InputModel {
             Title = moment.Title,
             Slug = moment.Slug,
             Content = moment.Content,
             Summary = moment.Summary,
-            CoverUrl = moment.CoverUrl,
+            // 首图自动封面保持留空，删除正文首图时同步撤回授权。
+            CoverUrl = SynologyPictures.IsPhoto(moment.CoverUrl) && moment.CoverUrl == HtmlText.FirstImage(moment.ContentHtml)
+                ? null : moment.CoverUrl,
             Mood = moment.Mood,
+            IsTrip = moment.IsTrip,
             Location = moment.Location,
             MomentDate = clock.ToLocal(moment.MomentDate),
             Password = moment.Password,
@@ -67,7 +88,36 @@ public class EditModel(IMomentService moments, SiteClock clock) : PageModel {
             AllowComment = moment.AllowComment
         };
 
+        return await RestoreAsync(resume, cancellationToken);
+    }
+
+    private async Task<IActionResult> RestoreAsync(Guid? resume, CancellationToken ct) {
+        if (resume == null) return Page();
+        if (!CanPickSynology || User.UserId() is not { } userId ||
+            await drafts.ResumeAsync(userId, resume.Value, MomentId, ct) is not { } copy) return NotFound();
+        DraftId = resume.Value;
+        DraftRevision = copy.Revision;
+        Input = copy.Input;
+        Conflict = SourceVersion != copy.Version;
+        SourceVersion = copy.Version;
+        if (Conflict) ModelState.AddModelError("", "原记录已更新，已暂停保存。请复制需要的改动，再打开最新记录。");
         return Page();
+    }
+
+    public async Task<IActionResult> OnPostAutosaveAsync(int? id, CancellationToken ct) {
+        if (User.UserId() is not { } userId) return Unauthorized();
+        // 允许尚未输入标题、正文的副本，格式错误的日期、版本等不能静默替换。
+        if (ModelState.Any(pair => pair.Value?.Errors.Count > 0 &&
+                pair.Key is not ("Input.Title" or "Input.Content")) ||
+            Input.Title?.Length > 180 || Input.Content?.Length > 1_000_000) return BadRequest();
+        try {
+            var revision = await drafts.SaveAsync(userId, DraftId, DraftRevision, id, SourceVersion, Input, ct);
+            return new JsonResult(new { revision });
+        } catch (DbUpdateConcurrencyException) {
+            return StatusCode(409);
+        } catch (DbUpdateException ex) when (ex.InnerException is Microsoft.Data.Sqlite.SqliteException { SqliteErrorCode: 19 }) {
+            return StatusCode(409);
+        }
     }
 
     /// <summary>
@@ -75,18 +125,49 @@ public class EditModel(IMomentService moments, SiteClock clock) : PageModel {
     /// </summary>
     public async Task<IActionResult> OnPostAsync(int? id, CancellationToken cancellationToken) {
         MomentId = id;
+        if (id is { } existingId) {
+            var moment = await moments.GetByIdAsync(existingId, cancellationToken, User.UserId());
+            if (moment is null) {
+                return NotFound();
+            }
+            CanPickSynology = moment.AuthorId == User.UserId();
+            Slug = moment.Slug;
+            HasPhotos = SynologyPictures.HasPhotos(moment);
+            if (!SynologyPictures.CanManage(moment, User.UserId())) return NotFound();
+            if (SourceVersion != moment.UpdatedAt.ToUnixTimeMilliseconds()) {
+                Conflict = true;
+                ModelState.AddModelError("", "原记录已更新，请复制需要的改动，再打开最新记录。");
+            }
+        }
 
         if (!ModelState.IsValid) {
             return Page();
         }
 
+        try {
+            return await SaveAsync(id, cancellationToken);
+        } catch (PhotoSelectionException ex) {
+            ModelState.AddModelError(string.Empty, ex.Message);
+        } catch (DbUpdateConcurrencyException) {
+            Conflict = true;
+            ModelState.AddModelError(string.Empty, "记录或副本已变更，请先复制需要的改动，再打开最新记录。");
+        }
+        return Page();
+    }
+
+    private async Task<IActionResult> SaveAsync(int? id, CancellationToken cancellationToken) {
         var model = new MomentEditModel {
+            EditorId = User.UserId(),
+            EditorDraftId = DraftId,
+            DraftRevision = DraftRevision,
+            SourceVersion = SourceVersion,
             Title = Input.Title,
             Slug = Input.Slug,
             Content = Input.Content,
             Summary = Input.Summary,
             CoverUrl = Input.CoverUrl,
             Mood = Input.Mood,
+            IsTrip = Input.IsTrip,
             Location = Input.Location,
             MomentDate = Input.MomentDate,
             Password = Input.Password,
@@ -113,6 +194,8 @@ public class EditModel(IMomentService moments, SiteClock clock) : PageModel {
     /// 表示 InputModel
     /// </summary>
     public class InputModel {
+        public bool IsTrip { get; set; }
+
         /// <summary>
         /// 获取或设置 Title
         /// </summary>

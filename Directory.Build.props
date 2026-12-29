@@ -29,10 +29,9 @@
 		<SQLitePCLRawVersion>3.0.5</SQLitePCLRawVersion>
 		<MarkdigVersion>1.4.0</MarkdigVersion>
 		<MailKitVersion>4.18.1</MailKitVersion>
+		<PkcsVersion>10.0.16</PkcsVersion>
 		<XunitVersion>2.9.3</XunitVersion>
-
-		<!-- 固定 3.1.x：4.x 起直接引用 ImageSharp 需要在构建时提供 Six Labors License Key。 -->
-		<ImageSharpVersion>3.1.12</ImageSharpVersion>
+		<SkiaSharpVersion>4.159.0</SkiaSharpVersion>
 	</PropertyGroup>
 
 </Project>

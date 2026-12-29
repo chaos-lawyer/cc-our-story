@@ -15,7 +15,16 @@ namespace OurStory.Web.Areas.Admin.Pages.Moments;
 /// <summary>
 /// 表示 IndexModel
 /// </summary>
-public class IndexModel(IMomentService moments, SiteClock clock) : PageModel {
+public class IndexModel(IMomentService moments, SiteClock clock, EditorDrafts drafts) : PageModel {
+    public IReadOnlyList<DraftSummary> Drafts { get; private set; } = [];
+
+    public async Task<IActionResult> OnPostDiscardAsync(Guid draftId, int revision, CancellationToken ct) {
+        if (User.UserId() is not { } userId) return Unauthorized();
+        TempData["Flash"] = await drafts.DiscardAsync(userId, draftId, revision, ct) == 1
+            ? "已丢弃自动保存的副本，原记录和群晖照片没有变化。" : "副本已变更，请刷新后再试。";
+        return Redirect("/admin/moments");
+    }
+
     private const int PageSize = PageNumbers.AdminPageSize;
 
     /// <summary>
@@ -39,7 +48,8 @@ public class IndexModel(IMomentService moments, SiteClock clock) : PageModel {
         PageNumber = Request.PageNumber();
 
         // 这一页管的是全站的记录，两个人的都列出来
-        Items = await moments.ListForAdminAsync(PageNumber, PageSize, cancellationToken: cancellationToken);
+        if (PageNumber == 1 && User.UserId() is { } userId) Drafts = await drafts.ListAsync(userId, cancellationToken);
+        Items = await moments.ListForAdminAsync(PageNumber, PageSize, cancellationToken: cancellationToken, viewerId: User.UserId());
     }
 
     /// <summary>
@@ -49,9 +59,9 @@ public class IndexModel(IMomentService moments, SiteClock clock) : PageModel {
     /// <param name="cancellationToken"></param>
     /// <returns></returns>
     public async Task<IActionResult> OnPostDeleteAsync(int id, CancellationToken cancellationToken) {
-        _ = await moments.DeleteAsync(id, cancellationToken);
-
-        TempData["Flash"] = "这条记录已经删掉了。";
+        TempData["Flash"] = await moments.DeleteAsync(id, User.UserId(), cancellationToken)
+            ? "这条记录已经删掉了。"
+            : "记录不存在，或这条记录需要由原作者删除。";
 
         return Redirect($"/admin/moments?page={PageNumber}");
     }

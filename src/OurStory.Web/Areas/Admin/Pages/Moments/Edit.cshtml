@@ -1,15 +1,26 @@
 @page "/admin/moments/edit/{id:int?}"
 @model OurStory.Web.Areas.Admin.Pages.Moments.EditModel
+@inject AssetVersionProvider Assets
+@inject OurStory.Web.Synology.SynologyOptions Synology
 @{
+    var canPick = Synology.Enabled && Model.CanPickSynology;
+    ViewData["SynologyPicker"] = canPick;
     ViewData["ActiveMenu"] = "moments";
     ViewData["Eyebrow"] = Model.IsNew ? "NEW MOMENT" : "EDIT MOMENT";
     ViewData["Title"] = Model.IsNew ? "写一条记录" : "编辑记录";
     ViewData["BackUrl"] = "/admin/moments";
 }
-<form method="post" data-dirty-guard>
+<form method="post" data-dirty-guard data-moment-editor>
+    <input type="hidden" asp-for="DraftId">
+    <input type="hidden" asp-for="DraftRevision">
+    <input type="hidden" asp-for="SourceVersion">
+    @if (Model.CanPickSynology && !Model.Conflict)
+    {
+        <p class="admin-panel-hint" role="status" data-draft-state>@(Model.DraftRevision > 0 ? "已恢复你的编辑副本。点保存后才会更新正式记录。" : "编辑时自动保存私人副本，只有你能看见。")</p>
+    }
     @if (!ViewData.ModelState.IsValid)
     {
-        <p class="admin-error">@Icon("circle-alert")@Html.Raw(string.Join("；", ViewData.ModelState.Values.SelectMany(state => state.Errors).Select(error => error.ErrorMessage)))</p>
+        <p class="admin-error">@Icon("circle-alert")@(string.Join("；", ViewData.ModelState.Values.SelectMany(state => state.Errors).Select(error => error.ErrorMessage)))</p>
     }
 
     <div class="editor-layout">
@@ -27,7 +38,9 @@
                     "Input.CoverUrl",
                     Model.Input.CoverUrl,
                     "写下这一刻发生的故事……",
-                    "支持 Markdown、表格和任务列表；上传图片后会直接插入正文。"))" />
+                    canPick
+                        ? "支持 Markdown、表格和任务列表。群晖照片仅在记录发布后对另一半可见，访客无法查看。"
+                        : "支持 Markdown、表格、任务列表和图片链接。"))" />
             </div>
         </div>
 
@@ -35,11 +48,17 @@
             <div class="admin-panel">
                 <h2>@Icon("save")发布</h2>
 
-                <label class="field">
-                    <span>状态</span>
-                    <select asp-for="Input.Status" asp-items="Html.GetEnumSelectList<MomentStatus>()"></select>
-                </label>
-
+                @if (Model.CanPickSynology)
+                {
+                    <label class="field">
+                        <span>状态</span>
+                        <select asp-for="Input.Status" asp-items="Html.GetEnumSelectList<MomentStatus>()"></select>
+                    </label>
+                }
+                else
+                {
+                    <input type="hidden" asp-for="Input.Status">
+                }
                 <partial name="_DateField" model="@(DateFieldModel.Date(
                     "Input.MomentDate",
                     "发生日期",
@@ -52,7 +71,7 @@
                 </label>
 
                 <div class="form-actions">
-                    <button class="btn" type="submit">@Icon("save")保存</button>
+                    <button class="btn" type="submit" disabled="@Model.Conflict">@Icon("save")保存</button>
                     @if (!Model.IsNew && Model.Slug is not null)
                     {
                         <a class="btn btn-ghost" href="/moments/@Model.Slug" target="_blank" rel="noopener">@Icon("eye")预览</a>
@@ -60,6 +79,18 @@
                 </div>
             </div>
 
+            @if (canPick && Model.HasPhotos)
+            {
+                <div class="admin-panel">
+                    <button type="button" class="btn btn-ghost" data-check-photos="@Model.MomentId">@Icon("image")检查群晖照片</button>
+                    <p class="admin-panel-hint" role="status" data-check-result>检查上次正式保存的照片和封面。</p>
+                    <div class="form-actions" data-check-links></div>
+                    @if (Model.Input.Status == MomentStatus.Published)
+                    {
+                        <a class="btn btn-ghost" href="/memories/map/manage#entry-@Model.MomentId" target="_blank" rel="noopener">@Icon("map-pin")管理回忆地图位置</a>
+                    }
+                </div>
+            }
             <div class="admin-panel">
                 <h2>@Icon("tag")这一刻</h2>
 
@@ -71,6 +102,11 @@
                 <label class="field">
                     <span>地点</span>
                     <input asp-for="Input.Location" type="text" maxlength="120" placeholder="北京 · 颐和园">
+                </label>
+
+                <label class="field-check">
+                    <input asp-for="Input.IsTrip" type="checkbox">
+                    <span>旅行日记，计入年度回顾</span>
                 </label>
 
                 <label class="field">
@@ -91,3 +127,17 @@
         </div>
     </div>
 </form>
+
+@if (canPick)
+{
+    <link rel="stylesheet" href="@Assets.Url("assets/synology.css")">
+    <partial name="_SynologyPicker" model="@(false)" />
+}
+
+@section Scripts {
+    <script src="@Assets.Url("assets/editor-drafts.js")" defer></script>
+    @if (canPick)
+    {
+        <script src="@Assets.Url("assets/synology.js")" defer></script>
+    }
+}

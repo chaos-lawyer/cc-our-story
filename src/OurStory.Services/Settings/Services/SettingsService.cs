@@ -35,8 +35,7 @@ internal class SettingsService(OurStoryDbContext db, IMemoryCache cache) : ISett
             [SettingKeys.SiteDescription] = settings.SiteDescription,
             [SettingKeys.BoyName] = settings.BoyName,
             [SettingKeys.GirlName] = settings.GirlName,
-            [SettingKeys.BoyAvatar] = settings.BoyAvatar,
-            [SettingKeys.GirlAvatar] = settings.GirlAvatar,
+            // 头像由各自的账号页单独更新，避免保存旧的站点设置时覆盖对方的新头像。
             [SettingKeys.BoySentence] = settings.BoySentence,
             [SettingKeys.GirlSentence] = settings.GirlSentence,
             [SettingKeys.LoveStartedAt] = settings.LoveStartedAt.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture),

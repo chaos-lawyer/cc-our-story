@@ -1,0 +1,74 @@
+@using OurStory.Web.Pages.Memories
+@model OurStory.Web.Pages.Memories.IndexModel
+@{
+    var trips = Model.Entries.Where(e => e.IsTrip).ToList();
+    var counts = Model.Entries.GroupBy(e => e.Date.Month).ToDictionary(g => g.Key, g => g.Count());
+    var peak = counts.Values.DefaultIfEmpty(1).Max();
+    var days = Model.Entries.DistinctBy(e => e.Date).Count();
+}
+<nav class="mem-pager" aria-label="切换年份">
+    @if (Model.Year > 2) { <a class="mem-link" href="?year=@(Model.Year - 1)">@Icon("arrow-left")上一年</a> }
+    <a href="/memories/year" class="mem-link">回到今年</a>
+    @if (Model.Year < 9998) { <a class="mem-link" href="?year=@(Model.Year + 1)">下一年 @Icon("arrow-right")</a> }
+</nav>
+<section class="mem-review">
+    <h3>@Model.Year 年，我们记录了 @days 天</h3>
+    <div class="mem-stats">
+        <span><b>@Model.Entries.Count</b>篇日记</span>
+        <a href="/memories?year=@Model.Year"><b>@Model.PhotoCount</b>张照片</a>
+        <a href="#trips"><b>@trips.Count</b>篇旅行日记</a>
+        <a href="#anniversaries"><b>@Model.Anniversaries.Count</b>个纪念日</a>
+    </div>
+    @if (Model.Photos.Count > 0)
+    {
+        <div class="mem-strip">
+            @foreach (var photo in Model.Photos)
+            {
+                <a href="@photo.Story.Url" aria-label="@photo.Story.Title"><partial name="_MemoryThumb" model="photo.Url" /></a>
+            }
+        </div>
+    }
+</section>
+<section class="mem-year-block">
+    <h3>每月日记</h3>
+    <div class="mem-chart">
+        @for (var i = 1; i <= 12; i++)
+        {
+            var count = counts.GetValueOrDefault(i);
+            <a href="/memories/calendar?year=@Model.Year&month=@i" aria-label="@i 月 @count 篇日记">
+                <small>@count</small>
+                <i style="height:@(count * 100 / peak)px"></i>
+                <span>@i 月</span>
+            </a>
+        }
+    </div>
+    <div class="mem-authors">
+        @foreach (var role in new[] { UserRole.Boy, UserRole.Girl })
+        {
+            <span>@Model.Site.RoleName(role) · @Model.Entries.Count(e => e.Author == role) 篇</span>
+        }
+    </div>
+</section>
+<section class="mem-year-block" id="trips">
+    <h3>一起去过的地方</h3>
+    @if (trips.Count == 0)
+    {
+        <p>这一年还没有旅行日记。在编辑页勾选「旅行日记」即可收录。</p>
+    }
+    <div class="mem-story-grid">
+        @foreach (var trip in trips)
+        {
+            <partial name="_MemoryStory" model="trip" />
+        }
+    </div>
+</section>
+<section class="mem-year-block" id="anniversaries">
+    <h3>值得纪念的日子</h3>
+    @if (Model.Anniversaries.Count == 0) { <p>这一年没有安排纪念日。</p> }
+    @foreach (var item in Model.Anniversaries)
+    {
+        <a class="mem-anniversary" href="/anniversaries/@item.Id">
+            <time>@item.Date.ToString("MM.dd")</time><span>@item.Title@(item.IsLunar ? " · 农历" : "")</span>@Icon("arrow-right")
+        </a>
+    }
+</section>

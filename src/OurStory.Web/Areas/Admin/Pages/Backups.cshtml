@@ -1,0 +1,51 @@
+@page "/admin/backups"
+@model OurStory.Web.Areas.Admin.Pages.BackupsModel
+@{
+    ViewData["ActiveMenu"] = "backups";
+    ViewData["Eyebrow"] = "BACKUPS";
+    ViewData["Title"] = "站点备份";
+}
+@if (Model.Error is not null)
+{
+    <p class="admin-error">@Icon("circle-alert")@Model.Error</p>
+}
+<section class="admin-panel">
+    <h2>@Icon("clock")@(Model.Busy ? "正在备份" : "自动备份")</h2>
+    <p class="admin-panel-hint">每天按站点时间 03:00 备份，错过后会补做。日常和手动备份保留 30 天，升级前另保留最近 5 份。</p>
+    <form method="post">
+        <button class="btn" type="submit" disabled="@Model.Busy">@Icon("history")@(Model.Busy ? "备份中，稍后自动刷新" : "立即备份")</button>
+    </form>
+</section>
+<section class="admin-panel">
+    <h2>@Icon("history")已完成的备份</h2>
+    @if (Model.Records.Count == 0)
+    {
+        <p class="admin-empty">暂无已完成的备份。</p>
+    }
+    else
+    {
+        <div class="admin-table-wrap">
+            <table class="admin-table">
+                <thead><tr><th>备份时间</th><th>类型</th><th>文件数</th><th>还原后大小</th></tr></thead>
+                <tbody>
+                @foreach (var record in Model.Records.Take(30))
+                {
+                    <tr>
+                        <td>@Model.LocalTime(record)</td><td><span class="tag">@BackupsModel.Kind(record)</span></td>
+                        <td>@record.FileCount</td><td>@((record.Bytes / 1048576d).ToString("0.##")) MB</td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+        @if (Model.Records.Count > 30)
+        {
+            <p class="admin-panel-hint">共 @Model.Records.Count 份，仅显示最近 30 份。</p>
+        }
+    }
+</section>
+<section class="admin-panel">
+    <h2>@Icon("lock")备份与恢复</h2>
+    <p class="admin-panel-hint">包含日记数据库、站点配置、密钥、头像、上传回执和本地附件。群晖 Photos 和 OSS 的原图需另行备份。</p>
+    <p class="admin-panel-hint">多个备份会共用相同的本地附件。请将整个备份目录复制到受保护的独立存储，并在服务器上离线校验。此页不提供下载和在线恢复。</p>
+</section>

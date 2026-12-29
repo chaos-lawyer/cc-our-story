@@ -1,0 +1,15 @@
+@model string
+<details>
+    <summary>填写图片地址或恢复文字头像</summary>
+    <form method="post" asp-page="/AvatarApi" asp-page-handler="Link">
+        <label class="field">
+            <span>公开图片地址（直接显示链接中的图片，开启访客访问后访客也会看到此地址）</span>
+            <input name="url" type="text" required maxlength="500" data-avatar-link placeholder="https://…"
+                   value="@(Model.StartsWith("/avatars/", StringComparison.Ordinal) ? "" : Model)">
+        </label>
+        <div class="form-actions">
+            <button class="btn btn-ghost" type="submit">使用图片地址</button>
+            <button class="btn btn-ghost" type="submit" name="reset" value="true" formnovalidate>恢复文字头像</button>
+        </div>
+    </form>
+</details>

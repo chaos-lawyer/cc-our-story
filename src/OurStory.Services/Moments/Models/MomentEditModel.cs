@@ -10,6 +10,14 @@ namespace OurStory.Services.Moments;
 /// 后台编辑表单提交上来的内容
 /// </summary>
 public class MomentEditModel {
+    public bool IsTrip { get; set; }
+    public Guid? EditorDraftId { get; set; }
+    public int DraftRevision { get; set; }
+    public long? SourceVersion { get; set; }
+
+    /// <summary>更新时由登录票据提供。不能从请求表单绑定。</summary>
+    public int? EditorId { get; set; }
+
     /// <summary>
     /// 获取或设置 Title
     /// </summary>

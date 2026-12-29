@@ -18,6 +18,7 @@
 		("cycles", "/admin/cycles", "calendar-days", "花信如期", false),
 		("media", "/admin/media", "image", "图片", false),
 		("notifications", "/admin/notifications", "bell", "通知", false),
+		("backups", "/admin/backups", "save", "数据备份", false),
 		("settings", "/admin/settings", "settings", "站点设置", false),
 		("account", "/admin/account", "key-round", "账号", false)
 	};
@@ -42,7 +43,7 @@
 	<link rel="stylesheet" href="@Assets.Url("assets/datefield.css")">
 	<link rel="stylesheet" href="@Assets.Url("assets/lightbox.css")">
 	<link rel="stylesheet" href="@Assets.Url("assets/pagination.css")">
-	<script>
+	<script nonce="@Context.Items["ScriptNonce"]">
 			(function () {
 				var mode = null;
 				try { mode = localStorage.getItem('cc-color-mode'); } catch (e) {}
@@ -138,7 +139,8 @@
 	</div>
 
 	<script src="@Assets.Url("assets/pwa.js")" defer></script>
-	<script src="@Assets.Url("assets/lightbox.js")" defer></script>
+	<script src="@Assets.Url("assets/photo-loader.js")" defer></script>
+<script src="@Assets.Url("assets/lightbox.js")" defer></script>
 	<script src="@Assets.Url("assets/datefield.js")" defer></script>
 	<script src="@Assets.Url("assets/admin.js")" defer></script>
 	@await RenderSectionAsync("Scripts", required: false)

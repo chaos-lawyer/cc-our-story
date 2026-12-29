@@ -92,10 +92,10 @@ public class IndexModel(
     public async Task OnGetAsync(CancellationToken cancellationToken) {
         Site = await settingsService.GetAsync(cancellationToken);
 
-        Recent = (await moments.ListForAdminAsync(1, 6, User.UserId(), cancellationToken)).Items;
-        TotalCount = await moments.CountAsync(cancellationToken);
+        Recent = (await moments.ListForAdminAsync(1, 6, User.UserId(), cancellationToken, viewerId: User.UserId())).Items;
+        TotalCount = await moments.CountAsync(cancellationToken, viewerId: User.UserId());
         PublishedCount = await moments.CountPublishedAsync(cancellationToken);
-        CommentCount = await comments.CountAsync(cancellationToken);
+        CommentCount = await comments.CountAsync(cancellationToken, viewerId: User.UserId());
 
         // 服务里已经按「下一次在什么时候」排好序了，取前几个就是最近要到的
         var allAnniversaries = await anniversaries.GetAllAsync(cancellationToken);

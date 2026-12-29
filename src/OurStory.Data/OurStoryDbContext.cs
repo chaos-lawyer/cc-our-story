@@ -39,6 +39,10 @@ public class OurStoryDbContext(DbContextOptions<OurStoryDbContext> options) : Db
     /// </summary>
     public DbSet<Moment> Moments => Set<Moment>();
 
+    public DbSet<EditorDraft> EditorDrafts => Set<EditorDraft>();
+    public DbSet<SynologyBinding> SynologyBindings => Set<SynologyBinding>();
+    public DbSet<SynologyReference> SynologyReferences => Set<SynologyReference>();
+
     /// <summary>
     /// 获取纪念日数据集合
     /// </summary>

@@ -21,12 +21,8 @@ namespace OurStory.Web.Infrastructure;
 /// </remarks>
 internal sealed class CycleReminderScheduler(
     IServiceScopeFactory scopes,
+    SiteClock clock,
     ILogger<CycleReminderScheduler> logger) : BackgroundService {
-    /// <summary>
-    /// 获取调度检查间隔；提醒时刻精确到分钟
-    /// </summary>
-    private static readonly TimeSpan Interval = TimeSpan.FromMinutes(1);
-
     /// <summary>
     /// 获取允许延迟补发的最大分钟数，超过该时限的提醒不再补发
     /// </summary>
@@ -36,14 +32,13 @@ internal sealed class CycleReminderScheduler(
     /// 执行后台循环
     /// </summary>
     protected override async Task ExecuteAsync(CancellationToken stoppingToken) {
-        using var timer = new PeriodicTimer(Interval);
-
-        while (await timer.WaitForNextTickAsync(stoppingToken)) {
+        while (!stoppingToken.IsCancellationRequested) {
             try {
                 await TickAsync(stoppingToken);
             } catch (Exception exception) when (exception is not OperationCanceledException) {
                 logger.LogError(exception, "花信如期定时提醒检查失败");
             }
+            await Task.Delay(ReminderSchedule.NextDelay(clock.LocalNow), stoppingToken);
         }
     }
 
@@ -59,7 +54,6 @@ internal sealed class CycleReminderScheduler(
         }
 
         var db = provider.GetRequiredService<OurStoryDbContext>();
-        var clock = provider.GetRequiredService<SiteClock>();
 
         var today = clock.TodayKey;
         var minutes = (clock.LocalNow.Hour * 60) + clock.LocalNow.Minute;

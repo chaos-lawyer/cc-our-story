@@ -1,0 +1,138 @@
+/* 回忆页沿用日记的纸张、文字与配色。 */
+.memory-page {
+    width: min(1100px, calc(100% - 48px));
+    min-height: 78vh;
+    margin: auto;
+    padding: 130px 0 96px;
+    overflow-wrap: anywhere;
+}
+.memory-page button, .memory-page select, .mem-card summary { cursor: pointer }
+.memory-page h1, .memory-page h2, .memory-page h3, .memory-page p { margin: 0 }
+.memory-page h2, .memory-page h3 { font: 500 24px/1.45 var(--serif) }
+.mem-intro { margin-bottom: 32px; text-align: center }
+.mem-intro p:first-child { font: 600 10px Arial; color: var(--pink-dark); letter-spacing: .26em }
+.mem-intro h1 { margin: 12px 0; font: 400 clamp(32px,5vw,52px)/1.36 var(--serif) }
+.mem-intro p:not(:first-child) { margin: 12px auto; max-width: 46em; font-size: 14px; line-height: 1.9; color: var(--muted) }
+.mem-nav {
+    display: grid;
+    grid-template-columns: repeat(6,minmax(0,1fr));
+    gap: 4px;
+    width: min(920px,100%);
+    margin: 0 auto 52px;
+    padding: 6px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    border-radius: 22px;
+    box-shadow: var(--shadow-sm);
+}
+.mem-nav a, .mem-link, .mem-action, .mem-pager, .mem-tools, .mem-filter, .mem-blurb,
+.mem-anniversary, .map-choice form, .mem-authors { display: flex; align-items: center; gap: 8px }
+.mem-nav a { padding: 13px 0; justify-content: center; color: var(--muted); border-radius: 16px; font-size: 14px }
+.mem-nav a[aria-current], .mem-nav a:hover { background: var(--pink-soft); color: var(--pink-dark) }
+.mem-nav a[aria-current] { font-weight: 700 }
+.mem-nav .icon { font-size: 17px }
+.mem-link { display: inline-flex; color: var(--pink-dark); padding: 6px 0; font-size: 14px; line-height: 1.5 }
+.mem-link:hover, .mem-card a:hover, .mem-anniversary:hover { color: var(--danger-strong); text-decoration: underline }
+.mem-action { padding: 10px 18px; justify-content: center; font-size: 14px; color: var(--pink-dark); background: var(--pink-soft); border-radius: 15px; white-space: nowrap }
+.mem-action:hover { background: var(--pink-dark); color: var(--surface) }
+.mem-action:disabled { cursor: wait; opacity: .7 }
+.mem-tools, .mem-blurb, .mem-filter { flex-wrap: wrap; justify-content: space-between }
+.mem-tools { margin-bottom: 15px }
+.mem-tools h2 { font-size: 28px }
+.mem-tools > span { color: var(--pink-dark); font: 500 22px var(--serif) }
+.mem-filter select { font: inherit; font-size: 14px; background: var(--surface); color: var(--ink); border: 1px solid var(--line-strong); border-radius: 14px; height: 40px; padding: 0 10px }
+.mem-blurb, .mem-empty, .mem-year-block > p { font-size: 14px; line-height: 1.8; color: var(--muted) }
+.mem-blurb { margin: 8px 0 24px }
+.mem-empty { text-align: center; padding: 54px 20px; background: var(--hero-bg); border-radius: 22px }
+.mem-empty .mem-link { margin: 10px 10px 0 }
+.mem-pager { flex-wrap: wrap; justify-content: center; color: var(--muted); font-size: 13px; gap: 24px; margin: 20px 0 }
+.mem-gallery { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 28px 18px }
+.mem-tile, .mem-strip a, .mem-day { position: relative; display: block; overflow: hidden; background: var(--surface-muted); border-radius: 18px }
+.mem-tile { width: 100%; aspect-ratio: 1; padding: 0; cursor: zoom-in }
+.mem-tile img, .mem-day img, .mem-strip img { width: 100%; height: 100%; object-fit: cover }
+.mem-tile img { transition: transform .25s }
+.mem-tile:hover img { transform: scale(1.04) }
+.mem-card-copy { padding: 11px 4px 0; font-size: 14px; line-height: 1.6 }
+.mem-card-copy > a { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
+.mem-card small, .map-choice small { display: block; margin: 0 0 3px; color: var(--muted); font: 12px/1.6 var(--sans); font-variant-numeric: tabular-nums }
+.mem-card summary { color: var(--pink-dark) }
+.mem-card details a { display: block; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line) }
+.mem-month { padding: 0 0 44px 28px; border-left: 1px solid var(--line-strong) }
+.mem-month h3 { position: relative; margin-bottom: 18px; font-size: 22px }
+.mem-month h3:before { content: ""; position: absolute; background: var(--pink); border-radius: 50%; width: 11px; height: 11px; left: -34px; top: calc(50% - 6px); box-shadow: 0 0 0 5px var(--pink-soft) }
+.mem-month h3 .icon { color: var(--pink-dark); font-size: 15px }
+.mem-calendar, .map-choice, .mem-year-block { border: 1px solid var(--line); border-radius: 24px; padding: 26px; background: var(--surface) }
+.mem-calendar .mem-pager { margin: 0 0 18px }
+.mem-days { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: 8px }
+.mem-week { padding: 8px; color: var(--muted); text-align: center; font-size: 13px }
+.mem-day { display: flex; justify-content: center; align-items: center; font: 500 17px var(--sans); color: var(--muted); background: var(--surface-soft); height: clamp(62px,8.4vw,96px); border-radius: 13px }
+a.mem-day { background: var(--pink-soft); color: var(--pink-dark) }
+.mem-day[aria-current], a.mem-day:hover { outline: 2px solid var(--pink-dark); outline-offset: 1px }
+.mem-day.pictured { color: white; background: #635d69 }
+.mem-day img, .mem-day.pictured:after { position: absolute; inset: 0 }
+.mem-day.pictured:after { content: ""; background: rgba(20,14,19,.32) }
+.mem-day b, .mem-day em { position: relative; z-index: 1 }
+.mem-day em { position: absolute; bottom: 5px; right: 7px; font: 11px var(--sans) }
+.mem-day-list, .mem-year-block, .map-choice { scroll-margin-top: 100px; margin-top: 32px }
+.mem-day-list:target h3, .map-choice:target h2 { color: var(--pink-dark) }
+.mem-day-list h3, .mem-year-block h3 { margin: 0 0 16px; font-size: 20px }
+.mem-review { padding: clamp(20px,4vw,48px); border-radius: 26px; background: var(--hero-bg); text-align: center }
+.mem-stats { display: grid; grid-template-columns: repeat(4,1fr); gap: 20px; margin-top: 28px; font-size: 13px; color: var(--muted) }
+.mem-stats b { display: block; margin-bottom: 7px; font: 400 clamp(30px,5vw,48px) Georgia,serif; color: var(--ink) }
+.mem-stats a:hover b { color: var(--pink-dark) }
+.mem-strip { display: flex; justify-content: center; gap: 8px; margin-top: 26px }
+.mem-strip a { flex: 1; aspect-ratio: 1.4; max-width: 210px; box-shadow: var(--shadow-sm) }
+.mem-chart { display: grid; grid-template-columns: repeat(12,minmax(0,1fr)); gap: 4px; background: var(--surface-soft); border-radius: 16px; padding: 16px 5px }
+.mem-chart a { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 8px; color: var(--muted); font-size: 12px }
+.mem-chart i { background: var(--pink); min-height: 2px; width: min(60%,32px); border-radius: 6px 6px 0 0 }
+.mem-chart a:hover i { background: var(--pink-dark) }
+.mem-authors { justify-content: center; flex-wrap: wrap; gap: 20px; font-size: 13px; color: var(--muted); margin-top: 16px }
+.mem-anniversary { gap: 20px; padding: 14px 0; border-top: 1px solid var(--line); font-size: 15px }
+.mem-anniversary time { color: var(--pink-dark); font: 20px Georgia,serif }
+.mem-anniversary .icon { margin-left: auto; flex: none }
+.memory-manage { max-width: 860px }
+.memory-manage .mem-intro { margin-top: 20px }
+.map-choice { margin-top: 16px }
+.map-choice h2 { font-size: 20px }
+.map-choice form { margin-top: 15px; justify-content: space-between; flex-wrap: wrap; font-size: 14px }
+.map-choice input { accent-color: var(--pink-dark); vertical-align: middle }
+.mem-broken img { display: none }
+.mem-broken:before { content: "图片暂不可用"; color: var(--muted); font-size: 12px }
+.mem-day.mem-broken:before { content: none }
+@media (max-width: 880px) {
+    .mem-gallery { grid-template-columns: repeat(3,minmax(0,1fr)) }
+    .mem-nav { grid-template-columns: repeat(3,1fr); margin-bottom: 32px }
+}
+@media (max-width: 640px) {
+    .memory-page { width: calc(100% - 28px); padding-top: 94px }
+    .mem-intro { margin-bottom: 22px }
+    .mem-gallery { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 20px 10px }
+    .mem-nav { border-radius: 18px; gap: 2px; padding: 4px }
+    .mem-nav a { padding: 12px 0; font-size: 13px; gap: 5px; border-radius: 13px }
+    .mem-tools h2 { font-size: 22px }
+    .mem-filter { gap: 5px }
+    .mem-filter select { padding: 0 4px; font-size: 13px; height: 36px }
+    .mem-action { padding: 8px 12px }
+    .mem-blurb { font-size: 13px; margin-bottom: 18px }
+    .mem-tile { border-radius: 14px }
+    .mem-month { padding: 0 0 30px 14px }
+    .mem-month h3 { font-size: 18px }
+    .mem-month h3:before { width: 8px; height: 8px; left: -19px; top: calc(50% - 4px); box-shadow: 0 0 0 3px var(--pink-soft) }
+    .mem-day-list, .mem-year-block { margin-top: 22px }
+    .mem-calendar, .map-choice, .mem-year-block { padding: 14px; border-radius: 18px }
+    .mem-calendar { padding: 12px 6px }
+    .mem-days { gap: 4px }
+    .mem-day { height: 44px; border-radius: 8px; font-size: 14px }
+    .mem-day em { font-size: 9px; bottom: 1px; right: 3px }
+    .mem-week { padding: 4px }
+    .mem-review h3 { font-size: 21px }
+    .mem-stats { grid-template-columns: 1fr 1fr }
+    .mem-chart { gap: 0; padding: 12px 0 }
+    .mem-chart span { font-size: 10px; white-space: nowrap }
+    .mem-strip a { border-radius: 9px; aspect-ratio: .85 }
+    .mem-strip { gap: 4px }
+}
+@media (max-width: 370px) {
+    .mem-nav a { font-size: 12px; gap: 3px }
+    .mem-nav .icon { font-size: 14px }
+}

@@ -5,19 +5,29 @@ services:
     build:
       context: .
       dockerfile: docker/Dockerfile
+    environment:
+      OURSTORY_SYNOLOGY_URL: "${OURSTORY_SYNOLOGY_URL:-}"
+      OURSTORY_TRUSTED_PROXIES: "${OURSTORY_TRUSTED_PROXIES:-}"
+      OURSTORY_PHOTO_CACHE_MB: "${OURSTORY_PHOTO_CACHE_MB:-64}"
+      OURSTORY_BACKUP_DIR: "/backups"
     ports:
-      - "${HTTP_PORT:-8080}:8080"
+      - "${HTTP_BIND:-127.0.0.1}:${HTTP_PORT:-8080}:8080"
     volumes:
       - ourstory_data:/data
+      - "${BACKUP_VOLUME:-ourstory_backups}:/backups"
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     healthcheck:
-      # /healthz 只探一下数据库连不连得上，不渲染页面，比探首页省得多
-      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/healthz > /dev/null || exit 1"]
-      interval: 30s
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/livez > /dev/null || exit 1"]
+      interval: 2m
       timeout: 5s
       retries: 3
       start_period: 20s
 
 volumes:
-  # 数据库、附件、密钥和站点配置都在这里。删掉它等于清空整个站点
   ourstory_data:
+  ourstory_backups:

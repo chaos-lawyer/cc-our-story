@@ -147,6 +147,7 @@
     const markDirty = () => { dirty = true; };
     form.addEventListener('input', markDirty);
     form.addEventListener('change', markDirty);
+    form.addEventListener('draft-saved', () => { dirty = false; });
     form.addEventListener('submit', () => {
       submitting = true;
       dirty = false;
@@ -207,13 +208,15 @@
     const mark = (state) => thumb.classList.add(state);
 
     // 脚本跑起来时图可能已经在缓存里了，这种情况下 load 不会再触发
-    if (image.complete) {
+    if (image.complete && (image.hasAttribute('src') || !image.dataset.photoSrc)) {
       mark(image.naturalWidth > 0 ? 'is-ready' : 'is-failed');
       return;
     }
 
     image.addEventListener('load', () => mark('is-ready'));
-    image.addEventListener('error', () => mark('is-failed'));
+    image.addEventListener('error', () => {
+      if (image.hasAttribute('src')) mark('is-failed');
+    });
   });
 
   /* 图片库通过复制按钮获取文件的完整地址。 */
@@ -319,174 +322,6 @@
     fillDays();
   });
 
-  /* 上传：图片库和正文插图共用这一套。
-     一次能选好几张，但仍旧一张一张地传 —— 服务端一次只收一张，
-     而且这样进度是准的，坏了也知道是坏在第几张 */
-  const antiforgery = () => document.querySelector('input[name="__RequestVerificationToken"]');
-
-  const uploadOne = (file, onProgress) => new Promise((resolve) => {
-    const request = new XMLHttpRequest();
-    const body = new FormData();
-    const verification = antiforgery();
-
-    body.append('file', file);
-    if (verification) body.append('__RequestVerificationToken', verification.value);
-
-    request.open('POST', '/admin/media?handler=Upload');
-    request.responseType = 'json';
-
-    // 使用上传进度事件更新进度条。
-    if (request.upload) {
-      request.upload.addEventListener('progress', (event) => {
-        if (event.lengthComputable) onProgress(event.loaded / event.total);
-      });
-    }
-
-    request.addEventListener('load', () => {
-      const data = request.response || {};
-      resolve(data.ok ? { ok: true, url: data.url } : { ok: false, error: data.error || '上传失败。' });
-    });
-
-    request.addEventListener('error', () => resolve({ ok: false, error: '网络开了个小差，稍后再试。' }));
-    request.send(body);
-  });
-
-  /* 进度条：整批算一个百分比，第几张单独用文字说 */
-  const progressBoard = (host) => {
-    const bar = host && host.querySelector('[data-upload-bar]');
-    const text = host && host.querySelector('[data-upload-text]');
-
-    return {
-      start() { if (host) host.hidden = false; },
-      set(ratio, label) {
-        if (bar) bar.style.width = Math.round(Math.min(1, Math.max(0, ratio)) * 100) + '%';
-        if (text) text.textContent = label;
-      },
-      stop(label) {
-        if (bar) bar.style.width = '100%';
-        if (text) text.textContent = label;
-        if (!host) return;
-        // 传完了把条子留一小会儿，让人看见它确实走到了头
-        setTimeout(() => { host.hidden = true; if (bar) bar.style.width = '0%'; }, 1200);
-      }
-    };
-  };
-
-  /* 顺序上传文件，每个文件完成后回调，并在结束时返回批次结果。 */
-  const uploadAll = async (files, host, onDone) => {
-    const board = progressBoard(host);
-    const total = files.length;
-    let uploaded = 0;
-    let failure = null;
-
-    board.start();
-
-    for (let index = 0; index < total; index++) {
-      const step = (fraction) => board.set(
-        (index + fraction) / total,
-        total > 1 ? '正在上传第 ' + (index + 1) + ' / ' + total + ' 张…' : '正在上传…'
-      );
-
-      step(0);
-      const result = await uploadOne(files[index], step);
-
-      if (result.ok) {
-        uploaded++;
-        if (onDone) onDone(result.url, files[index]);
-      } else if (!failure) {
-        failure = result.error;
-      }
-    }
-
-    const summary = failure
-      ? (uploaded > 0 ? '已上传 ' + uploaded + ' 张，其余上传失败：' + failure : failure)
-      : (total > 1 ? uploaded + ' 已上传多张图片。' : '图片已上传。');
-
-    board.stop(summary);
-    return { uploaded: uploaded, failure: failure, summary: summary };
-  };
-
-  /* 选了哪几张：浏览器自带的那句「7 个文件」等于什么都没说。
-     名字排成一行小标签，长名字交给 CSS 截断，多出来的收成「等 N 张」 */
-  const sizeText = (bytes) => bytes < 1024 * 1024
-    ? (bytes / 1024).toFixed(0) + ' KB'
-    : (bytes / 1024 / 1024).toFixed(1) + ' MB';
-
-  const describePick = (summary, files) => {
-    if (!summary) return;
-
-    summary.textContent = '';
-    summary.hidden = files.length === 0;
-    if (files.length === 0) return;
-
-    const shown = files.slice(0, 3);
-    const total = files.reduce((sum, file) => sum + file.size, 0);
-
-    shown.forEach((file) => {
-      const chip = document.createElement('li');
-      chip.textContent = file.name;
-      chip.title = file.name;
-      summary.appendChild(chip);
-    });
-
-    const rest = document.createElement('li');
-    rest.className = 'is-more';
-    rest.textContent = files.length > shown.length
-      ? '…等 ' + files.length + ' 张 · ' + sizeText(total)
-      : '共 ' + sizeText(total);
-    summary.appendChild(rest);
-  };
-
-  /* 图片库的上传表单：接管提交，改成带进度的逐张上传，传完再刷新列表 */
-  document.querySelectorAll('form[data-media-upload]').forEach((form) => {
-    const input = form.querySelector('[data-media-files]');
-    const host = form.querySelector('[data-upload-progress]');
-    const summary = form.querySelector('[data-file-summary]');
-    const submit = form.querySelector('button[type="submit"]');
-    if (!input) return;
-
-    input.addEventListener('change', () => describePick(summary, Array.from(input.files || [])));
-
-    form.addEventListener('submit', async (event) => {
-      const files = Array.from(input.files || []);
-      if (files.length === 0) return;
-
-      event.preventDefault();
-      if (submit) submit.disabled = true;
-
-      const result = await uploadAll(files, host);
-
-      input.value = '';
-      describePick(summary, []);
-      if (submit) submit.disabled = false;
-
-      // 全传上去了就刷新，新图会排在「最近上传」的最前面；
-      // 有失败的就停在这儿，把原因留在屏幕上
-      if (!result.failure) setTimeout(() => window.location.reload(), 700);
-    });
-  });
- 
-  document.querySelectorAll('[data-cover-uploader]').forEach((picker) => {
-    const target = picker.querySelector('[data-cover-target]');
-    const input = picker.querySelector('[data-cover-upload]');
-    const progressHost = picker.querySelector('[data-upload-progress]');
-    const status = picker.querySelector('[data-cover-status]');
-    if (!target || !input) return;
-
-    input.addEventListener('change', async () => {
-      const files = Array.from(input.files || []);
-      if (files.length === 0) return;
-
-      const result = await uploadAll(files.slice(0, 1), progressHost, (url) => {
-        target.value = url;
-        target.dispatchEvent(new Event('input', { bubbles: true }));
-      });
-
-      if (status) status.textContent = result.failure ? result.summary : '已设置封面';
-      input.value = '';
-    });
-  });
- 
   document.querySelectorAll('[data-shop-go], [data-shop-tip]').forEach((card) => {
     const go = card.dataset.shopGo;
     const tip = card.dataset.shopTip;
@@ -584,17 +419,14 @@
     });
   });
 
-  /* 点点滴滴和纪念日共用同一套 Markdown、预览和插图行为。 */
+  /* 点点滴滴和纪念日共用 Markdown 编辑与预览。 */
   document.querySelectorAll('[data-markdown-composer]').forEach((composer) => {
     const editor = composer.querySelector('[data-markdown-editor]');
     const editorPane = composer.querySelector('[data-markdown-editor-pane]');
     const previewPane = composer.querySelector('[data-markdown-preview-pane]');
     const editButton = composer.querySelector('[data-markdown-edit]');
     const previewButton = composer.querySelector('[data-markdown-preview-button]');
-    const uploadInput = composer.querySelector('[data-markdown-upload]');
-    const progressHost = composer.querySelector('[data-upload-progress]');
     const status = composer.querySelector('[data-markdown-status]');
-    const cover = composer.querySelector('.markdown-cover-field input');
     let renderedValue = null;
 
     if (!editor || !editorPane || !previewPane) return;
@@ -621,7 +453,7 @@
 
       const body = new FormData();
       body.append('content', editor.value);
-      const verification = antiforgery();
+      const verification = editor.form.elements.namedItem('__RequestVerificationToken');
       if (verification) body.append('__RequestVerificationToken', verification.value);
       status.textContent = '正在生成预览…';
 
@@ -637,63 +469,6 @@
       } catch (error) {
         status.textContent = '预览暂时生成不了，请稍后重试。';
       }
-    });
-
-    if (!uploadInput) return;
-
-    let caretKnown = false;
-    editor.addEventListener('focus', () => { caretKnown = true; });
-
-    const insertAt = () => {
-      const value = editor.value;
-      if (!caretKnown || typeof editor.selectionEnd !== 'number') return value.length;
-
-      const caret = Math.min(Math.max(editor.selectionEnd, 0), value.length);
-      const line = value.indexOf('\n', caret);
-
-      return line === -1 ? value.length : line;
-    };
-
-    const insert = (url) => {
-      const at = insertAt();
-      const before = editor.value.slice(0, at);
-      const after = editor.value.slice(at);
-      const head = before.length === 0 || before.endsWith('\n\n') ? '' : (before.endsWith('\n') ? '\n' : '\n\n');
-      const tail = after.length === 0 || after.startsWith('\n\n') ? '' : (after.startsWith('\n') ? '\n' : '\n\n');
-      const snippet = head + '![图片](' + url + ')' + tail;
-
-      if (typeof editor.setRangeText === 'function') {
-        editor.setRangeText(snippet, at, at, 'end');
-      } else {
-        editor.value = before + snippet + after;
-        editor.selectionStart = editor.selectionEnd = at + snippet.length;
-      }
-
-      caretKnown = true;
-      editor.dispatchEvent(new Event('input', { bubbles: true }));
-      if (cover && !cover.value) cover.value = url;
-    };
-
-    uploadInput.addEventListener('change', async () => {
-      const files = Array.from(uploadInput.files || []);
-      if (files.length === 0) return;
-
-      setMode(false);
-      status.textContent = '';
-
-      const result = await uploadAll(files, progressHost, insert);
-
-      if (result.uploaded > 0) {
-        renderedValue = null;
-        editor.focus();
-      }
-
-      // 进度条那行说的是传得怎么样，这里说的是正文里发生了什么，两句话不重样
-      status.textContent = result.failure
-        ? result.summary
-        : (result.uploaded > 1 ? result.uploaded + ' 张图片都插进正文了。' : '图片已插入正文。');
-
-      uploadInput.value = '';
     });
   });
 }());

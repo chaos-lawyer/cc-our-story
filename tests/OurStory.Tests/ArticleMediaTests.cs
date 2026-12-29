@@ -7,8 +7,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using OurStory.Core.Configuration;
 using OurStory.Services.Storage;
 using OurStory.Web.Infrastructure;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.PixelFormats;
+using SkiaSharp;
 using System.Text.Encodings.Web;
 using System.Text.Unicode;
 using Xunit;
@@ -35,8 +34,9 @@ public sealed class ArticleMediaTests : IDisposable {
 
         var path = Path.Combine(uploads, Key.Replace('/', Path.DirectorySeparatorChar));
         _ = Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        using (var image = new Image<Rgba32>(1600, 800)) {
-            image.Save(path);
+        using (var image = new SKBitmap(1600, 800))
+        using (var stream = File.Create(path)) {
+            Assert.True(image.Encode(stream, SKEncodedImageFormat.Png, 100));
         }
 
         var paths = new StoragePaths(uploads, thumbs, "/uploads");
@@ -119,6 +119,33 @@ public sealed class ArticleMediaTests : IDisposable {
 
         Assert.DoesNotContain("data-lightbox", html, StringComparison.Ordinal);
         Assert.Contains($"""<img src="{Url}" alt="" />""", html, StringComparison.Ordinal);
+    }
+
+    private const string SynologyUrl = "/private/photos/1234567890abcdef1234567890abcdef";
+
+    [Fact]
+    public async Task 群晖照片在正文和编辑器中只懒加载预览() {
+        const string body = $"""<p><img src="{SynologyUrl}" alt="旅行" /></p>""";
+        var article = await RenderAsync(body);
+        var editor = await _article.ShrinkImagesAsync(body);
+        foreach (var html in new[] { article, editor }) {
+            Assert.Contains($"data-photo-src=\"{SynologyUrl}/preview\"", html);
+            Assert.Contains("loading=\"lazy\" decoding=\"async\"", html);
+            Assert.DoesNotContain($"src=\"{SynologyUrl}/original\"", html);
+        }
+        Assert.Contains($"data-full=\"{SynologyUrl}/original\"", article);
+        Assert.DoesNotContain("/original", editor);
+        Assert.DoesNotContain("data-lightbox", editor);
+    }
+
+    [Fact]
+    public async Task 群晖照片即使套了链接也不会加载原图() {
+        var html = await RenderAsync($"""<a href="/story"><img data-src="unrelated" src="{SynologyUrl}" alt="海边" /></a>""");
+        Assert.StartsWith("<a href=\"/story\"><img", html);
+        Assert.Contains($"data-photo-src=\"{SynologyUrl}/preview\"", html);
+        Assert.EndsWith("</a>", html);
+        Assert.DoesNotContain("/original", html);
+        Assert.DoesNotContain("data-lightbox", html);
     }
 
     /// <summary>站外的图压不了，也就没有小图可给，原样输出。</summary>

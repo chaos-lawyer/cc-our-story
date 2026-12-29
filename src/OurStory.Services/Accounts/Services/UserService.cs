@@ -45,6 +45,7 @@ internal class UserService(OurStoryDbContext db) : IUserService {
             return false;
         }
 
+        user.SessionVersion++;
         user.PasswordHash = PasswordHasher.Hash(newPassword);
         _ = await db.SaveChangesAsync(cancellationToken);
         return true;
@@ -56,6 +57,7 @@ internal class UserService(OurStoryDbContext db) : IUserService {
             return;
         }
 
+        user.SessionVersion++;
         user.PasswordHash = PasswordHasher.Hash(newPassword);
         _ = await db.SaveChangesAsync(cancellationToken);
     }

@@ -1,13 +1,17 @@
 @page "/admin/account"
 @model OurStory.Web.Areas.Admin.Pages.AccountModel
 @inject ISettingsService SettingsService
+@inject AssetVersionProvider Assets
+@inject OurStory.Web.Synology.SynologyOptions Synology
 @{
     ViewData["ActiveMenu"] = "account";
     ViewData["Eyebrow"] = "ACCOUNT";
     ViewData["Title"] = "账号";
 
     var site = await SettingsService.GetAsync();
+    var avatar = site.RoleAvatar(User.Role());
 }
+<link rel="stylesheet" href="@Assets.Url("assets/avatar.css")">
 @if (!string.IsNullOrEmpty(Model.Error))
 {
     <p class="admin-error">@Icon("circle-alert")@Model.Error</p>
@@ -40,6 +44,58 @@
     </div>
 </div>
 
+<section class="admin-panel" id="avatar" aria-labelledby="avatar-title">
+    <h2 id="avatar-title">@Icon("user-round")我的头像</h2>
+    @Html.AntiForgeryToken()
+    <div class="avatar-row">
+        <div class="avatar-current">
+            @Icon("user-round")
+            <img src="@(string.IsNullOrWhiteSpace(avatar) ? null : avatar)" alt="当前头像" data-avatar-current>
+        </div>
+        <div>
+            <p>「@site.RoleName(User.Role())」的头像跟随站点访问设置。开启访客访问后，访客也能看到裁剪后的头像。</p>
+            <div class="avatar-buttons">
+                <input type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif,image/heic,image/heif" data-avatar-file hidden>
+                <button type="button" class="btn btn-ghost" data-avatar-local>@Icon("upload")本地选图</button>
+                @if (Synology.Enabled)
+                {
+                    <button type="button" class="btn btn-ghost" aria-haspopup="dialog" aria-controls="synology-picker" data-synology-open>@Icon("image")从群晖选图</button>
+                }
+            </div>
+        </div>
+    </div>
+    <p data-avatar-status role="status"></p>
+    <dialog id="avatar-cropper" aria-labelledby="cropper-title">
+        <h2 id="cropper-title">裁剪头像</h2>
+        <p id="crop-help">拖动照片调整位置，也可用方向键微调。</p>
+        <canvas width="512" height="512" tabindex="0" aria-label="圆形头像预览" aria-describedby="crop-help"></canvas>
+        <div class="avatar-scale">
+            <button class="btn btn-ghost" type="button" data-zoom-out aria-label="缩小">@Icon("zoom-out")</button>
+            <input type="range" min="1" max="5" step="0.01" value="1" aria-label="缩放头像">
+            <button class="btn btn-ghost" type="button" data-zoom-in aria-label="放大">@Icon("zoom-in")</button>
+            <button class="btn btn-ghost" type="button" data-avatar-reset aria-label="重置位置和缩放">@Icon("undo-2")</button>
+        </div>
+        @if (Synology.Enabled)
+        {
+            <label class="field-check" data-original-choice hidden>
+                <input type="checkbox" data-avatar-sync>
+                <span>同时上传原图到我的群晖个人空间
+                    <small>原图按上传年月存入 PhotoLibrary/OurStory/年/月，未经裁剪，可能包含拍摄时间、位置等信息。</small>
+                </span>
+            </label>
+            <div data-sync-options hidden>
+                <partial name="_SynologyUploadAlbum" />
+            </div>
+        }
+        <p data-crop-status role="status">保存后，圆形区域里的内容将作为站内头像。</p>
+        <div class="form-actions">
+            <button type="button" class="btn btn-ghost" data-avatar-cancel>取消</button>
+            <button type="button" class="btn" data-avatar-save>@Icon("check")保存头像</button>
+        </div>
+    </dialog>
+    <partial name="_AvatarLink" model="@(site.RoleAvatar(User.Role()))" />
+</section>
+
 <div class="admin-panel">
     <h2>@Icon("key-round")改口令</h2>
     <form method="post" asp-page-handler="Password">
@@ -62,3 +118,51 @@
         </div>
     </form>
 </div>
+
+@if (Synology.Enabled)
+{
+    <link rel="stylesheet" href="@Assets.Url("assets/synology.css")">
+    <partial name="_SynologyPicker" model="@(true)" />
+    <section class="admin-panel" id="synology" aria-labelledby="synology-title">
+        <h2 id="synology-title">@Icon("image")群晖相册</h2>
+        <p class="admin-panel-hint">
+            为「@site.RoleName(User.Role())」绑定自己的 Synology Photos 账号。网站只保存加密的登录会话，不保存密码。会话过期后，用同一账号重新登录即可恢复看图。
+        </p>
+        <p class="synology-status" role="status" data-account-status>正在检查绑定状态…</p>
+        <p class="admin-panel-hint" data-account-impact hidden></p>
+        <button type="button" class="btn btn-ghost" data-account-retry hidden>重新检查</button>
+        <form method="post" asp-page="/SynologyApi" asp-page-handler="Bind" data-synology-bind hidden>
+            <div class="field-grid">
+                <label class="field">
+                    <span>群晖账号</span>
+                    <input name="account" type="text" autocomplete="section-synology username" autocapitalize="none" spellcheck="false" required>
+                </label>
+                <label class="field">
+                    <span>群晖密码</span>
+                    <input name="password" type="password" autocomplete="section-synology current-password" required>
+                </label>
+                <label class="field">
+                    <span>动态验证码（已开启两步验证时填写）</span>
+                    <input name="otp" type="text" inputmode="numeric" autocomplete="one-time-code">
+                </label>
+            </div>
+            <button class="btn" type="submit">@Icon("link")<span data-bind-label>绑定账号</span></button>
+        </form>
+        <form method="post" asp-page="/SynologyApi" asp-page-handler="Unbind" class="form-actions" data-synology-unbind hidden
+              data-confirm-title="暂停群晖访问？" data-confirm="你和对方都将暂时看不到此账号的日记照片。照片引用会保留，使用同一群晖账号重新登录即可恢复。" data-confirm-ok="暂停访问">
+            <button class="btn btn-ghost" type="submit">暂停访问</button>
+        </form>
+        <form method="post" asp-page="/SynologyApi" asp-page-handler="Forget" class="form-actions" data-synology-forget hidden
+              data-confirm-title="彻底删除群晖绑定？" data-confirm="日记和草稿中的照片引用将永久失效，重新绑定也无法恢复。群晖原图和共享设置不会改变。临时停用请选择暂停访问。" data-confirm-ok="永久删除绑定">
+            <button class="btn btn-danger" type="submit">彻底删除绑定</button>
+        </form>
+    </section>
+}
+
+@section Scripts {
+    <script src="@Assets.Url("assets/avatar.js")" defer></script>
+    @if (Synology.Enabled)
+    {
+        <script src="@Assets.Url("assets/synology.js")" defer></script>
+    }
+}

@@ -21,34 +21,15 @@
 }
 
 <div class="admin-panel">
-    <h2>@Icon("upload")上传</h2>
-    <p class="admin-panel-hint">当前存储：@Model.DriverName</p>
-
-    <form method="post" enctype="multipart/form-data" data-media-upload>
-        <label class="field">
-            <span>选择图片</span>
-            <input type="file" name="files" accept="image/*" multiple required data-media-files>
-            <ul class="file-picked" data-file-summary hidden></ul>
-        </label>
-
-        <partial name="_UploadProgress" />
-
-        <div class="form-actions">
-            <button class="btn" type="submit">@Icon("upload")上传</button>
-        </div>
-    </form>
-</div>
-
-<div class="admin-panel">
-    <h2>@Icon("image")最近上传</h2>
+    <h2>@Icon("image")已有图片附件</h2>
 
     @if (Model.Items.Items.Count == 0)
     {
-        <p class="admin-empty">还没有上传过图片。</p>
+        <p class="admin-empty">暂无图片附件。</p>
     }
     else
     {
-        <p class="admin-panel-hint">一共 @Model.Items.TotalCount 张图片。</p>
+        <p class="admin-panel-hint">共 @Model.Items.TotalCount 张。附件链接可直接访问，请谨慎分享。这里的操作不会影响群晖照片。</p>
         <div class="media-grid">
             @foreach (var item in Model.Items.Items)
             {

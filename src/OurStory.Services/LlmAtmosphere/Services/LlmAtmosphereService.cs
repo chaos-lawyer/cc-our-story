@@ -140,7 +140,7 @@ internal sealed class LlmAtmosphereService(
 
         // 手动测试同样遵守发布状态与隐私设置，不绕过正常的内容保护规则
         if (moment.Status != MomentStatus.Published) {
-            return AtmosphereProbe.Blocked($"《{moment.Title}》目前还是草稿，草稿内容不会发送给模型。");
+            return AtmosphereProbe.Blocked("草稿内容不会发送给模型。");
         }
 
         if (moment.IsProtected && !options.IncludeProtected) {

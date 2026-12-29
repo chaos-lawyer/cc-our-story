@@ -1,0 +1,10 @@
+@inject OurStory.Web.Synology.SynologyOptions Synology
+@inject AssetVersionProvider Assets
+@if (Synology.Enabled && User.IsOwner())
+{
+    <aside data-photo-warning hidden role="status" class="photo-warning">
+        <span></span>
+        <a href="/admin/account#synology"><strong>查看群晖绑定</strong></a>
+    </aside>
+    <script src="@Assets.Url("assets/photo-status.js")" defer></script>
+}

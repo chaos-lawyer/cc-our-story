@@ -9,6 +9,30 @@
 	var site = await SettingsService.GetAsync();
 	var pager = new PaginationModel(Model.Items.Page, Model.Items.TotalPages, "/admin/moments");
 }
+@if (Model.Drafts.Count > 0)
+{
+    <section class="admin-panel">
+        <h2>@Icon("pen-line")继续写</h2>
+        <p class="admin-panel-hint">自动保存的副本只有你能看见。打开副本后，点保存才会更新正式记录。</p>
+        @foreach (var draft in Model.Drafts)
+        {
+            <article class="admin-moment-item">
+                <div class="admin-moment-summary">
+                    <div class="admin-moment-title"><a href="@draft.Url">@draft.Title</a></div>
+                    <small>@Model.ToLocal(draft.UpdatedAt).ToString("yyyy-MM-dd HH:mm") · @(draft.MomentId == null ? "新记录" : "未提交的修改")</small>
+                </div>
+                <div class="form-actions">
+                    <a class="btn btn-ghost" href="@draft.Url">继续写</a>
+                    <form method="post" asp-page-handler="Discard" data-confirm="只丢弃这份编辑副本，原记录和群晖照片都将保留。" data-confirm-ok="丢弃">
+                        <input type="hidden" name="draftId" value="@draft.Id">
+                        <input type="hidden" name="revision" value="@draft.Revision">
+                        <button type="submit" class="btn btn-ghost">丢弃</button>
+                    </form>
+                </div>
+            </article>
+        }
+    </section>
+}
 <div class="admin-panel">
 	<div class="admin-toolbar">
 		<p class="admin-panel-hint" style="margin:0">一共 @Model.Items.TotalCount 条记录。</p>
@@ -20,10 +44,11 @@
 		<div class="admin-moment-list">
 			@foreach (var moment in Model.Items.Items)
 			{
+				var canManage = SynologyPictures.CanManage(moment, User.UserId());
 				<article class="admin-moment-item">
 					<div class="admin-moment-summary">
 						<div class="admin-moment-title">
-							<a href="/admin/moments/edit/@moment.Id">@moment.Title</a>
+							<a href="@(canManage ? $"/admin/moments/edit/{moment.Id}" : $"/moments/{moment.Slug}")">@moment.Title</a>
 							@if (moment.IsProtected)
 							{
 								<span class="tag is-locked">@Icon("lock")上锁</span>
@@ -44,12 +69,15 @@
 					</div>
 					<div class="admin-moment-actions" aria-label="@moment.Title 的操作">
 						<a class="btn btn-ghost btn-small" href="/moments/@moment.Slug" target="_blank" rel="noopener" title="查看文章">@Icon("eye")<span>查看</span></a>
-						<a class="btn btn-ghost btn-small" href="/admin/moments/edit/@moment.Id" title="编辑文章">@Icon("pen-line")<span>编辑</span></a>
-						<form method="post" asp-page-handler="Delete" data-confirm-title="删除点点滴滴" data-confirm="这条记录下面的留言会一并删除，删掉之后找不回来了哦~" data-confirm-ok="删除">
-							<input type="hidden" name="id" value="@moment.Id">
-							<input type="hidden" name="page" value="@Model.Items.Page">
-							<button class="btn btn-danger btn-small" type="submit" title="删除文章">@Icon("trash-2")<span>删除</span></button>
-						</form>
+						@if (canManage)
+						{
+							<a class="btn btn-ghost btn-small" href="/admin/moments/edit/@moment.Id" title="编辑文章">@Icon("pen-line")<span>编辑</span></a>
+							<form method="post" asp-page-handler="Delete" data-confirm-title="删除点点滴滴" data-confirm="这条记录下面的留言会一并删除，删掉之后找不回来了哦~" data-confirm-ok="删除">
+								<input type="hidden" name="id" value="@moment.Id">
+								<input type="hidden" name="page" value="@Model.Items.Page">
+								<button class="btn btn-danger btn-small" type="submit" title="删除文章">@Icon("trash-2")<span>删除</span></button>
+							</form>
+						}
 					</div>
 				</article>
 			}

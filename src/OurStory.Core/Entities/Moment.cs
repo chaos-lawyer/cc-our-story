@@ -57,6 +57,9 @@ public class Moment {
     /// </summary>
     public string? Location { get; set; }
 
+    /// <summary>由记录者主动标记为旅行日记。</summary>
+    public bool IsTrip { get; set; }
+
     /// <summary>
     /// 获取或设置事情发生的日期，和发布时间分开，可以补记很久以前的事
     /// </summary>

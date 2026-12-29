@@ -6,6 +6,7 @@ using Microsoft.Extensions.Logging;
 using OurStory.Core.Configuration;
 using OurStory.Core.Entities;
 using OurStory.Core.Options;
+using OurStory.Services.Moments;
 using OurStory.Services.Storage;
 using System.Net;
 using System.Text.RegularExpressions;
@@ -57,13 +58,13 @@ internal sealed partial class MomentImageSource(
     private static IEnumerable<string> Candidates(Moment moment) {
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-        if (!string.IsNullOrWhiteSpace(moment.CoverUrl) && seen.Add(moment.CoverUrl)) {
+        if (!string.IsNullOrWhiteSpace(moment.CoverUrl) && !SynologyPictures.IsPhoto(moment.CoverUrl) && seen.Add(moment.CoverUrl)) {
             yield return moment.CoverUrl;
         }
 
         foreach (Match match in ImageSource().Matches(moment.ContentHtml ?? string.Empty)) {
             var url = WebUtility.HtmlDecode(match.Groups["value"].Value);
-            if (url.Length > 0 && seen.Add(url)) {
+            if (url.Length > 0 && !SynologyPictures.IsPhoto(url) && seen.Add(url)) {
                 yield return url;
             }
         }

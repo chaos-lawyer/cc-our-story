@@ -88,13 +88,15 @@
 
       const mark = (state) => cover.classList.add(state);
 
-      if (image.complete) {
+      if (image.complete && (image.hasAttribute('src') || !image.dataset.photoSrc)) {
         mark(image.naturalWidth > 0 ? 'is-ready' : 'is-failed');
         return;
       }
 
       image.addEventListener('load', () => mark('is-ready'));
-      image.addEventListener('error', () => mark('is-failed'));
+      image.addEventListener('error', () => {
+        if (image.hasAttribute('src')) mark('is-failed');
+      });
     });
   };
 

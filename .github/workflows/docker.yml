@@ -1,0 +1,154 @@
+name: Docker
+
+on:
+  push:
+    tags:
+      - 'v*'
+  # 手动运行只做本地构建和验证，不登录 GHCR。
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docker-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  verify:
+    name: 验证应用、部署配置与容器启动
+    if: github.event_name == 'workflow_dispatch' || (github.event.created && !github.event.deleted)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: 检查版本标签
+        if: github.event_name == 'push'
+        run: |
+          set -euo pipefail
+          if [[ ! "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ || ${#GITHUB_REF_NAME} -gt 128 ]]; then
+            echo "请使用 v1.2.3 或 v1.2.3-rc.1 格式的版本标签。" >&2
+            exit 1
+          fi
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+
+      - name: 测试并核对迁移和前端脚本
+        run: |
+          set -euo pipefail
+          dotnet test OurStory.sln -c Release
+          dotnet tool restore
+          dotnet dotnet-ef migrations has-pending-model-changes --project src/OurStory.Data --configuration Release --no-build
+          find src/OurStory.Web/wwwroot/assets -type f -name '*.js' -print0 | xargs -0 -n1 node --check
+
+      - name: 确认源码和预构建镜像使用相同的端口、数据卷和运行配置
+        run: |
+          set -euo pipefail
+          for config in compose.yaml compose.image.yaml; do
+            docker compose -f "$config" config --format json > "$RUNNER_TEMP/$config.json"
+            jq -S 'del(.services.web.build, .services.web.image)' "$RUNNER_TEMP/$config.json" > "$RUNNER_TEMP/$config.runtime"
+          done
+          jq -e '.services.web | has("image") and (has("build") | not)' "$RUNNER_TEMP/compose.image.yaml.json"
+          diff -u "$RUNNER_TEMP/compose.yaml.runtime" "$RUNNER_TEMP/compose.image.yaml.runtime"
+
+      - name: 使用临时数据卷验证 x86-64 容器
+        run: |
+          set -euo pipefail
+          docker build -f docker/Dockerfile -t ourstory:check .
+          container=$(docker run -d ourstory:check)
+          trap 'docker rm -fv "$container" > /dev/null' EXIT
+          for _ in {1..60}; do
+            if docker exec "$container" curl -fs http://127.0.0.1:8080/healthz > /dev/null; then
+              docker exec "$container" curl -fsS http://127.0.0.1:8080/livez > /dev/null
+              docker exec "$container" sh -ec 'test -w /data && test -w /backups && test "$(id -u)" != 0'
+              exit 0
+            fi
+            sleep 1
+          done
+          echo '站点未能在 60 秒内就绪。' >&2
+          exit 1
+
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+        if: github.event_name == 'workflow_dispatch'
+        with:
+          platforms: arm64
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        if: github.event_name == 'workflow_dispatch'
+      - name: 手动演练 ARM64 构建
+        if: github.event_name == 'workflow_dispatch'
+        run: docker buildx build --platform linux/arm64 --output type=cacheonly -f docker/Dockerfile .
+
+  publish:
+    name: 发布 GHCR 多架构镜像
+    needs: verify
+    if: github.event_name == 'push' && github.ref_type == 'tag' && github.event.created && !github.event.deleted
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: 获取小写镜像名
+        run: |
+          repo=$(printf '%s' "$GITHUB_REPOSITORY" | tr '[:upper:]' '[:lower:]')
+          echo "IMAGE=ghcr.io/$repo" >> "$GITHUB_ENV"
+
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+        with:
+          platforms: arm64
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: 构建并推送版本镜像
+        id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: docker/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: |
+            ${{ env.IMAGE }}:${{ github.ref_name }}
+            ${{ env.IMAGE }}:sha-${{ github.sha }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.version=${{ github.ref_name }}
+            org.opencontainers.image.licenses=MIT
+
+      - name: 验证两种架构，更新稳定版并输出部署摘要
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          docker buildx imagetools inspect --raw "$IMAGE@$DIGEST" | jq -e '
+            [.manifests[].platform | select(.os == "linux") | .architecture]
+            | (index("amd64") != null and index("arm64") != null)'
+          if [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            # 构建期间可能有更新的版本进入仓库。发布前重新取标签，避免旧任务覆盖新版本。
+            latest=$(gh api --paginate "repos/$GITHUB_REPOSITORY/tags?per_page=100" --jq '.[].name' |
+              grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1)
+            if [[ "$GITHUB_REF_NAME" == "$latest" ]]; then
+              docker buildx imagetools create --tag "$IMAGE:latest" "$IMAGE@$DIGEST"
+            fi
+          fi
+          printf '### %s\n\n`OURSTORY_IMAGE=%s@%s`\n' "$GITHUB_REF_NAME" "$IMAGE" "$DIGEST" >> "$GITHUB_STEP_SUMMARY"

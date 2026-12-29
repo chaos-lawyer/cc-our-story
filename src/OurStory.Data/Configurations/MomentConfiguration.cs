@@ -19,11 +19,18 @@ public class MomentConfiguration : IEntityTypeConfiguration<Moment> {
         _ = builder.ToTable("moments");
 
         _ = builder.HasKey(moment => moment.Id);
+        // 避免并发发布覆盖另一端刚保存的私密配图草稿。
+        // 并发比较与 TimestampConverters 采用同样的毫秒精度。
+        builder.Property(moment => moment.UpdatedAt).IsConcurrencyToken().Metadata.SetValueComparer(
+            new Microsoft.EntityFrameworkCore.ChangeTracking.ValueComparer<DateTimeOffset>(
+                (a, b) => a.ToUnixTimeMilliseconds() == b.ToUnixTimeMilliseconds(),
+                value => value.ToUnixTimeMilliseconds().GetHashCode()));
+        _ = builder.Property(moment => moment.ContentHtml).IsConcurrencyToken();
 
         _ = builder.Property(moment => moment.Title).HasMaxLength(180).IsRequired();
         _ = builder.Property(moment => moment.Slug).HasMaxLength(80).IsRequired();
         _ = builder.Property(moment => moment.Summary).HasMaxLength(400);
-        _ = builder.Property(moment => moment.CoverUrl).HasMaxLength(500);
+        _ = builder.Property(moment => moment.CoverUrl).HasMaxLength(500).IsConcurrencyToken();
         _ = builder.Property(moment => moment.Mood).HasMaxLength(32);
         _ = builder.Property(moment => moment.Location).HasMaxLength(120);
         _ = builder.Property(moment => moment.Password).HasMaxLength(128);

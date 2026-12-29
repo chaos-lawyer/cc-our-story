@@ -1,0 +1,55 @@
+@using OurStory.Web.Pages.Memories
+@model OurStory.Web.Pages.Memories.IndexModel
+@{
+    var timeline = Model.Section == "timeline";
+}
+<div class="mem-blurb">
+    <p>@(timeline ? "按日记发生月份排列。每月内相同的照片只显示一次。" : "来自双方已发布的日记。点照片看大图，点标题回到日记。")</p>
+    <span>@Model.PhotoCount 张照片</span>
+</div>
+@if (Model.Photos.Count == 0)
+{
+    <div class="mem-empty">
+        <p>这里还没有可显示的照片。发布一篇带群晖照片的日记，两个人就能在这里一起看。</p>
+        <a class="mem-link" href="/admin/moments/edit">@Icon("pen-line")写日记</a>
+        <a class="mem-link" href="/admin/account#synology">检查群晖绑定 @Icon("arrow-right")</a>
+    </div>
+}
+else if (timeline)
+{
+    @foreach (var group in Model.Photos.GroupBy(p => (p.Story.Date.Year, p.Story.Date.Month)))
+    {
+        <section class="mem-month">
+            <h3><a href="@IndexModel.CalendarUrl(group.First().Story.Date)">@group.Key.Year 年 @group.Key.Month 月 @Icon("calendar-days")</a></h3>
+            <div class="mem-gallery">
+                @foreach (var photo in group)
+                {
+                    <partial name="_MemoryPhoto" model="photo" />
+                }
+            </div>
+        </section>
+    }
+}
+else
+{
+    <div class="mem-gallery">
+        @foreach (var photo in Model.Photos)
+        {
+            <partial name="_MemoryPhoto" model="photo" />
+        }
+    </div>
+}
+@if (Model.PageCount > 1)
+{
+    <nav class="mem-pager" aria-label="翻页">
+        @if (Model.PageNumber > 1)
+        {
+            <a class="mem-link" href="@Model.PageUrl(Model.PageNumber - 1)">@Icon("arrow-left")上一页</a>
+        }
+        <span>@Model.PageNumber / @Model.PageCount</span>
+        @if (Model.PageNumber < Model.PageCount)
+        {
+            <a class="mem-link" href="@Model.PageUrl(Model.PageNumber + 1)">下一页 @Icon("arrow-right")</a>
+        }
+    </nav>
+}

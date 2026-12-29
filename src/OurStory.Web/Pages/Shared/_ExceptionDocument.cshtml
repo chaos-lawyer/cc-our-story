@@ -14,7 +14,7 @@
     <meta name="theme-color" content="#fffaf8" media="(prefers-color-scheme: light)">
     <meta name="theme-color" content="#17151b" media="(prefers-color-scheme: dark)">
     <title>@Model.Title</title>
-    <script>
+    <script nonce="@Context.Items["ScriptNonce"]">
         (function () {
             var mode = null;
             try { mode = localStorage.getItem('cc-color-mode'); } catch (e) {}
@@ -50,7 +50,12 @@
     <p class="exception-eyebrow">OUR STORY · @Model.Code</p>
     <h1 id="exception-title">@Model.Title</h1>
     <p class="exception-message" data-exception-message>@Model.Message</p>
-    <button class="exception-action" type="button" onclick="if(history.length > 1){history.back()}else{location.href='/'}">@Inline("arrow-left")返回上一页</button>
+    <button class="exception-action" type="button">@Inline("arrow-left")返回上一页</button>
 </main>
+<script nonce="@Context.Items["ScriptNonce"]">
+    document.querySelector('.exception-action').addEventListener('click', function () {
+        if (history.length > 1) { history.back(); } else { location.href = '/'; }
+    });
+</script>
 </body>
 </html>

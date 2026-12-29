@@ -30,7 +30,11 @@ public class IndexModel(
     ICycleService cycles,
     VisitorIdentityAccessor visitors,
     HeartbeatTokenService tokens,
-    MomentUnlockStore unlockStore) : PageModel {
+    MomentUnlockStore unlockStore,
+    MemoryBook book,
+    OurStory.Core.Time.SiteClock clock) : PageModel {
+    public IReadOnlyList<MemoryEntry> Memories { get; private set; } = [];
+
     /// <summary>
     /// 执行 Site 操作
     /// </summary>
@@ -97,7 +101,8 @@ public class IndexModel(
     public async Task OnGetAsync(CancellationToken cancellationToken) {
         Site = await settingsService.GetAsync(cancellationToken);
 
-        var viewer = new MomentViewer(User.IsOwner(), unlockStore.UnlockedIds());
+        var viewer = new MomentViewer(User.IsOwner(), unlockStore.UnlockedIds(), User.UserId());
+        if (User.UserId() is { } me) Memories = await book.OnThisDayAsync(me, clock.Today, cancellationToken);
         LatestMoments = await moments.GetLatestAsync(3, viewer, cancellationToken);
         MomentsCount = await moments.CountPublishedAsync(cancellationToken);
         AnniversariesCount = await anniversaries.CountForViewerAsync(User.IsOwner(), cancellationToken);

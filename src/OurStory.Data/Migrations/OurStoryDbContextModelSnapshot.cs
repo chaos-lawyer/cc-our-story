@@ -15,7 +15,7 @@ namespace OurStory.Data.Migrations
         protected override void BuildModel(ModelBuilder modelBuilder)
         {
 #pragma warning disable 612, 618
-            modelBuilder.HasAnnotation("ProductVersion", "10.0.10");
+            modelBuilder.HasAnnotation("ProductVersion", "10.0.12");
 
             modelBuilder.Entity("OurStory.Core.Entities.AffinityAnswer", b =>
                 {
@@ -455,6 +455,41 @@ namespace OurStory.Data.Migrations
                     b.ToTable("cycle_records", (string)null);
                 });
 
+            modelBuilder.Entity("OurStory.Core.Entities.EditorDraft", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("MomentId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("ProtectedInput")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Revision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long?>("SourceVersion")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("UpdatedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MomentId");
+
+                    b.HasIndex("UserId", "UpdatedAt");
+
+                    b.ToTable("editor_drafts", (string)null);
+                });
+
             modelBuilder.Entity("OurStory.Core.Entities.HeartPointEntry", b =>
                 {
                     b.Property<long>("Id")
@@ -549,14 +584,19 @@ namespace OurStory.Data.Migrations
                         .HasColumnType("TEXT");
 
                     b.Property<string>("ContentHtml")
+                        .IsConcurrencyToken()
                         .IsRequired()
                         .HasColumnType("TEXT");
 
                     b.Property<string>("CoverUrl")
+                        .IsConcurrencyToken()
                         .HasMaxLength(500)
                         .HasColumnType("TEXT");
 
                     b.Property<long>("CreatedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("IsTrip")
                         .HasColumnType("INTEGER");
 
                     b.Property<string>("Location")
@@ -592,6 +632,7 @@ namespace OurStory.Data.Migrations
                         .HasColumnType("TEXT");
 
                     b.Property<long>("UpdatedAt")
+                        .IsConcurrencyToken()
                         .HasColumnType("INTEGER");
 
                     b.Property<int>("ViewCount")
@@ -874,6 +915,78 @@ namespace OurStory.Data.Migrations
                     b.ToTable("shop_presets", (string)null);
                 });
 
+            modelBuilder.Entity("OurStory.Core.Entities.SynologyBinding", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Account")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("NasUserId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ProtectedSession")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Server")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId")
+                        .IsUnique();
+
+                    b.ToTable("synology_bindings", (string)null);
+                });
+
+            modelBuilder.Entity("OurStory.Core.Entities.SynologyReference", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("BindingId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("CreatedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid?>("EditorDraftId")
+                        .IsConcurrencyToken()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("MomentId")
+                        .IsConcurrencyToken()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("ProtectedLocation")
+                        .IsConcurrencyToken()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ProtectedPhoto")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BindingId");
+
+                    b.HasIndex("EditorDraftId");
+
+                    b.HasIndex("MomentId");
+
+                    b.ToTable("synology_references", (string)null);
+                });
+
             modelBuilder.Entity("OurStory.Core.Entities.User", b =>
                 {
                     b.Property<int>("Id")
@@ -898,6 +1011,9 @@ namespace OurStory.Data.Migrations
                         .HasColumnType("TEXT");
 
                     b.Property<int>("Role")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("SessionVersion")
                         .HasColumnType("INTEGER");
 
                     b.Property<string>("UserName")
@@ -1055,6 +1171,20 @@ namespace OurStory.Data.Migrations
                     b.Navigation("UpdatedByUser");
                 });
 
+            modelBuilder.Entity("OurStory.Core.Entities.EditorDraft", b =>
+                {
+                    b.HasOne("OurStory.Core.Entities.Moment", null)
+                        .WithMany()
+                        .HasForeignKey("MomentId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("OurStory.Core.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("OurStory.Core.Entities.HeartPointEntry", b =>
                 {
                     b.HasOne("OurStory.Core.Entities.User", "User")
@@ -1132,6 +1262,38 @@ namespace OurStory.Data.Migrations
                     b.Navigation("Preset");
 
                     b.Navigation("Seller");
+                });
+
+            modelBuilder.Entity("OurStory.Core.Entities.SynologyBinding", b =>
+                {
+                    b.HasOne("OurStory.Core.Entities.User", null)
+                        .WithOne()
+                        .HasForeignKey("OurStory.Core.Entities.SynologyBinding", "UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("OurStory.Core.Entities.SynologyReference", b =>
+                {
+                    b.HasOne("OurStory.Core.Entities.SynologyBinding", "Binding")
+                        .WithMany()
+                        .HasForeignKey("BindingId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("OurStory.Core.Entities.EditorDraft", null)
+                        .WithMany()
+                        .HasForeignKey("EditorDraftId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("OurStory.Core.Entities.Moment", "Moment")
+                        .WithMany()
+                        .HasForeignKey("MomentId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.Navigation("Binding");
+
+                    b.Navigation("Moment");
                 });
 
             modelBuilder.Entity("OurStory.Core.Entities.User", b =>

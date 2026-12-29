@@ -26,6 +26,14 @@
         new SelectListItem("不加密", "None")
     };
 }
+@{ var isPrivate = await Model.IsPrivateAsync(); }
+<form method="post" asp-page-handler="Privacy" class="admin-panel site-privacy"
+      data-confirm="@(isPrivate ? "访客将能访问公开日记、旧附件和头像，确定开启访客访问？" : "访客将需要登录才能访问本站，确定开启私密模式？")">
+    <h2>@Icon("lock")@(isPrivate ? "全站私密" : "允许访客访问")</h2>
+    <p>@(isPrivate ? "需要登录才能访问本站，旧附件和头像也受保护。" : "访客可以访问公开记录、旧附件和头像。")草稿始终仅作者可见，群晖日记照片只对你们开放。</p>
+    <input type="hidden" name="makePrivate" value="@(isPrivate ? "false" : "true")">
+    <button class="btn btn-ghost" type="submit">@(isPrivate ? "允许访客访问" : "开启全站私密")</button>
+</form>
 <form method="post" data-dirty-guard>
     @if (!string.IsNullOrEmpty(Model.Error))
     {
@@ -71,6 +79,7 @@
 
     <div class="admin-panel">
         <h2>@Icon("heart")两个人</h2>
+        <p class="admin-panel-hint">你们可以分别在<a href="/admin/account#avatar">账号 → 我的头像</a>里选图、裁剪或填写图片地址。</p>
         <div class="field-grid">
             <label class="field">
                 <span>男主名字</span>
@@ -79,14 +88,6 @@
             <label class="field">
                 <span>女主名字</span>
                 <input asp-for="Input.GirlName" type="text" maxlength="32" required>
-            </label>
-            <label class="field">
-                <span>男主头像地址</span>
-                <input asp-for="Input.BoyAvatar" type="text" maxlength="500" placeholder="留空时显示文字头像">
-            </label>
-            <label class="field">
-                <span>女主头像地址</span>
-                <input asp-for="Input.GirlAvatar" type="text" maxlength="500" placeholder="留空时显示文字头像">
             </label>
             <label class="field">
                 <span>男主个性短句</span>
@@ -126,9 +127,9 @@
     </div>
 
     <div class="admin-panel">
-        <h2>@Icon("image")附件存储</h2>
+        <h2>@Icon("image")已有附件存储</h2>
         <p class="admin-panel-hint">
-            本地存储与 OSS 使用相同的路径规则。完整同步 <code>uploads</code> 后再切换存储策略，已有图片地址将保持不变。
+            此设置仅用于管理已有附件，不影响群晖照片和个人头像。切换存储策略前请先完整同步 <code>uploads</code>。
         </p>
         <div class="field-grid">
             <label class="field">

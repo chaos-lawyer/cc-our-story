@@ -21,7 +21,7 @@ public class MomentEditPageTests {
     public async Task 新建保存后返回点点滴滴列表() {
         await using var db = TestDoubles.Database(nameof(新建保存后返回点点滴滴列表));
         var service = Service(db);
-        var page = Page(service);
+        var page = Page(service, db);
         page.Input = Input("新的记录");
 
         var result = await page.OnPostAsync(null, default);
@@ -42,7 +42,8 @@ public class MomentEditPageTests {
             MomentDate = new DateTime(2026, 8, 14),
             Status = MomentStatus.Published
         }, 0);
-        var page = Page(service);
+        var page = Page(service, db);
+        page.SourceVersion = created.UpdatedAt.ToUnixTimeMilliseconds();
         page.Input = Input("新标题");
 
         var result = await page.OnPostAsync(created.Id, default);
@@ -55,14 +56,16 @@ public class MomentEditPageTests {
     private static MomentService Service(Data.OurStoryDbContext db) =>
         new(db, new SettingsStub(), new MarkdownRenderer(), TestDoubles.NoPoints(), TestDoubles.Notifications(), TestDoubles.Atmosphere(), TestDoubles.Clock());
 
-    private static MomentEditPage Page(IMomentService service) {
+    private static MomentEditPage Page(IMomentService service, Data.OurStoryDbContext db) {
         var httpContext = new DefaultHttpContext {
             RequestServices = new ServiceCollection()
                 .AddSingleton<ITempDataProvider, MemoryTempDataProvider>()
                 .AddSingleton<ITempDataDictionaryFactory, TempDataDictionaryFactory>()
                 .BuildServiceProvider()
         };
-        return new MomentEditPage(service, TestDoubles.Clock()) {
+        var drafts = new OurStory.Web.Infrastructure.EditorDrafts(db,
+            new Microsoft.AspNetCore.DataProtection.EphemeralDataProtectionProvider(), TestDoubles.Markdown());
+        return new MomentEditPage(service, TestDoubles.Clock(), drafts) {
             PageContext = new PageContext { HttpContext = httpContext }
         };
     }

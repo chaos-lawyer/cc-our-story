@@ -17,6 +17,18 @@ public class MediaUrlsTests {
     private const string OssOrigin = "https://img.example.com";
     private const string OssProcess = "?x-oss-process=image/auto-orient,1/resize,m_fill,w_720,h_540/format,webp";
 
+    [Fact]
+    public void 群晖封面预览和查看原图按用途分开() {
+        const string url = "/private/photos/1234567890abcdef1234567890abcdef";
+        foreach (var media in new[] { Local(), Oss() }) {
+            Assert.Equal(url + "/cover", media.Cover(url));
+            Assert.Equal(url + "/preview", media.Preview(url));
+            Assert.Null(media.LocalKey(url));
+        }
+        Assert.Equal(url + "/original", MediaUrls.Original(url));
+        Assert.Equal("/uploads/old.jpg", MediaUrls.Original("/uploads/old.jpg"));
+    }
+
     /// <summary>本地附件换成 /thumbs 下同名的那一份。</summary>
     [Fact]
     public void 本地附件换成缩略图地址() =>

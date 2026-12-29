@@ -5,9 +5,7 @@
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging.Abstractions;
 using OurStory.Services.Storage;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.Metadata.Profiles.Exif;
-using SixLabors.ImageSharp.PixelFormats;
+using SkiaSharp;
 using Xunit;
 
 namespace OurStory.Tests;
@@ -47,7 +45,9 @@ public sealed class ThumbnailServiceTests : IDisposable {
         Assert.NotNull(thumb);
         Assert.True(File.Exists(thumb));
 
-        var info = await Image.IdentifyAsync(thumb!);
+        using var codec = SKCodec.Create(thumb!);
+        Assert.Equal(SKEncodedImageFormat.Webp, codec.EncodedFormat);
+        var info = codec.Info;
         Assert.Equal(720, info.Width);
         Assert.Equal(540, info.Height);
     }
@@ -71,8 +71,11 @@ public sealed class ThumbnailServiceTests : IDisposable {
 
         var thumb = await _service.EnsureAsync(key);
 
-        using var image = await Image.LoadAsync(thumb!);
-        Assert.Equal(1, image.Frames.Count);
+        using var codec = SKCodec.Create(thumb!);
+        Assert.InRange(codec.FrameCount, 0, 1);
+        using var image = SKBitmap.Decode(codec);
+        var color = image.GetPixel(360, 270);
+        Assert.True(color.Red > color.Blue);
     }
 
     /// <summary>手机拍的竖图靠 EXIF 摆正，缩略图得先摆正再裁，不能躺着出来。</summary>
@@ -86,17 +89,45 @@ public sealed class ThumbnailServiceTests : IDisposable {
 
         var thumb = await _service.EnsureAsync(key);
 
-        using var image = await Image.LoadAsync<Rgba32>(thumb!);
+        using var image = SKBitmap.Decode(thumb!);
 
         Assert.Equal(720, image.Width);
         Assert.Equal(540, image.Height);
 
         // webp 是有损的，比通道大小就够了，不必对着具体数值较真
-        var top = image[360, 20];
-        var bottom = image[360, 520];
+        var top = image.GetPixel(360, 20);
+        var bottom = image.GetPixel(360, 520);
 
-        Assert.True(top.R > top.B, $"上半边该是红的，实际 {top}");
-        Assert.True(bottom.B > bottom.R, $"下半边该是蓝的，实际 {bottom}");
+        Assert.True(top.Red > top.Blue, $"上半边该是红的，实际 {top}");
+        Assert.True(bottom.Blue > bottom.Red, $"下半边该是蓝的，实际 {bottom}");
+    }
+
+    [Theory]
+    [InlineData(1, 10, 10)]
+    [InlineData(2, 190, 10)]
+    [InlineData(3, 190, 90)]
+    [InlineData(4, 10, 90)]
+    [InlineData(5, 10, 10)]
+    [InlineData(6, 90, 10)]
+    [InlineData(7, 90, 190)]
+    [InlineData(8, 10, 190)]
+    public async Task 预览图按EXIF旋转及镜像(byte orientation, int x, int y) {
+        const string key = "ourstory/public/2026/08/orientation.jpg";
+        WriteRotated(key, 200, 100, orientation);
+        var preview = await _service.EnsureAsync(key, ImageVariant.Preview);
+
+        using var image = SKBitmap.Decode(preview!);
+        Assert.Equal(orientation < 5 ? 200 : 100, image.Width);
+        Assert.Equal(orientation < 5 ? 100 : 200, image.Height);
+        Assert.True(image.GetPixel(x, y).Green > 200);
+    }
+
+    [Fact]
+    public async Task 损坏的图片不生成缓存() {
+        const string key = "broken.png";
+        await File.WriteAllTextAsync(Path.Combine(_paths.UploadsRoot, key), "broken");
+        Assert.Null(await _service.MeasureAsync(key));
+        Assert.Null(await _service.EnsureAsync(key));
     }
 
     /// <summary>第二次直接用缓存好的那份，不再重压一遍。</summary>
@@ -148,7 +179,7 @@ public sealed class ThumbnailServiceTests : IDisposable {
 
         var preview = await _service.EnsureAsync(Key, ImageVariant.Preview);
 
-        var info = await Image.IdentifyAsync(preview!);
+        var info = SKBitmap.DecodeBounds(preview!);
         Assert.Equal(ImageVariant.Preview.Width, info.Width);
         Assert.Equal(ImageVariant.Preview.Width / 3, info.Height);
     }
@@ -160,7 +191,7 @@ public sealed class ThumbnailServiceTests : IDisposable {
 
         var preview = await _service.EnsureAsync(Key, ImageVariant.Preview);
 
-        var info = await Image.IdentifyAsync(preview!);
+        var info = SKBitmap.DecodeBounds(preview!);
         Assert.Equal(600, info.Width);
         Assert.Equal(400, info.Height);
     }
@@ -232,41 +263,49 @@ public sealed class ThumbnailServiceTests : IDisposable {
         var path = Path.Combine(_paths.UploadsRoot, key.Replace('/', Path.DirectorySeparatorChar));
         _ = Directory.CreateDirectory(Path.GetDirectoryName(path)!);
 
-        using var image = new Image<Rgba32>(width, height);
-        image.Save(path);
+        using var image = new SKBitmap(width, height);
+        using var stream = File.Create(path);
+        Assert.True(image.Encode(stream, SKEncodedImageFormat.Png, 100));
     }
 
-    // 左半边红、右半边蓝，再打上 Orientation=6：摆正后红的那半边应该在上面
-    private void WriteRotated(string key, int width, int height) {
+    // 左半边红、右半边蓝，左上角用绿色标记，方便验证镜像。
+    private void WriteRotated(string key, int width, int height, byte orientation = 6) {
         var path = Path.Combine(_paths.UploadsRoot, key.Replace('/', Path.DirectorySeparatorChar));
         _ = Directory.CreateDirectory(Path.GetDirectoryName(path)!);
 
-        using var image = new Image<Rgba32>(width, height);
-        image.ProcessPixelRows(accessor => {
-            for (var y = 0; y < accessor.Height; y++) {
-                var row = accessor.GetRowSpan(y);
-                for (var x = 0; x < row.Length; x++) {
-                    row[x] = x < width / 2 ? Color.Red : Color.Blue;
-                }
-            }
-        });
+        using var image = new SKBitmap(width, height);
+        using var canvas = new SKCanvas(image);
+        canvas.Clear(SKColors.Red);
+        using var paint = new SKPaint { Color = SKColors.Blue };
+        canvas.DrawRect(width / 2, 0, width / 2, height, paint);
+        paint.Color = SKColors.Lime;
+        canvas.DrawRect(0, 0, 20, 20, paint);
 
-        image.Metadata.ExifProfile = new ExifProfile();
-        image.Metadata.ExifProfile.SetValue(ExifTag.Orientation, (ushort)ExifOrientationMode.RightTop);
-
-        image.Save(path);
+        // 在 JPEG 起始标记之后插入仅含 Orientation 的 EXIF APP1 段。
+        using var data = image.Encode(SKEncodedImageFormat.Jpeg, 95);
+        using var stream = File.Create(path);
+        stream.Write(Convert.FromHexString("FFD8FFE1002245786966000049492A000800000001001201030001000000"));
+        stream.Write([orientation, 0, 0, 0, 0, 0, 0, 0]);
+        stream.Write(data.AsSpan()[2..]);
     }
 
     private void WriteAnimation(string key, int frames) {
         var path = Path.Combine(_paths.UploadsRoot, key.Replace('/', Path.DirectorySeparatorChar));
         _ = Directory.CreateDirectory(Path.GetDirectoryName(path)!);
 
-        using var image = new Image<Rgba32>(120, 90);
-        for (var index = 1; index < frames; index++) {
-            using var frame = new Image<Rgba32>(120, 90);
-            _ = image.Frames.AddFrame(frame.Frames.RootFrame);
+        // 1×1 GIF89a，第一帧红色，后续帧蓝色。
+        using (var stream = File.Create(path)) {
+            stream.Write(Convert.FromHexString("47494638396101000100800000FF00000000FF"));
+            for (var index = 0; index < frames; index++) {
+                stream.Write(Convert.FromHexString("21F904000A0000002C0000000001000100000202"));
+                stream.WriteByte(index == 0 ? (byte)0x44 : (byte)0x4c);
+                stream.Write([0x01, 0x00]);
+            }
+
+            stream.WriteByte(0x3b);
         }
 
-        image.Save(path);
+        using var codec = SKCodec.Create(path);
+        Assert.Equal(frames, codec.FrameCount);
     }
 }
