@@ -97,6 +97,9 @@ jobs:
     permissions:
       contents: read
       packages: write
+    env:
+      # 仅保留一天的 .dockerbuild 构建记录，镜像和 Release 附件单独管理。
+      DOCKER_BUILD_RECORD_RETENTION_DAYS: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
