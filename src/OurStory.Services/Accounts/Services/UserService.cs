@@ -6,6 +6,8 @@ using Microsoft.EntityFrameworkCore;
 using OurStory.Core;
 using OurStory.Core.Entities;
 using OurStory.Data;
+using System.Globalization;
+using System.Text;
 
 namespace OurStory.Services.Accounts;
 
@@ -15,15 +17,20 @@ internal class UserService(OurStoryDbContext db) : IUserService {
             return null;
         }
 
-        var normalized = userName.Trim();
-        var user = await db.Users.FirstOrDefaultAsync(item => item.UserName == normalized, cancellationToken);
+        var user = await FindByNameAsync(userName, cancellationToken);
 
         if (user is null || !user.IsActive || !PasswordHasher.Verify(password, user.PasswordHash)) {
             return null;
         }
 
-        user.LastLoginAt = DateTimeOffset.UtcNow;
-        _ = await db.SaveChangesAsync(cancellationToken);
+        var now = DateTimeOffset.UtcNow;
+        var updated = await CurrentAccount(user).ExecuteUpdateAsync(
+            update => update.SetProperty(item => item.LastLoginAt, now), cancellationToken);
+        if (updated == 0) {
+            return null;
+        }
+
+        user.LastLoginAt = now;
         return user;
     }
 
@@ -31,7 +38,7 @@ internal class UserService(OurStoryDbContext db) : IUserService {
         db.Users.AsNoTracking().FirstOrDefaultAsync(user => user.Id == id, cancellationToken);
 
     public Task<User?> FindByNameAsync(string userName, CancellationToken cancellationToken = default) {
-        // 登录名那一列建表时就是 NOCASE，比较直接落到 SQL 里，大小写无所谓
+        // 和登录名唯一索引共用 SQLite 的 NOCASE 规则。
         var normalized = (userName ?? string.Empty).Trim();
         return db.Users.AsNoTracking().FirstOrDefaultAsync(user => user.UserName == normalized, cancellationToken);
     }
@@ -39,27 +46,74 @@ internal class UserService(OurStoryDbContext db) : IUserService {
     public async Task<IReadOnlyList<User>> ListAsync(CancellationToken cancellationToken = default) =>
         await db.Users.AsNoTracking().OrderBy(user => user.Id).ToListAsync(cancellationToken);
 
-    public async Task<bool> ChangePasswordAsync(int id, string currentPassword, string newPassword, CancellationToken cancellationToken = default) {
-        var user = await db.Users.FirstOrDefaultAsync(item => item.Id == id, cancellationToken);
-        if (user is null || !PasswordHasher.Verify(currentPassword, user.PasswordHash)) {
-            return false;
+    public async Task<ChangeUserNameResult> ChangeUserNameAsync(int id, int sessionVersion, string currentPassword,
+        string newUserName, CancellationToken cancellationToken = default) {
+        var name = newUserName?.Trim() ?? string.Empty;
+        if (!IsValidUserName(name)) {
+            return ChangeUserNameResult.InvalidName;
         }
 
-        user.SessionVersion++;
-        user.PasswordHash = PasswordHasher.Hash(newPassword);
-        _ = await db.SaveChangesAsync(cancellationToken);
+        var user = await FindAsync(id, cancellationToken);
+        if (user is null || !user.IsActive || user.SessionVersion != sessionVersion) {
+            return ChangeUserNameResult.StaleSession;
+        }
+        if (!PasswordHasher.Verify(currentPassword, user.PasswordHash)) {
+            return ChangeUserNameResult.IncorrectPassword;
+        }
+
+        // SQLite 在同一个写语句中检查占用并改名。现名也算占用，避免只改大小写就退出所有设备。
+        var updated = await CurrentAccount(user)
+            .Where(_ => !db.Users.Any(owner => owner.UserName == name))
+            .ExecuteUpdateAsync(update => update
+                .SetProperty(item => item.UserName, name)
+                .SetProperty(item => item.SessionVersion, item => item.SessionVersion + 1), cancellationToken);
+        if (updated == 1) {
+            return ChangeUserNameResult.Success;
+        }
+
+        var owner = await FindByNameAsync(name, cancellationToken);
+        if (owner is null || (owner.Id == id && owner.SessionVersion != sessionVersion)) {
+            return ChangeUserNameResult.StaleSession;
+        }
+        return owner.Id == id ? ChangeUserNameResult.Unchanged : ChangeUserNameResult.NameTaken;
+    }
+
+    private static bool IsValidUserName(string name) {
+        // 命令行重置口令时会把连字符开头的参数识别为开关。
+        if (name.Length is < 1 or > 32 || name.StartsWith('-')) {
+            return false;
+        }
+        foreach (var rune in name.EnumerateRunes()) {
+            if (Rune.IsWhiteSpace(rune) || Rune.IsControl(rune) || rune == Rune.ReplacementChar ||
+                Rune.GetUnicodeCategory(rune) == UnicodeCategory.Format) {
+                return false;
+            }
+        }
         return true;
     }
 
-    public async Task ResetPasswordAsync(int id, string newPassword, CancellationToken cancellationToken = default) {
-        var user = await db.Users.FirstOrDefaultAsync(item => item.Id == id, cancellationToken);
-        if (user is null) {
-            return;
+    // 口令校验期间若凭据已变，拒绝用旧快照签发登录或覆盖新的凭据。
+    private IQueryable<User> CurrentAccount(User user) => db.Users.Where(item =>
+        item.Id == user.Id && item.IsActive && item.SessionVersion == user.SessionVersion);
+
+    public async Task<bool> ChangePasswordAsync(int id, string currentPassword, string newPassword, CancellationToken cancellationToken = default) {
+        var user = await FindAsync(id, cancellationToken);
+        if (user is null || !user.IsActive || !PasswordHasher.Verify(currentPassword, user.PasswordHash)) {
+            return false;
         }
 
-        user.SessionVersion++;
-        user.PasswordHash = PasswordHasher.Hash(newPassword);
-        _ = await db.SaveChangesAsync(cancellationToken);
+        return await SetPasswordAsync(CurrentAccount(user), newPassword, cancellationToken) == 1;
+    }
+
+    public async Task ResetPasswordAsync(int id, string newPassword, CancellationToken cancellationToken = default) {
+        _ = await SetPasswordAsync(db.Users.Where(user => user.Id == id), newPassword, cancellationToken);
+    }
+
+    private static Task<int> SetPasswordAsync(IQueryable<User> account, string password, CancellationToken cancellationToken) {
+        var hash = PasswordHasher.Hash(password);
+        return account.ExecuteUpdateAsync(update => update
+            .SetProperty(user => user.PasswordHash, hash)
+            .SetProperty(user => user.SessionVersion, user => user.SessionVersion + 1), cancellationToken);
     }
 
     public Task<User?> FindByRoleAsync(UserRole role, CancellationToken cancellationToken = default) => 

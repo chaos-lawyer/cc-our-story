@@ -29,6 +29,10 @@ public static class CurrentUser {
         return int.TryParse(value, CultureInfo.InvariantCulture, out var id) ? id : null;
     }
 
+    public static int? SessionVersion(this ClaimsPrincipal? principal) =>
+        int.TryParse(principal?.FindFirstValue(SiteAccess.SessionClaim), CultureInfo.InvariantCulture, out var version)
+            ? version : null;
+
     /// <summary>没登录的一律是访客。</summary>
     public static UserRole Role(this ClaimsPrincipal? principal) {
         var value = principal?.FindFirstValue(ClaimTypes.Role);

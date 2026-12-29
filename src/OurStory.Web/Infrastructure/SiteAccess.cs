@@ -20,8 +20,7 @@ public static class SiteAccess {
 
     public static async Task ValidateAsync(CookieValidatePrincipalContext context) {
         var principal = context.Principal;
-        if (principal.UserId() is { } id &&
-            int.TryParse(principal!.FindFirst(SessionClaim)?.Value, CultureInfo.InvariantCulture, out var version)) {
+        if (principal.UserId() is { } id && principal.SessionVersion() is { } version) {
             var db = context.HttpContext.RequestServices.GetRequiredService<OurStoryDbContext>();
             var role = principal.Role();
             if (await db.Users.AnyAsync(u => u.Id == id && u.IsActive && u.Role == role &&
@@ -58,6 +57,9 @@ public static class SiteAccess {
                 var request = ctx.Request;
                 var handler = request.Query["handler"].FirstOrDefault();
                 var kind = request.Path.StartsWithSegments("/login") ? "login"
+                    : request.Path.StartsWithSegments("/admin/account") &&
+                        (string.Equals(handler, "UserName", StringComparison.OrdinalIgnoreCase) ||
+                         string.Equals(handler, "Password", StringComparison.OrdinalIgnoreCase)) ? "account"
                     : string.Equals(handler, "Bind", StringComparison.OrdinalIgnoreCase) ? "bind"
                     : string.Equals(handler, "Unlock", StringComparison.OrdinalIgnoreCase) ? "unlock" : null;
                 if (!HttpMethods.IsPost(request.Method) || kind == null) {

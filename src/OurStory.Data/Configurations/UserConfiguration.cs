@@ -23,7 +23,7 @@ public class UserConfiguration : IEntityTypeConfiguration<User> {
         _ = builder.Property(user => user.UserName).HasMaxLength(32).IsRequired();
         _ = builder.Property(user => user.PasswordHash).HasMaxLength(256).IsRequired();
 
-        // SQLite 的 NOCASE 只覆盖 ASCII，用户名本来就只允许字母数字，够用
+        // 登录和改名都以此索引为准。SQLite 的 NOCASE 仅对 ASCII 字母忽略大小写。
         _ = builder.HasIndex(user => user.UserName).IsUnique();
         _ = builder.Property(user => user.UserName).UseCollation("NOCASE");
 

@@ -94,8 +94,6 @@ public class SettingsModel(
             EmailSiteBaseUrl = email.SiteBaseUrl,
             SiteTitle = site.SiteTitle,
             SiteDescription = site.SiteDescription,
-            BoyName = site.BoyName,
-            GirlName = site.GirlName,
             BoySentence = site.BoySentence,
             GirlSentence = site.GirlSentence,
             LoveStartedAt = site.LoveStartedAt,
@@ -137,8 +135,6 @@ public class SettingsModel(
 
         site.SiteTitle = Input.SiteTitle;
         site.SiteDescription = Input.SiteDescription;
-        site.BoyName = Input.BoyName;
-        site.GirlName = Input.GirlName;
         site.BoySentence = Input.BoySentence;
         site.GirlSentence = Input.GirlSentence;
         site.LoveStartedAt = Input.LoveStartedAt;
@@ -394,20 +390,6 @@ public class SettingsModel(
         /// </summary>
         [StringLength(120)]
         public string SiteDescription { get; set; } = string.Empty;
-
-        /// <summary>
-        /// 获取或设置男主名称
-        /// </summary>
-        [Required(ErrorMessage = "男主名字不能为空")]
-        [StringLength(32)]
-        public string BoyName { get; set; } = string.Empty;
-
-        /// <summary>
-        /// 获取或设置女主名称
-        /// </summary>
-        [Required(ErrorMessage = "女主名字不能为空")]
-        [StringLength(32)]
-        public string GirlName { get; set; } = string.Empty;
 
         /// <summary>
         /// 获取或设置男主寄语

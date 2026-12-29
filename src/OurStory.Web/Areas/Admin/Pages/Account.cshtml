@@ -12,12 +12,9 @@
     var avatar = site.RoleAvatar(User.Role());
 }
 <link rel="stylesheet" href="@Assets.Url("assets/avatar.css")">
-@if (!string.IsNullOrEmpty(Model.Error))
-{
-    <p class="admin-error">@Icon("circle-alert")@Model.Error</p>
-}
-
 <nav class="module-nav" aria-label="账号分区">
+    <a href="#nickname">显示昵称</a>
+    <a href="#username">登录名</a>
     <a href="#avatar">我的头像</a>
     <a href="#password">登录口令</a>
     @if (Synology.Enabled)
@@ -26,32 +23,45 @@
     }
     <a href="#accounts">账号信息</a>
 </nav>
-<div class="admin-panel" id="accounts">
-    <h2>@Icon("users-round")站点里的两个人</h2>
-    <p class="admin-panel-hint">
-        权限模型只有这两个账号，其余所有访客都没有后台入口。
-        页面上的称呼跟着<a href="/admin/settings">站点设置</a>里的男主 / 女主名字走，改完全站立刻生效。
-    </p>
 
-    <div class="admin-table-wrap">
-        <table class="admin-table module-table">
-            <thead>
-            <tr><th>登录名</th><th>身份</th><th>页面上的称呼</th><th>最近登录</th></tr>
-            </thead>
-            <tbody>
-            @foreach (var account in Model.Accounts)
-            {
-                <tr>
-                    <td data-label="登录名">@account.UserName</td>
-                    <td data-label="身份"><span class="tag">@(account.Role == UserRole.Boy ? "男主" : "女主")</span></td>
-                    <td data-label="页面称呼">@site.RoleName(account.Role)</td>
-                    <td data-label="最近登录">@(account.LastLoginAt?.ToLocalTime().ToString("yyyy-MM-dd HH:mm") ?? "还没登录过")</td>
-                </tr>
-            }
-            </tbody>
-        </table>
-    </div>
-</div>
+<section class="admin-panel account-name" id="nickname" aria-labelledby="nickname-title">
+    <h2 id="nickname-title">@Icon("heart")显示昵称</h2>
+    <p class="admin-panel-hint">首页和日记里显示的名字。保存后立即生效，无需重新登录。</p>
+    @if (Model.NicknameError is { } nicknameError)
+    {
+        <p class="admin-error" role="alert">@Icon("circle-alert")@nicknameError</p>
+    }
+    <form method="post" asp-page-handler="Nickname" asp-fragment="nickname">
+        <label class="field">
+            <span>我的昵称</span>
+            <input type="text" name="Nickname" value="@(Model.Nickname ?? site.RoleName(User.Role()))"
+                   maxlength="32" autocomplete="nickname" required>
+        </label>
+        <button class="btn" type="submit">@Icon("check")保存昵称</button>
+    </form>
+</section>
+
+<section class="admin-panel account-name" id="username" aria-labelledby="username-title">
+    <h2 id="username-title">@Icon("user-round")登录名</h2>
+    <p class="admin-panel-hint">你当前用 <strong>@User.Identity?.Name</strong> 登录本站。修改后，此账号的所有设备都需要重新登录。群晖绑定不变。</p>
+    @if (Model.UserNameError is { } userNameError)
+    {
+        <p class="admin-error" role="alert">@Icon("circle-alert")@userNameError</p>
+    }
+    <form method="post" asp-page-handler="UserName" asp-fragment="username">
+        <label class="field">
+            <span>新登录名</span>
+            <input type="text" name="NewUserName" value="@Model.NewUserName" maxlength="32" required
+                   autocomplete="off" spellcheck="false" autocapitalize="none" aria-describedby="username-help">
+        </label>
+        <label class="field">
+            <span>当前站点口令</span>
+            <input type="password" name="CurrentPassword" autocomplete="section-rename current-password" required>
+        </label>
+        <button class="btn" type="submit">@Icon("key-round")保存并重新登录</button>
+    </form>
+    <p id="username-help">1 至 32 个字符，支持中文。不能包含空格或以短横线开头，英文字母不区分大小写。</p>
+</section>
 
 <section class="admin-panel" id="avatar" aria-labelledby="avatar-title">
     <h2 id="avatar-title">@Icon("user-round")我的头像</h2>
@@ -109,7 +119,11 @@
 <div class="admin-panel" id="password">
     <h2>@Icon("key-round")站点登录口令</h2>
     <p class="admin-panel-hint">新口令至少 8 位。保存后，所有设备需重新登录本站。群晖密码不受影响。</p>
-    <form method="post" asp-page-handler="Password">
+    @if (Model.PasswordError is { } passwordError)
+    {
+        <p class="admin-error" role="alert">@Icon("circle-alert")@passwordError</p>
+    }
+    <form method="post" asp-page-handler="Password" asp-fragment="password">
         <div class="field-grid">
             <label class="field">
                 <span>当前口令</span>
@@ -176,6 +190,28 @@
         </form>
     </section>
 }
+
+<div class="admin-panel" id="accounts">
+    <h2>@Icon("users-round")站点里的两个人</h2>
+    <div class="admin-table-wrap">
+        <table class="admin-table module-table">
+            <thead>
+            <tr><th>登录名</th><th>身份</th><th>显示昵称</th><th>最近登录</th></tr>
+            </thead>
+            <tbody>
+            @foreach (var account in Model.Accounts)
+            {
+                <tr>
+                    <td data-label="登录名">@account.UserName</td>
+                    <td data-label="身份"><span class="tag">@(account.Role == UserRole.Boy ? "男主" : "女主")</span></td>
+                    <td data-label="显示昵称">@site.RoleName(account.Role)</td>
+                    <td data-label="最近登录">@(account.LastLoginAt?.ToLocalTime().ToString("yyyy-MM-dd HH:mm") ?? "还没登录过")</td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+</div>
 
 @section Scripts {
     <script src="@Assets.Url("assets/avatar.js")" defer></script>

@@ -102,16 +102,8 @@
 
     <div class="admin-panel">
         <h2 id="settings-people">@Icon("heart")两个人</h2>
-        <p class="admin-panel-hint">你们可以分别在<a href="/admin/account#avatar">账号 → 我的头像</a>里选图、裁剪或填写图片地址。</p>
+        <p class="admin-panel-hint">请分别登录自己的账号，修改<a href="/admin/account#nickname">显示昵称</a>或<a href="/admin/account#avatar">头像</a>。</p>
         <div class="field-grid">
-            <label class="field">
-                <span>男主名字</span>
-                <input asp-for="Input.BoyName" type="text" maxlength="32" required>
-            </label>
-            <label class="field">
-                <span>女主名字</span>
-                <input asp-for="Input.GirlName" type="text" maxlength="32" required>
-            </label>
             <label class="field">
                 <span>男主个性短句</span>
                 <input asp-for="Input.BoySentence" type="text" maxlength="60">

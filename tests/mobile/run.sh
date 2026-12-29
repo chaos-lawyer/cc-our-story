@@ -57,12 +57,12 @@ run_case() {
     node "tests/mobile/$suite.cjs"
     stop_server
 }
-if (( $# == 0 )); then set -- navigation editor photos privacy interactions notifications fallback; fi
+if (( $# == 0 )); then set -- navigation editor photos privacy account interactions notifications fallback; fi
 for name in "$@"; do
     case "$name" in
         performance) for count in 0 100 1000; do run_case performance "$count"; done ;;
         photos|privacy) run_case "$name" 100 ;;
-        navigation|editor|interactions|notifications|fallback) run_case "$name" 0 ;;
+        navigation|editor|account|interactions|notifications|fallback) run_case "$name" 0 ;;
         *) echo "Unknown suite $name" >&2; exit 2 ;;
     esac
 done

@@ -7,6 +7,15 @@ using OurStory.Core.Entities;
 
 namespace OurStory.Services.Accounts;
 
+public enum ChangeUserNameResult {
+    Success,
+    InvalidName,
+    Unchanged,
+    NameTaken,
+    IncorrectPassword,
+    StaleSession
+}
+
 /// <summary>
 /// 提供用户认证、查询及密码管理等服务
 /// </summary>
@@ -45,6 +54,10 @@ public interface IUserService {
     /// <param name="cancellationToken">异步取消令牌</param>
     /// <returns>异步操作任务结果，用户只读列表</returns>
     Task<IReadOnlyList<User>> ListAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>验证当前口令并修改登录名。成功后该账号的所有旧登录失效。</summary>
+    Task<ChangeUserNameResult> ChangeUserNameAsync(int id, int sessionVersion, string currentPassword, string newUserName,
+        CancellationToken cancellationToken = default);
 
     /// <summary>
     /// 异步修改用户密码

@@ -19,7 +19,7 @@ public class User {
     public int? CoupleRelationshipId { get; set; }
 
     /// <summary>
-    /// 获取或设置登录名，全站唯一，不区分大小写
+    /// 获取或设置登录名，全站唯一，ASCII 字母不区分大小写
     /// </summary>
     public string UserName { get; set; } = string.Empty;
 
@@ -33,7 +33,7 @@ public class User {
     /// </summary>
     public string PasswordHash { get; set; } = string.Empty;
 
-    /// <summary>修改或重置密码后递增，使旧登录票据失效。</summary>
+    /// <summary>修改登录名、修改或重置密码后递增，使旧登录票据失效。</summary>
     public int SessionVersion { get; set; }
 
     /// <summary>

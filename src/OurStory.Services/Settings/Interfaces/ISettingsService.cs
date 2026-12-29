@@ -20,7 +20,7 @@ public interface ISettingsService {
     Task<SiteSettings> GetAsync(CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// 异步保存站点配置
+    /// 异步保存共享站点配置，保留各账号单独设置的昵称和头像
     /// 保存完成后刷新配置缓存
     /// </summary>
     /// <param name="settings">需要保存的站点配置</param>

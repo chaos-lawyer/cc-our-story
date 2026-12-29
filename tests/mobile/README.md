@@ -20,7 +20,7 @@ OURSTORY_TEST_ENGINE=webkit npm test --prefix tests/mobile
 
 ```sh
 bash tests/mobile/run.sh navigation editor
-bash tests/mobile/run.sh photos privacy
+bash tests/mobile/run.sh photos privacy account
 bash tests/mobile/run.sh interactions notifications fallback
 mkdir -p artifacts/mobile
 OURSTORY_TEST_SHOTS="$PWD/artifacts/mobile" npm test --prefix tests/mobile
@@ -32,6 +32,7 @@ OURSTORY_TEST_SHOTS="$PWD/artifacts/mobile" npm test --prefix tests/mobile
 | editor | 日历补写、预览乱序、图片数、私人副本丢包核对、两窗口冲突、提交回执、无脚本发布和撤回 |
 | photos | 六视图、地图交互及底图失败、30 张上限、收起与重开、上传队列、插图与封面、留言、原图失败与省流量模式 |
 | privacy | 同一篇日记混排旧附件与群晖照片。私密站点、允许访客、单篇锁、解锁与撤回。访客直接请求三种规格始终被拒绝 |
+| account | 两账号各两台设备的昵称与登录名、旧站点设置防覆盖、拒绝重名及错误口令、会话失效、口令修改 |
 | interactions | 站点修改保护、手动备份、切历法、花信输入、同题重试、兑换与履约、氛围组多表单 |
 | notifications | 模拟推送点击、目标已打开、无法新开窗口、订阅开关、详情选择与退订 |
 | fallback | 关闭三项布局开关，保留普通导航与明确草稿意图，覆盖有脚本与无脚本 |

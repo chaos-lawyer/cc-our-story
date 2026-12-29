@@ -33,9 +33,7 @@ internal class SettingsService(OurStoryDbContext db, IMemoryCache cache) : ISett
         var values = new Dictionary<string, string>(StringComparer.Ordinal) {
             [SettingKeys.SiteTitle] = settings.SiteTitle,
             [SettingKeys.SiteDescription] = settings.SiteDescription,
-            [SettingKeys.BoyName] = settings.BoyName,
-            [SettingKeys.GirlName] = settings.GirlName,
-            // 头像由各自的账号页单独更新，避免保存旧的站点设置时覆盖对方的新头像。
+            // 昵称和头像由各自的账号页单独更新，保存旧的站点设置时也不能覆盖。
             [SettingKeys.BoySentence] = settings.BoySentence,
             [SettingKeys.GirlSentence] = settings.GirlSentence,
             [SettingKeys.LoveStartedAt] = settings.LoveStartedAt.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture),

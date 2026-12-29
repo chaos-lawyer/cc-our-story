@@ -6,6 +6,11 @@
     background: var(--surface); text-decoration: none; color: var(--ink);
 }
 .module-nav a:hover, .module-nav a:focus-visible { border-color: var(--pink-dark) }
+.account-name form { display: flex; align-items: end; flex-wrap: wrap; gap: 14px }
+.account-name .field { flex: 1 1 180px; min-width: 0; margin: 0 }
+.account-name .btn { min-height: 43px }
+.account-name .admin-panel-hint, #accounts td { overflow-wrap: anywhere }
+#username-help { margin: 10px 0 0; color: var(--muted); font-size: 13px }
 .site-privacy { margin-bottom: 16px }
 [data-settings-form] h2, .module-nav ~ [id] { scroll-margin-top: 22px }
 .settings-actions {
@@ -27,6 +32,9 @@
 [data-module-edit] .field small { overflow-wrap: anywhere }
 .admin-dialog-text { white-space: pre-line; overflow-wrap: anywhere }
 @media (max-width: 760px) {
+    .account-name .field { flex-basis: 100% }
+    .account-name .btn { width: 100%; min-height: 44px }
+    .account-name .field > span, .account-name .admin-panel-hint, #username-help { font-size: 14px }
     [data-settings-form] :is(input, textarea, select) { scroll-margin-block: 22px 120px }
     [data-module-edit] .editor-body > .admin-panel { height: auto; min-height: 0 }
     [data-module-edit] .field-grid, #synology .field-grid, #password .field-grid { grid-template-columns: minmax(0, 1fr) }

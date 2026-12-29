@@ -5,65 +5,106 @@
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
+using OurStory.Core;
 using OurStory.Core.Entities;
+using OurStory.Core.Models;
 using OurStory.Services.Accounts;
+using OurStory.Services.Settings;
 using OurStory.Web.Infrastructure;
 using System.ComponentModel.DataAnnotations;
 
 namespace OurStory.Web.Areas.Admin.Pages;
 
-/// <summary>
-/// 表示 AccountModel
-/// </summary>
-public class AccountModel(IUserService users) : PageModel {
-    /// <summary>
-    /// 执行 Password 操作
-    /// </summary>
-    [BindProperty]
-    public PasswordInput Password { get; set; } = new();
-
-    /// <summary>
-    /// 获取或设置 Accounts
-    /// </summary>
+public class AccountModel(IUserService users, ISettingsService settings) : PageModel {
     public IReadOnlyList<User> Accounts { get; private set; } = [];
+    public string? Nickname { get; private set; }
+    public string? NicknameError { get; private set; }
+    public string? NewUserName { get; private set; }
+    public string? UserNameError { get; private set; }
+    public string? PasswordError { get; private set; }
 
-    /// <summary>
-    /// 获取或设置 Error
-    /// </summary>
-    public string? Error { get; private set; }
+    // 三个表单独立提交。仅在对应处理方法中绑定和验证该表单的字段。
+    public PasswordInput Password { get; } = new();
 
-    /// <summary>
-    /// 处理 GET 请求
-    /// </summary>
     public async Task<IActionResult> OnGetAsync(CancellationToken cancellationToken) =>
         await LoadAsync(cancellationToken) is null ? NotFound() : Page();
 
-    /// <summary>
-    /// 处理 PasswordAsync(CancellationToken) 的 POST 请求
-    /// </summary>
-    public async Task<IActionResult> OnPostPasswordAsync(CancellationToken cancellationToken) {
+    public async Task<IActionResult> OnPostNicknameAsync([FromForm] string? nickname, CancellationToken ct) {
+        var me = await LoadAsync(ct);
+        if (me is null) {
+            return NotFound();
+        }
+
+        Nickname = nickname?.Trim() ?? string.Empty;
+        if (Nickname.Length is < 1 or > 32 || Nickname.Any(char.IsControl)) {
+            NicknameError = "昵称需要 1 至 32 个字符，请勿使用换行或制表符。";
+            return Page();
+        }
+
+        var key = me.Role == UserRole.Boy ? SettingKeys.BoyName : SettingKeys.GirlName;
+        await settings.SetRawAsync(key, Nickname, ct);
+        TempData["Flash"] = "显示昵称已更新。";
+        return RedirectToPage();
+    }
+
+    public async Task<IActionResult> OnPostUserNameAsync([FromForm] string? newUserName,
+        [FromForm] string? currentPassword, CancellationToken ct) {
+        var me = await LoadAsync(ct);
+        if (me is null || User.SessionVersion() is not { } version) {
+            return NotFound();
+        }
+
+        NewUserName = newUserName?.Trim() ?? string.Empty;
+        if (string.IsNullOrEmpty(currentPassword)) {
+            UserNameError = "请输入当前站点口令。";
+            return Page();
+        }
+
+        var result = await users.ChangeUserNameAsync(me.Id, version, currentPassword, NewUserName, ct);
+        if (result == ChangeUserNameResult.Success) {
+            return await RequireLoginAsync("登录名已更改，所有设备上的旧登录已失效。请使用新登录名和原口令登录。");
+        }
+        if (result == ChangeUserNameResult.StaleSession) {
+            return await RequireLoginAsync("账号信息已变化，请重新登录。");
+        }
+
+        UserNameError = result switch {
+            ChangeUserNameResult.IncorrectPassword => "当前站点口令不对。",
+            ChangeUserNameResult.NameTaken => "这个登录名已被使用，请换一个。",
+            ChangeUserNameResult.Unchanged => "新登录名与当前登录名相同，英文字母不区分大小写。",
+            _ => "登录名需要 1 至 32 个字符，不能含空白或不可见字符，也不能以短横线开头。"
+        };
+        return Page();
+    }
+
+    public async Task<IActionResult> OnPostPasswordAsync([FromForm(Name = nameof(Password))] PasswordInput input,
+        CancellationToken cancellationToken) {
         var me = await LoadAsync(cancellationToken);
         if (me is null) {
             return NotFound();
         }
 
         if (!ModelState.IsValid) {
-            Error = string.Join("；", ModelState.Values.SelectMany(state => state.Errors).Select(error => error.ErrorMessage));
+            PasswordError = string.Join("；", ModelState.Values.SelectMany(state => state.Errors).Select(error => error.ErrorMessage));
             return Page();
         }
 
-        if (Password.NewPassword != Password.ConfirmPassword) {
-            Error = "两次输入的新口令不一样。";
+        if (input.NewPassword != input.ConfirmPassword) {
+            PasswordError = "两次输入的新口令不一样。";
             return Page();
         }
 
-        if (!await users.ChangePasswordAsync(me.Id, Password.CurrentPassword, Password.NewPassword, cancellationToken)) {
-            Error = "当前口令不对。";
+        if (!await users.ChangePasswordAsync(me.Id, input.CurrentPassword, input.NewPassword, cancellationToken)) {
+            PasswordError = "当前口令不对。";
             return Page();
         }
 
+        return await RequireLoginAsync("口令已更改，所有设备上的旧登录已失效。请使用新口令登录。");
+    }
+
+    private async Task<IActionResult> RequireLoginAsync(string notice) {
         await HttpContext.SignOutAsync();
-        TempData["LoginNotice"] = "口令已更改，所有设备上的旧登录已失效。请使用新口令登录。";
+        TempData["LoginNotice"] = notice;
         return Redirect("/login?returnUrl=%2Fadmin%2Faccount");
     }
 
@@ -71,7 +112,8 @@ public class AccountModel(IUserService users) : PageModel {
         Accounts = await users.ListAsync(cancellationToken);
 
         var id = User.UserId();
-        return id is null ? null : Accounts.FirstOrDefault(user => user.Id == id.Value);
+        return Accounts.FirstOrDefault(user => user.Id == id && user.IsActive &&
+            user.Role is UserRole.Boy or UserRole.Girl && user.Role == User.Role());
     }
 
     /// <summary>

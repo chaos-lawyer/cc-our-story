@@ -32,7 +32,9 @@ docker compose logs web
 
 若镜像为私有，拉取前用 `docker login ghcr.io -u 你的GitHub登录名` 登录，按提示输入具备 `read:packages` 权限的 [GitHub 经典个人访问令牌](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry)。不要把令牌写入 YAML 或站点配置。
 
-**首次启动请立即在容器日志里分别保存 boy 和 girl 的随机口令。** 重建容器后旧日志可能丢失。忘记口令时，可在项目目录运行 `docker compose exec web dotnet OurStory.Web.dll --reset-password boy`，另一账号将 `boy` 换成 `girl`。
+**首次启动请立即在容器日志里分别保存 `boy` 和 `girl` 的随机口令。** 重建容器后旧日志可能丢失。
+
+如果忘记登录名，在项目目录运行 `docker compose exec web dotnet OurStory.Web.dll --list-accounts` 查看两个账号的当前登录名。只有忘记口令时才需要运行 `docker compose exec web dotnet OurStory.Web.dll --reset-password '当前登录名'`，请用查到的登录名替换引号中的内容。
 
 ## 3. 通过 HTTPS 访问站点
 
@@ -55,7 +57,7 @@ docker inspect -f '{{range .NetworkSettings.Networks}}{{println .Gateway}}{{end}
 ## 4. 验收与备份
 
 1. 访问 `https://story.example.com/healthz`，返回 `ok` 表示站点和数据库已就绪。请使用实际站点域名。
-2. 两人分别打开 `/login`，登录后进入「后台 → 账号」修改初始口令，再到「群晖相册」分别绑定自己的 DSM 账号。出现 HTTPS 提示时，检查反向代理头和受信任代理 IP。
+2. 两人分别打开 `/login`，进入「后台 → 账号」修改初始口令。重新登录后，可以各自设置显示昵称和登录名。修改昵称无需退出。修改登录名需验证当前站点口令，随后本人所有设备都要用新登录名和原口令重新登录。到「群晖相册」分别绑定自己的 DSM 账号，之后修改站点登录名无需重新绑定。出现 HTTPS 提示时，检查反向代理头和受信任代理 IP。
 3. 用一个账号发布一篇带照片的日记，用另一个账号查看预览并点击原图。站点不会改动已有的群晖共享设置。
 4. 在「后台 → 数据备份」立即备份。默认命名卷分别保存站点数据和密钥（`/data`）、站点备份（`/backups`）。将整个备份目录复制到独立存储，另行备份 Synology Photos 原图。
 
