@@ -37,6 +37,7 @@ internal class SettingsService(OurStoryDbContext db, IMemoryCache cache) : ISett
             [SettingKeys.BoySentence] = settings.BoySentence,
             [SettingKeys.GirlSentence] = settings.GirlSentence,
             [SettingKeys.LoveStartedAt] = settings.LoveStartedAt.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture),
+            [SettingKeys.HomeGirlOnLeft] = settings.HomeGirlOnLeft ? "1" : "0",
             [SettingKeys.HomeSentence] = settings.HomeSentence,
             [SettingKeys.DailyNote] = settings.DailyNote,
             [SettingKeys.LoveLetters] = JsonSerializer.Serialize(settings.LoveLetters),
@@ -105,6 +106,7 @@ internal class SettingsService(OurStoryDbContext db, IMemoryCache cache) : ISett
         settings.GirlAvatar = Text(raw, SettingKeys.GirlAvatar, settings.GirlAvatar);
         settings.BoySentence = Text(raw, SettingKeys.BoySentence, settings.BoySentence);
         settings.GirlSentence = Text(raw, SettingKeys.GirlSentence, settings.GirlSentence);
+        settings.HomeGirlOnLeft = Flag(raw, SettingKeys.HomeGirlOnLeft, settings.HomeGirlOnLeft);
         settings.HomeSentence = Text(raw, SettingKeys.HomeSentence, settings.HomeSentence);
         settings.DailyNote = Text(raw, SettingKeys.DailyNote, settings.DailyNote);
         settings.ColorMode = Text(raw, SettingKeys.ColorMode, settings.ColorMode) switch {

@@ -97,6 +97,7 @@ public class SettingsModel(
             BoySentence = site.BoySentence,
             GirlSentence = site.GirlSentence,
             LoveStartedAt = site.LoveStartedAt,
+            HomeGirlOnLeft = site.HomeGirlOnLeft,
             HomeSentence = site.HomeSentence,
             DailyNote = site.DailyNote,
             LoveLetters = string.Join('\n', site.LoveLetters),
@@ -131,6 +132,11 @@ public class SettingsModel(
             return Page();
         }
 
+        if (CanEditHeartRules && HeartRuleError() is { } problem) {
+            Error = problem;
+            return Page();
+        }
+
         var site = await settings.GetAsync(cancellationToken);
 
         site.SiteTitle = Input.SiteTitle;
@@ -138,6 +144,7 @@ public class SettingsModel(
         site.BoySentence = Input.BoySentence;
         site.GirlSentence = Input.GirlSentence;
         site.LoveStartedAt = Input.LoveStartedAt;
+        site.HomeGirlOnLeft = Input.HomeGirlOnLeft;
         site.HomeSentence = Input.HomeSentence;
         site.DailyNote = Input.DailyNote;
         site.ColorMode = Input.ColorMode;
@@ -147,11 +154,6 @@ public class SettingsModel(
         site.AllowGuestComments = Input.AllowGuestComments;
 
         if (CanEditHeartRules) {
-            if (HeartRuleError() is { } problem) {
-                Error = problem;
-                return Page();
-            }
-
             site.RewardVisit = Input.RewardVisit;
             site.RewardHeartbeat = Input.RewardHeartbeat;
             site.RewardMoment = Input.RewardMoment;
@@ -410,6 +412,8 @@ public class SettingsModel(
         [DataType(DataType.DateTime)]
         [DisplayFormat(DataFormatString = "{0:yyyy-MM-ddTHH:mm}", ApplyFormatInEditMode = true)]
         public DateTime LoveStartedAt { get; set; }
+
+        public bool HomeGirlOnLeft { get; set; }
 
         /// <summary>
         /// 获取或设置首页展示语句

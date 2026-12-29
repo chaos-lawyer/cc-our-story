@@ -54,6 +54,9 @@ public class SiteSettings {
     /// <summary>在一起的时刻，按站点时区理解。</summary>
     public DateTime LoveStartedAt { get; set; } = new(2024, 5, 20, 20, 0, 0, DateTimeKind.Unspecified);
 
+    /// <summary>首页是否将女主显示在左侧。默认男左女右。</summary>
+    public bool HomeGirlOnLeft { get; set; }
+
     /// <summary>
     /// 获取或设置 HomeSentence
     /// </summary>
@@ -211,6 +214,7 @@ public static class SettingKeys {
     /// 表示 LoveStartedAt
     /// </summary>
     public const string LoveStartedAt = "couple.startedAt";
+    public const string HomeGirlOnLeft = "home.girlOnLeft";
     /// <summary>
     /// 表示 HomeSentence
     /// </summary>

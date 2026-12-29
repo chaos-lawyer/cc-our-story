@@ -12,6 +12,26 @@
     var heartHint = isGuest ? "送上一句祝福" : "点按想你，长按连续发送";
     var loveStart = Model.LoveStart.ToString("O");
 
+    var (leftRole, rightRole) = site.HomeGirlOnLeft
+        ? (UserRole.Girl, UserRole.Boy)
+        : (UserRole.Boy, UserRole.Girl);
+
+    async Task RenderPersonAsync(UserRole role, string side)
+    {
+        var isBoy = role == UserRole.Boy;
+        var key = isBoy ? "boy" : "girl";
+        var avatar = new AvatarModel(site.RoleAvatar(role), isBoy ? "我" : "她", $"avatar-{key}");
+        <article class="person person-@side">
+            <partial name="_Avatar" model="avatar" />
+            <div>
+                <p>@(isBoy ? "BOY" : "GIRL")</p>
+                <h2>@site.RoleName(role)</h2>
+                <span class="person-line">@(isBoy ? site.BoySentence : site.GirlSentence)</span>
+                <span class="miss-count@(heart.Role == key ? " is-mine" : "")" data-heart-count="@key">@Icon("heart")想你 <strong>@heart.Totals.GetValueOrDefault(key)</strong></span>
+            </div>
+        </article>
+    }
+
     var momentsHint = Model.MomentsCount > 0 ? $"已经收藏 {Model.MomentsCount} 个瞬间" : "写下第一个瞬间";
     var shopHint = Model.ShopCount > 0 ? $"{Model.ShopCount} 件心愿在架上" : "挂上第一件心愿";
     var features = new (string Icon, string Title, string Description, string Tone, string Hint, string Url)[]
@@ -34,14 +54,7 @@
             <p class="subtitle">@site.HomeSentence</p>
 
             <div class="couple">
-                <article class="person person-left">
-                    <partial name="_Avatar" model="@(new AvatarModel(site.BoyAvatar, "我", "avatar-boy"))" />
-                    <div>
-                        <p>BOY</p>
-                        <h2>@site.BoyName</h2><span class="person-line">@site.BoySentence</span>
-                        <span class="miss-count@(heart.Role == "boy" ? " is-mine" : "")" data-heart-count="boy">@Icon("heart")想你 <strong>@heart.Totals.GetValueOrDefault("boy")</strong></span>
-                    </div>
-                </article>
+                @{ await RenderPersonAsync(leftRole, "left"); }
 
                 <div class="love-mark">
                     <button class="heart" type="button"
@@ -57,14 +70,7 @@
                     <span class="guest-count@(isGuest ? " is-mine" : "")" data-heart-count="guest">@Icon("sparkles")祝福 <strong>@heart.Totals.GetValueOrDefault("guest")</strong></span>
                 </div>
 
-                <article class="person person-right">
-                    <partial name="_Avatar" model="@(new AvatarModel(site.GirlAvatar, "她", "avatar-girl"))" />
-                    <div>
-                        <p>GIRL</p>
-                        <h2>@site.GirlName</h2><span class="person-line">@site.GirlSentence</span>
-                        <span class="miss-count@(heart.Role == "girl" ? " is-mine" : "")" data-heart-count="girl">@Icon("heart")想你 <strong>@heart.Totals.GetValueOrDefault("girl")</strong></span>
-                    </div>
-                </article>
+                @{ await RenderPersonAsync(rightRole, "right"); }
             </div>
 
             <div class="together" data-love-start="@loveStart">

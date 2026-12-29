@@ -32,6 +32,62 @@ async function login(browser, username) {
   return page;
 }
 
+async function homeOrder(page, guest) {
+  const field = '#Input_HomeGirlOnLeft';
+  const shots = process.env.OURSTORY_TEST_SHOTS;
+  const people = async view => view.locator('.couple .person').evaluateAll(cards => cards.map(card => ({
+    role: card.querySelector('[data-heart-count]').dataset.heartCount,
+    avatar: card.querySelector('.avatar').className,
+    label: card.querySelector('p').textContent,
+    name: card.querySelector('h2').textContent,
+    sentence: card.querySelector('.person-line').textContent
+  })));
+  async function saveOrder(value) {
+    await page.selectOption(field, value);
+    await Promise.all([page.waitForEvent('load'), tap(page, '[data-settings-form] button[type=submit]')]);
+    await visible(page, '.admin-flash');
+    assert.equal(await page.inputValue(field), value);
+  }
+
+  assert.equal(await page.inputValue(field), 'false');
+  const [boy, girl] = await people(guest);
+  assert.deepEqual([boy.role, girl.role], ['boy', 'girl']);
+  // 同页其他设置校验失败时，不能让未保存的位置进入首页缓存。
+  const previousMax = await page.inputValue('#Input_ShopPriceMax');
+  await page.selectOption(field, 'true');
+  await page.fill('#Input_ShopPriceMax', '1');
+  await Promise.all([page.waitForEvent('load'), tap(page, '[data-settings-form] button[type=submit]')]);
+  await visible(page, '.admin-error');
+  await guest.reload();
+  assert.deepEqual(await people(guest), [boy, girl]);
+  await page.fill('#Input_ShopPriceMax', previousMax);
+  await saveOrder('true');
+  if (shots) {
+    await tap(page, 'a[href="#settings-home"]');
+    await page.screenshot({path: shots + '/home-order-setting.png', animations: 'disabled'});
+  }
+  await page.goto('/');
+  await guest.reload();
+  for (const view of [page, guest]) {
+    assert.deepEqual(await people(view), [girl, boy]);
+    const [left, heart, right] = await view.locator('.couple > *').evaluateAll(nodes =>
+      nodes.map(node => node.getBoundingClientRect().x));
+    assert.ok(left < heart && heart < right);
+    if (shots) await view.screenshot({path: shots + '/home-girl-left-' + view.viewportSize().width + '.png'});
+  }
+  assert.equal(await page.getAttribute('.person-right .is-mine', 'data-heart-count'), 'boy');
+  assert.equal(await guest.getAttribute('.love-mark .is-mine', 'data-heart-count'), 'guest');
+  const [response] = await Promise.all([page.waitForResponse('**/api/heartbeat'), tap(page, '[data-heart]')]);
+  assert.ok((await response.json()).ok);
+  await guest.reload();
+  assert.deepEqual(await guest.locator('.miss-count strong').allTextContents(), ['0', '1']);
+  await page.goto('/admin/settings');
+  await saveOrder('false');
+  await guest.reload();
+  assert.deepEqual(await people(guest), [boy, girl]);
+  assert.deepEqual(await guest.locator('.miss-count strong').allTextContents(), ['1', '0']);
+}
+
 async function admin(page) {
   await page.goto('/admin/settings');
   await page.fill('#Input_SiteTitle', '测试站点');
@@ -66,6 +122,7 @@ async function admin(page) {
     await guest.goto('/');
     assert.equal(new URL(guest.url()).pathname, allowed ? '/' : '/login');
     if (allowed) {
+      await homeOrder(page, guest);
       await guest.goto('/anniversaries');
       await visible(guest, '.memory-overview');
       assert.equal(await guest.locator('.overview-private').count(), 0);
