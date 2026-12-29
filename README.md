@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/chaos-lawyer/cc-our-story/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/chaos-lawyer/cc-our-story/actions/workflows/ci.yml/badge.svg"></a>
+  <a href="https://github.com/chaos-lawyer/cc-our-story/actions/workflows/docker.yml"><img alt="Docker" src="https://github.com/chaos-lawyer/cc-our-story/actions/workflows/docker.yml/badge.svg"></a>
   <a href="https://github.com/chaos-lawyer/cc-our-story/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/chaos-lawyer/cc-our-story?display_name=tag&sort=semver"></a>
   <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/github/license/chaos-lawyer/cc-our-story"></a>
   <img alt=".NET 10" src="https://img.shields.io/badge/.NET-10-512BD4?logo=dotnet">
@@ -65,7 +65,7 @@
 
 ```bash
 CC.OurStory/
-├─ .github/workflows/          # CI 与打包发布
+├─ .github/workflows/          # 手动检查和群晖版本发布
 ├─ docker/Dockerfile           # 运行镜像
 ├─ src/                        # 源代码
 │  ├─ OurStory.Core/           # 领域模型、设置契约、通用工具（不依赖任何框架）
@@ -132,11 +132,11 @@ docker compose logs web
 
 ### 方式一：Docker（推荐）
 
-安装前先确认目标版本是否已发布到 GHCR。已有对应镜像时，使用 [镜像版 Compose](compose.image.yaml) 和[预构建部署说明](docker/README.md) 可以省去 NAS 上的编译。新建版本标签后，[Docker 工作流](.github/workflows/docker.yml) 会先验证应用再发布 Linux x86-64 与 ARM64 镜像。普通推送和手动演练不发布镜像。
+群晖可使用 [Release 中的部署包](https://github.com/chaos-lawyer/cc-our-story/releases) 拉取私有镜像，具体操作见[预构建部署说明](docker/README.md)。[Docker 工作流](.github/workflows/docker.yml) 仅在推送新的版本标签时构建镜像并发布部署包。普通提交和 PR 不触发构建。需要单独跑测试时可在 Actions 中手动运行 Docker。
 
 自行构建时需要启用 BuildKit。把项目目录放到服务器，参照 [Docker 一键起站](#方式二docker-一键起站) 构建。Compose 默认只向宿主机的 `127.0.0.1:8080` 发布服务。使用群晖时请先阅读[反向代理与备份配置](#群晖部署与备份)。
 
-### 方式二：把发布包拖到目录下
+### 方式二：本地编译后部署到服务器
 
 在本机打包：
 
@@ -156,7 +156,7 @@ dotnet OurStory.Web.dll
 dotnet publish src/OurStory.Web -c Release -r linux-x64 --self-contained true -o dist
 ```
 
-传上去之后 `chmod +x OurStory.Web && ./OurStory.Web` 即可。[Releases](../../releases) 里两种包都有现成的
+把 `dist/` 目录上传到服务器后执行 `chmod +x OurStory.Web && ./OurStory.Web`。后续 Release 仅提供群晖部署包及其校验文件。
 
 站点默认监听 5000 端口，想换用 `ASPNETCORE_HTTP_PORTS=8080`。长期跑建议交给 systemd：
 
@@ -189,12 +189,12 @@ git pull
 docker compose up -d --build
 ```
 
-**发布包的话就是解压覆盖**，但顺序不能乱 —— 必须先停进程：
+通过 systemd 直接运行时，先把新编译的自带运行时文件上传到 `/srv/ourstory-new/`。停止服务并备份后再更新程序文件。
 
 ```bash
 systemctl stop ourstory
 cp -a /srv/ourstory/App_Data /srv/backup/App_Data-$(date +%F)   # 备份
-unzip -o CCOurStory-v1.0.1-linux-x64.zip -d /srv/ourstory
+cp -a /srv/ourstory-new/. /srv/ourstory/
 chmod +x /srv/ourstory/OurStory.Web                             # 自带运行时的包才需要
 systemctl start ourstory
 ```
