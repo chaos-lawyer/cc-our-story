@@ -92,14 +92,23 @@ jobs:
             )
           done
 
-          unzip -l "dist/artifacts/CCOurStory-${VERSION}-portable.zip" \
-            | grep -q 'OurStory.Web.dll'
+          unzip -Z1 "dist/artifacts/CCOurStory-${VERSION}-portable.zip" > dist/portable.list
+          unzip -Z1 "dist/artifacts/CCOurStory-${VERSION}-linux-x64.zip" > dist/linux-x64.list
+          grep -Fxq 'OurStory.Web.dll' dist/portable.list
+          grep -Fxq 'wwwroot/assets/home.css' dist/portable.list
+          grep -Fxq 'OurStory.Web' dist/linux-x64.list
 
-          unzip -l "dist/artifacts/CCOurStory-${VERSION}-portable.zip" \
-            | grep -q 'wwwroot/assets/home.css'
-
-          unzip -l "dist/artifacts/CCOurStory-${VERSION}-linux-x64.zip" \
-            | grep -q 'OurStory.Web$'
+          # 群晖安装包默认使用本次发布的镜像，每次升级仍可通过 .env 指定摘要。
+          mkdir -p dist/synology
+          image="ghcr.io/${GITHUB_REPOSITORY,,}:${VERSION}"
+          sed "s|ghcr.io/chaos-lawyer/cc-our-story:latest|$image|g" compose.image.yaml > dist/synology/docker-compose.yml
+          cp .env.example dist/synology/env.example
+          cp docker/synology.md dist/synology/README.md
+          (
+            cd dist/synology
+            docker compose config --images | grep -Fx "$image"
+            zip -q "../artifacts/CCOurStory-${VERSION}-synology.zip" docker-compose.yml env.example README.md
+          )
 
           (
             cd dist/artifacts
@@ -127,6 +136,9 @@ jobs:
           # 安装说明单独生成，最后再追加到 Release Notes 后面
           cat > install-notes.md <<'EOF'
           ## 安装
+
+          **群晖 Container Manager** 请下载 `CCOurStory-__VERSION__-synology.zip`，解压后按包内的 `README.md` 操作。
+          配置已指定对应版本的镜像。请等 Docker 工作流成功后再拉取，支持 Linux x86-64 与 ARM64。
 
           **目标机已经装了 .NET 10 运行时**：下载 `CCOurStory-__VERSION__-portable.zip`，
           解压到任意目录，运行 `dotnet OurStory.Web.dll`

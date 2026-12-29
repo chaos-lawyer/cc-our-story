@@ -5,21 +5,23 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/keeleycenc/cc-our-story/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/keeleycenc/cc-our-story/actions/workflows/ci.yml/badge.svg"></a>
-  <a href="https://github.com/keeleycenc/cc-our-story/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/keeleycenc/cc-our-story?display_name=tag&sort=semver"></a>
-  <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/github/license/keeleycenc/cc-our-story"></a>
+  <a href="https://github.com/chaos-lawyer/cc-our-story/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/chaos-lawyer/cc-our-story/actions/workflows/ci.yml/badge.svg"></a>
+  <a href="https://github.com/chaos-lawyer/cc-our-story/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/chaos-lawyer/cc-our-story?display_name=tag&sort=semver"></a>
+  <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/github/license/chaos-lawyer/cc-our-story"></a>
   <img alt=".NET 10" src="https://img.shields.io/badge/.NET-10-512BD4?logo=dotnet">
   <img alt="Docker" src="https://img.shields.io/badge/Docker-ready-2496ED?logo=docker&logoColor=white">
 </p>
 
 <p align="center">
-  <a href="https://keeleycenc.com"><strong>在线体验</strong></a> ·
+  <a href="https://keeleycenc.com"><strong>上游在线体验</strong></a> ·
   <a href="#-本地部署">快速开始</a>
-  <a href="https://github.com/keeleycenc/cc-our-story/releases/latest">下载最新版</a> ·
-  <a href="https://github.com/keeleycenc/cc-our-story/issues">反馈建议</a>
+  <a href="https://github.com/chaos-lawyer/cc-our-story/releases/latest">下载最新版</a> ·
+  <a href="https://github.com/chaos-lawyer/cc-our-story/pulls">提交改进</a>
 </p>
 
 [![CC Our Story 首页：深色与浅色主题预览](screenshot.png)](https://keeleycenc.com)
+
+本仓库基于 [keeleycenc/cc-our-story](https://github.com/keeleycenc/cc-our-story) 扩展了群晖 Photos 双账号、回忆和站点备份功能。群晖用户可下载 [Release 中的 synology.zip 部署包](https://github.com/chaos-lawyer/cc-our-story/releases/latest)，按[群晖镜像安装指南](docker/synology.md)部署。
 
 基于 ASP.NET Core Razor Pages、Entity Framework Core 和 SQLite，支持最低1 核 2G 的轻量服务器上 Docker 一键部署
 
