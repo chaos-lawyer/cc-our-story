@@ -295,8 +295,10 @@ public sealed partial class SynologyPhotosClient(HttpClient client, IMemoryCache
         ReadReply(await PostAsync(form, session, 2 * Megabyte, cancellationToken), form["method"], expectedError);
 
     private async Task<HttpResponseMessage> OpenAsync(Dictionary<string, string> form, SynologySession? session,
-        Func<Dictionary<string, string>, HttpContent>? multipart, CancellationToken ct) {
+        Func<Dictionary<string, string>, HttpContent>? multipart, CancellationToken ct,
+        System.Net.Http.Headers.RangeHeaderValue? range = null) {
         using var request = new HttpRequestMessage(HttpMethod.Post, "webapi/entry.cgi");
+        request.Headers.Range = range;
         if (session is not null) {
             form["_sid"] = session.Sid;
             request.Headers.Add("Cookie", $"id={session.Sid}");

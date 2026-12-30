@@ -16,6 +16,9 @@ public sealed class CycleRecord {
     /// </summary>
     public int Id { get; set; }
 
+    public CycleVisibility Visibility { get; set; }
+    public int Revision { get; set; }
+
     /// <summary>
     /// 获取或设置所属情侣关系标识
     /// </summary>
@@ -32,7 +35,7 @@ public sealed class CycleRecord {
     public DateOnly? EndDate { get; set; }
 
     /// <summary>
-    /// 获取或设置双方共同可见的备注
+    /// 获取或设置与日期共享范围一致的备注
     /// </summary>
     public string Note { get; set; } = string.Empty;
 

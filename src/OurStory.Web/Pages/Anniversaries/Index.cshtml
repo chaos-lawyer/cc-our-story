@@ -1,6 +1,7 @@
 @page "/anniversaries"
 @model OurStory.Web.Pages.Anniversaries.IndexModel
 @inject MediaUrls Media
+@inject PactReviews Reviews
 @{
     ViewData["Title"] = "纪念日";
     ViewData["ActiveNav"] = "anniversaries";
@@ -12,7 +13,7 @@
         .ThenByDescending(item => item.Id)
         .ToArray();
     var upcomingItems = Model.Items
-        .Where(item => item.RepeatYearly && !item.IsArchived)
+        .Where(item => !item.IsArchived && item.NextDate != null)
         .OrderBy(item => item.DaysUntil)
         .ThenBy(item => item.Title)
         .ToArray();
@@ -38,6 +39,17 @@
         }
     </header>
 
+    @if (User.IsOwner()) {
+        <nav class="new-dates" aria-label="记一个日子">
+            <a href="/admin/anniversaries/edit?mode=plan">＋ 未来约定</a>
+            <a href="/admin/anniversaries/edit">＋ 过去的日子</a>
+            <a href="/plans">一起计划 →</a>
+            @if (User.UserId() is int me && await Reviews.NextAsync(me, Request.HttpContext.RequestAborted) is { } review)
+            {
+                <a href="/pacts/review">@review.Date.ToString("M 月 d 日") · 恋爱公约回顾 →</a>
+            }
+        </nav>
+    }
     @* 仅在当天存在纪念日时展示今日纪念区域。 *@
     @if (todayItems.Length > 0)
     {
@@ -121,9 +133,9 @@
             }
         </article>
         <article class="overview-card overview-repeat">
-            <span>年度提醒</span>
+            <span>近期提醒</span>
             <strong>@upcomingItems.Length</strong>
-            <small>个每年都会重逢的日期</small>
+            <small>个一次性约定或周年</small>
         </article>
     </section>
 
@@ -131,7 +143,7 @@
     {
         <nav class="anniversary-jumps" aria-label="浏览纪念日">
             <a href="#timeline-title">时间轴</a>
-            <a href="#upcoming-title">年度提醒</a>
+            <a href="#upcoming-title">近期提醒</a>
             <a href="#calendar-title">日历</a>
         </nav>
     }
@@ -155,7 +167,7 @@
                     <div data-lazy-content>
                         @foreach (var item in timelineItems.Take(pageSize))
                         {
-                            var dayNumber = Math.Max(1, Model.Today.DayNumber - item.OriginalDate.DayNumber + 1);
+                            var dayNumber = Model.Today.DayNumber - item.OriginalDate.DayNumber + 1;
                             <article class="timeline-item kind-@item.Kind.ToString().ToLowerInvariant()@(item.CoverUrl.Length > 0 ? " has-cover" : "")">
                                 <div class="timeline-rail" aria-hidden="true"><i></i><span></span></div>
                                 @if (item.CoverUrl.Length > 0)
@@ -185,7 +197,7 @@
                                     </div>
                                     <p class="timeline-note">@(item.Summary.Length > 0 ? item.Summary : "这段回忆还等着我们一起补上描述。")</p>
                                 </div>
-                                <strong class="timeline-day">第 @dayNumber 天</strong>
+                                <strong class="timeline-day">@(dayNumber < 1 ? $"还有 {1 - dayNumber} 天" : dayNumber == 1 ? "就是今天" : $"第 {dayNumber} 天")</strong>
                             </article>
                         }
                     </div>
@@ -207,7 +219,7 @@
                     <p>UPCOMING</p>
                     <h2 id="upcoming-title">即将到来</h2>
                 </div>
-                <span>共 @upcomingItems.Length 个年度提醒</span>
+                <span>共 @upcomingItems.Length 个近期提醒</span>
             </header>
 
             @if (upcomingItems.Length > 0)
@@ -239,7 +251,7 @@
                                         }
                                     </div>
                                     <span class="anniversary-recorder">由 @item.AuthorName 记录</span>
-                                    <p class="upcoming-note">@(item.Summary.Length > 0 ? item.Summary : "每年这一天，都回来看看。")</p>
+                                    <p class="upcoming-note">@(item.Summary.Length > 0 ? item.Summary : "一起期待这一天。")</p>
                                 </div>
                                 <strong>@(item.IsToday ? "今天" : $"{item.DaysUntil} 天")</strong>
                             </article>
@@ -253,7 +265,7 @@
             }
             else
             {
-                <div class="memory-empty"><strong>没有年度提醒</strong><span>开启“每年重复”后，它会出现在这里。</span></div>
+                <div class="memory-empty"><strong>没有近期提醒</strong><span>未来的约定和周年会出现在这里。</span></div>
             }
         </section>
     </div>

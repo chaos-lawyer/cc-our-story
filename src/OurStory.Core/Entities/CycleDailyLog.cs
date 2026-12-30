@@ -16,6 +16,11 @@ public sealed class CycleDailyLog {
     /// </summary>
     public int Id { get; set; }
 
+    public CycleVisibility Visibility { get; set; }
+    public int Revision { get; set; }
+    public string CareRequest { get; set; } = string.Empty;
+    public string CareReply { get; set; } = string.Empty;
+
     /// <summary>
     /// 获取或设置所属情侣关系标识
     /// </summary>
@@ -100,7 +105,8 @@ public sealed class CycleDailyLog {
         && Pain <= 0
         && Symptoms == CycleSymptom.None
         && !IsIntimate
-        && Note.Length == 0;
+        && Note.Length == 0
+        && CareRequest.Length == 0;
 
     /// <summary>
     /// 获取或设置所属情侣关系

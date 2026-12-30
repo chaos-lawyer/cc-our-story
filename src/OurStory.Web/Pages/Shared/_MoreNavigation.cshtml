@@ -1,0 +1,117 @@
+@model NavigationSnapshot?
+@inject OurStory.Web.Synology.SynologyOptions Synology
+@{
+    var owner = User.IsOwner();
+    var groups = SiteNavigation.More(owner);
+    var active = SiteNavigation.ParentOf(ViewData["ActivePlace"] as string ?? ViewData["ActiveNav"] as string ?? "");
+}
+<dialog class="more-places @(owner ? null : "guest-places")" id="more-places" aria-labelledby="more-title">
+    <header>
+        <h2 id="more-title">更多</h2>
+        @if (Model != null)
+        {
+            <button type="button" data-nav-edit>@Icon("pen-line")<span>自定义入口</span></button>
+            <button type="button" data-nav-back>@Icon("chevron-left")返回更多</button>
+        }
+        <button type="button" data-more-close aria-label="关闭更多" autofocus>@Icon("x")</button>
+    </header>
+    <div class="more-groups">
+        @foreach (var group in groups)
+        {
+            <section class="place-group group-@group.Key" aria-labelledby="group-@group.Key">
+                <h3 id="group-@group.Key">@group.Title</h3>
+                <div class="more-grid">
+                    @foreach (var item in group.Places)
+                    {
+                        <a href="@item.Url" data-place="@item.Key" aria-current="@(active == item.Key ? "page" : null)"
+                           aria-labelledby="place-@item.Key" aria-describedby="hint-@item.Key">
+                            @Icon(item.Icon)
+                            <span><strong id="place-@item.Key">@item.Name</strong><small id="hint-@item.Key">@item.Description</small></span>
+                        </a>
+                    }
+                </div>
+            </section>
+        }
+    </div>
+    <details class="more-settings" open="@(!owner)">
+        <summary>设置与管理 @Icon("chevron-down")</summary>
+        <div class="more-utils">
+            @if (owner)
+            {
+                <a href="/admin/account">@Icon("user-round")<span><strong>@(Synology.Enabled ? "账号与相册" : "账号设置")</strong><small>@(Synology.Enabled ? "改资料，绑定群晖" : "改头像和登录口令")</small></span></a>
+                <a href="/admin/notifications">@Icon("bell")<span><strong>通知与安装</strong><small>设置提醒与安装</small></span></a>
+            }
+            <button type="button" data-theme-toggle>@Icon("sun-moon")<span><strong>外观</strong><small data-mode-label>跟随系统</small></span></button>
+            @if (owner)
+            {
+                <a href="/admin">@Icon("layout-dashboard")<span><strong>管理后台</strong><small>管理内容和站点</small></span></a>
+            }
+            else
+            {
+                <a href="/login">@Icon("user-round")<span><strong>登录</strong><small>回到我们的小窝</small></span></a>
+            }
+        </div>
+    </details>
+    @if (Model != null)
+    {
+        <div class="nav-editor">
+            @Html.AntiForgeryToken()
+            <template id="nav-move">
+                <div>
+                    <button type="button" data-step="-1">@Icon("chevron-left")</button>
+                    <span></span>
+                    <button type="button" data-step="1">@Icon("chevron-right")</button>
+                </div>
+            </template>
+            @foreach (var area in new[] { "home", "desktop" })
+            {
+                var home = area == "home";
+                var saved = home ? Model.Home : Model.Desktop;
+                var limit = home ? SiteNavigation.HomeLimit : SiteNavigation.DesktopLimit;
+                var title = home ? "首页常用入口" : "桌面导航";
+                <details class="nav-picker @(home ? "choose-pins" : "choose-desktop")" name="navigation"
+                         data-area="@area" data-version="@saved.Version" data-limit="@limit"
+                         data-keys="@string.Join(",", saved.Keys)" data-default="@string.Join(",", home ? SiteNavigation.DefaultHome : SiteNavigation.DefaultDesktop)">
+                    <summary>
+                        自定义@(title)
+                        @if (home)
+                        {
+                            <span data-pin-count aria-live="polite">已选 @saved.Keys.Length / @limit</span>
+                        }
+                        else
+                        {
+                            <span data-desktop-count aria-live="polite">已选 @saved.Keys.Length / @limit</span>
+                        }
+                    </summary>
+                    <p>@(home ? "首页最多放两个常用入口，也可以全部取消。" : "首页、日记、回忆和更多始终保留。")取消勾选即可更换，用箭头调整顺序。</p>
+                    <div class="nav-order" role="group" aria-label="@(title)顺序"></div>
+                    <div class="nav-options" role="group" aria-label="选择@(title)">
+                        @foreach (var item in SiteNavigation.Catalog)
+                        {
+                            var selected = saved.Keys.Contains(item.Key);
+                            <label data-url="@(home ? item.Url : null)">
+                                @if (home)
+                                {
+                                    <template>@Icon(item.Icon)</template>
+                                    <input type="checkbox" data-pin="@item.Key" checked="@selected" disabled="@(!selected && saved.Keys.Length >= limit)"
+                                           autocomplete="off">
+                                }
+                                else
+                                {
+                                    <input type="checkbox" data-desktop-pin="@item.Key" checked="@selected" disabled="@(!selected && saved.Keys.Length >= limit)"
+                                           autocomplete="off">
+                                }
+                                <span><b>@item.Name</b><small>@item.Description</small></span>
+                            </label>
+                        }
+                    </div>
+                    <div class="nav-save">
+                        <span data-sync-note aria-live="polite" aria-atomic="true">自动同步到本账号的所有设备</span>
+                        <button type="button" data-nav-retry hidden>重试</button>
+                        <button type="button" data-nav-reset>恢复默认</button>
+                    </div>
+                </details>
+            }
+        </div>
+    }
+</dialog>

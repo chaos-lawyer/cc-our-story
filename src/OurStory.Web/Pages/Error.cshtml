@@ -8,5 +8,9 @@
     @Icon("heart-crack")
     <p>404 · LOST MOMENT</p>
     <h1>这一页暂时走丢了</h1>
-    <a href="/">@Icon("house")回到我们的小宇宙</a>
+    @if (Model.ReturnToMemories is {} url) {
+        <a href="@url">@Icon("image")回到刚才的相册</a>
+    } else {
+        <a href="/">@Icon("house")回到我们的小宇宙</a>
+    }
 </main>

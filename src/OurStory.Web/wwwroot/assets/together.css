@@ -1,0 +1,122 @@
+.tg-page {
+    max-width: 790px;
+    margin: auto;
+    padding: calc(var(--mobile-top) + 24px) 18px 64px;
+    min-height: 80vh;
+    font-size: 15px;
+    line-height: 1.65;
+    overflow-wrap: anywhere;
+}
+.tg-page h1, .tg-page h2, .tg-page p { margin: 0 }
+.tg-page h1 { font: 500 clamp(28px, 6vw, 42px)/1.4 var(--serif); letter-spacing: .04em }
+.tg-page h2 { font: 600 20px/1.5 var(--serif) }
+.tg-page p, .tg-page small { color: var(--muted); font-size: 14px }
+.tg-page .icon { font-size: 17px }
+.tg-page a, .tg-page summary, .tg-page button {
+    display: inline-flex; align-items: center; justify-content: center; flex-wrap: wrap;
+    gap: 6px; min-height: 44px; cursor: pointer; font-size: 14px; color: var(--pink-dark);
+    touch-action: manipulation; border-radius: 14px;
+}
+.tg-page a:hover, .tg-page summary:hover { text-decoration: underline; text-underline-offset: 4px }
+.tg-page button, .tg-page .tg-primary { background: var(--surface-muted); padding: 8px 14px }
+.tg-page .tg-primary { background: var(--ink); color: var(--paper); font-weight: 600 }
+.tg-page button:disabled { opacity: .52; cursor: default }
+.tg-page :is(input:not([type=checkbox]), select) {
+    min-height: 44px; min-width: 0; max-width: 100%; font: 16px var(--sans); color: var(--ink);
+    padding: 7px 10px; border: 1px solid var(--line-strong); border-radius: 13px; background: var(--surface);
+}
+.tg-page input[type=date] { appearance: none; width: 100%; text-align: left }
+.tg-head, .tg-row, .tg-hero, .tg-match { display: flex; align-items: center; justify-content: space-between; gap: 10px }
+.tg-row, .tg-match { flex-wrap: wrap; justify-content: flex-start }
+.tg-right { margin-left: auto }
+.tg-hero {
+    padding: clamp(16px, 4vw, 34px); margin: 10px 0 18px; border-radius: 26px;
+    background: linear-gradient(130deg, var(--card-mint), var(--card-blue));
+}
+.tg-outing { background: linear-gradient(130deg, var(--card-peach), var(--card-rose)) }
+.tg-hero p { margin-top: 6px; color: var(--ink) }
+.tg-emblem {
+    display: grid; flex: none; place-items: center; position: relative; width: 76px; aspect-ratio: 1;
+    border-radius: 22px; background: var(--card-chip); box-shadow: var(--shadow-sm); transform: rotate(10deg);
+}
+.tg-emblem .icon:first-child { color: var(--pink-dark); font-size: 38px; stroke-width: 1.6px }
+.tg-emblem .icon + .icon { position: absolute; right: -6px; top: -8px; color: var(--paper); background: var(--ink); padding: 5px; font-size: 28px; border-radius: 50% }
+.tg-page .tg-message { padding: 10px 15px; margin: 0 0 12px; background: var(--pink-softer); border-radius: 14px; color: var(--pink-dark) }
+.tg-card, .tg-add, .tg-calendar, .tg-answers > div {
+    margin-bottom: 16px; padding: clamp(16px, 3vw, 24px); background: var(--surface);
+    border-radius: 22px; border: 1px solid var(--line); box-shadow: var(--shadow-sm);
+    scroll-margin-top: calc(var(--mobile-top) + 12px);
+}
+.tg-add { padding-block: 4px }
+.tg-add > summary { width: 100%; font-weight: 600 }
+.tg-add[open] > summary .icon { transform: rotate(45deg) }
+.tg-form, .tg-form label { display: grid; min-width: 0; gap: 6px }
+.tg-form { padding: 10px 0 15px; gap: 14px }
+.tg-fields { display: grid; grid-template-columns: 1fr 1fr 1.5fr; gap: 12px }
+.tg-calendar { padding: 6px 14px 12px }
+.tg-calendar a { min-width: 44px }
+.tg-days { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); text-align: center }
+.tg-days a { min-width: 0; flex-flow: column; gap: 3px; color: var(--ink); font-variant-numeric: tabular-nums }
+.tg-days b { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; font-weight: 500 }
+.tg-days .tg-today b { box-shadow: inset 0 0 0 1px var(--pink) }
+.tg-days [aria-current] b { background: var(--ink); color: var(--paper) }
+.tg-days .tg-future { padding-top: 5px; color: var(--faint) }
+.tg-days a::after, .tg-legend span::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50% }
+.tg-days .tg-half::after, .tg-legend span:first-child::before { box-shadow: inset 0 0 0 1px var(--pink-dark) }
+.tg-days .tg-full::after, .tg-legend span:nth-child(2)::before { background: var(--pink-dark) }
+.tg-legend span::before { margin-right: 5px }
+.tg-page .tg-legend { text-align: center; margin-top: 12px; font-size: 13px }
+.tg-legend span { margin-right: 14px }
+.tg-page .tg-date { margin: 24px 0 12px }
+.tg-habit h2 { flex: 1 1 120px }
+.tg-chip { padding: 4px 10px; border-radius: 24px; font-size: 13px; background: var(--card-mint) }
+.tg-progress { display: flex; flex-wrap: wrap; gap: 6px 20px; margin-top: 12px; font-size: 14px; color: var(--muted) }
+.tg-progress strong { color: var(--ink) }
+.tg-habit progress { width: 100%; height: 7px; accent-color: var(--pink-dark) }
+.tg-pair { margin: 10px 0 18px; color: var(--muted) }
+.tg-pair span { flex: 1; text-align: center; padding: 7px; border: 1px dashed var(--line-strong); border-radius: 14px }
+.tg-pair .tg-done { background: var(--pink-softer); color: var(--pink-dark); border-color: transparent }
+.tg-pair .icon { color: var(--pink) }
+.tg-guide { margin-top: 18px; padding-top: 10px; border-top: 1px solid var(--line) }
+.tg-guide p + p { margin-top: 6px }
+.tg-weeks { margin-bottom: 20px }
+.tg-weeks a:not(.tg-right) { padding: 8px 14px; color: var(--muted) }
+.tg-weeks a[aria-current] { background: var(--ink); color: var(--paper) }
+.tg-page .tg-sub { margin: 6px 0 16px }
+.tg-choices, .tg-answers { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px }
+.tg-option {
+    position: relative; display: grid; gap: 4px; padding: 16px;
+    background: var(--surface); border: 1px solid var(--line); border-radius: 20px;
+    cursor: pointer; transition: background-color .15s;
+}
+.tg-option .icon { color: var(--pink-dark); font-size: 23px; margin-bottom: 10px; stroke-width: 1.6px }
+.tg-option input { position: absolute; right: 14px; top: 14px; width: 20px; height: 20px; accent-color: var(--pink-dark) }
+.tg-option:has(:checked) { background: var(--pink-softer); border-color: var(--pink-dark) }
+.tg-option:has(:disabled) { cursor: default; background: var(--surface-soft) }
+.tg-submit { position: sticky; bottom: calc(var(--mobile-bottom) + 8px); margin-top: 16px; padding: 10px 14px;
+    background: var(--surface); box-shadow: var(--shadow-md); border: 1px solid var(--line); border-radius: 20px }
+.tg-match { justify-content: space-between; border-top: 1px solid var(--line); padding-top: 16px; margin-top: 16px }
+.tg-results p, .tg-answers p { margin-top: 8px }
+.tg-plan { margin-top: 16px; background: var(--card-peach); border-radius: 18px; padding: 16px }
+.tg-plan p { color: var(--ink) }
+.tg-plan .tg-primary, .tg-plan button { margin-top: 12px }
+@media(max-width:550px) {
+    .tg-page { padding: calc(var(--mobile-top) + 6px) 14px 34px }
+    .tg-row { gap: 6px }
+    .tg-hero { margin-top: 2px }
+    .tg-emblem { width: 54px; border-radius: 15px }
+    .tg-emblem .icon:first-child { font-size: 28px }
+    .tg-emblem .icon + .icon { font-size: 22px }
+    .tg-fields { grid-template-columns: repeat(2,minmax(0,1fr)) }
+    .tg-fields label:last-child { grid-column: 1/-1 }
+    .tg-calendar { padding-inline: 5px }
+    .tg-weeks a:not(.tg-right), .tg-page button { padding-inline: 10px }
+    .tg-progress { gap: 4px 10px; font-size: 13px }
+    .tg-choices, .tg-answers { gap: 8px }
+    .tg-option, .tg-answers > div { padding: 12px }
+    .tg-option input { top: 10px; right: 10px }
+    .tg-option small { font-size: 13px }
+    .tg-answers h2 { font-size: 17px }
+    .tg-match form { width: 100% }
+    .tg-match select { flex: 1 }
+}

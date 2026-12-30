@@ -1,0 +1,8 @@
+@model (DateOnly Today, bool Enabled)
+<div data-week-from="@Model.Today.AddDays(7).ToString("yyyy-MM-dd")">
+    <div data-week-option><label class="nest-check">
+        <input type="checkbox" name="remind" value="true" checked="@Model.Enabled" />提前一周提醒，沿用各自的纪念日通知设置
+    </label></div>
+    <input type="hidden" name="remind" value="false" />
+    <small aria-live="polite">不足一周不会补发提醒。</small>
+</div>

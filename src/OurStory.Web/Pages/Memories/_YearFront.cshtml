@@ -1,0 +1,22 @@
+@model (OurStory.Web.Pages.Memories.YearPage Front, SiteSettings Site)
+@inject MediaUrls Media
+<div class="mem-signatures">
+    @foreach (var signature in Model.Front.Signatures)
+    {
+        <article>
+            @if (signature.Photo != null)
+            {
+                <img src="@Media.Preview(signature.Photo)" alt="@(Model.Site.RoleName(signature.Author))挑选的年度照片" decoding="async" />
+            }
+            <h3>@Model.Site.RoleName(signature.Author)</h3>
+            @if (signature.Words.Length > 0)
+            {
+                <p>@signature.Words</p>
+            }
+            else if (signature.Photo == null)
+            {
+                <p class="mem-pending">@(signature.Mine ? "今年最想留下的一句话是什么？" : "留一页，等你慢慢写。")</p>
+            }
+        </article>
+    }
+</div>

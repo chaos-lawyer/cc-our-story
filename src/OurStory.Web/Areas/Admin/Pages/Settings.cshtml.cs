@@ -23,16 +23,16 @@ namespace OurStory.Web.Areas.Admin.Pages;
 /// </remarks>
 public class SettingsModel(
     ISettingsService settings,
-    ActiveConfiguration configuration) : PageModel {
+    ActiveConfiguration configuration, VisitorPreview visitors) : PageModel {
 
     public Task<bool> IsPrivateAsync() => SiteAccess.IsPrivateAsync(settings, HttpContext.RequestAborted);
 
     public async Task<IActionResult> OnPostPrivacyAsync(
         [FromForm] bool? makePrivate,
-        [FromForm] bool confirmed,
+        [FromForm] bool confirmed, [FromForm] string? version, [FromForm] Guid? proposal,
         CancellationToken ct) {
         if (!makePrivate.HasValue || !confirmed) return BadRequest();
-        await settings.SetRawAsync(SiteAccess.PrivacyKey, makePrivate.Value ? "true" : "false", ct);
+        TempData["Flash"] = await visitors.ApplyAsync(User.UserId()!.Value, makePrivate.Value, version, proposal, ct);
         return RedirectToPage();
     }
 
@@ -96,7 +96,7 @@ public class SettingsModel(
             SiteDescription = site.SiteDescription,
             BoySentence = site.BoySentence,
             GirlSentence = site.GirlSentence,
-            LoveStartedAt = site.LoveStartedAt,
+            LoveStartedAt = site.LoveStartedAt == default ? null : site.LoveStartedAt,
             HomeGirlOnLeft = site.HomeGirlOnLeft,
             HomeSentence = site.HomeSentence,
             DailyNote = site.DailyNote,
@@ -143,7 +143,7 @@ public class SettingsModel(
         site.SiteDescription = Input.SiteDescription;
         site.BoySentence = Input.BoySentence;
         site.GirlSentence = Input.GirlSentence;
-        site.LoveStartedAt = Input.LoveStartedAt;
+        site.LoveStartedAt = Input.LoveStartedAt ?? default;
         site.HomeGirlOnLeft = Input.HomeGirlOnLeft;
         site.HomeSentence = Input.HomeSentence;
         site.DailyNote = Input.DailyNote;
@@ -411,7 +411,7 @@ public class SettingsModel(
         /// <remarks>格式钉到分钟的原因见 <c>Moments/Edit.cshtml.cs</c> 里的 MomentDate。</remarks>
         [DataType(DataType.DateTime)]
         [DisplayFormat(DataFormatString = "{0:yyyy-MM-ddTHH:mm}", ApplyFormatInEditMode = true)]
-        public DateTime LoveStartedAt { get; set; }
+        public DateTime? LoveStartedAt { get; set; }
 
         public bool HomeGirlOnLeft { get; set; }
 

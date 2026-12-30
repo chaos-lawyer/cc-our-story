@@ -1,0 +1,48 @@
+@page "/family"
+@model FamilyModel
+@{
+    ViewData["Bundle"] = "nest";
+    ViewData["Title"] = "家庭相册";
+    ViewData["ActiveNav"] = "memories";
+}
+<main id="main" class="nest">
+    <header><div class="nest-row"><a href="/memories">← 共同相册</a><a href="/plans">一起计划 →</a></div><h1>给家人看的照片</h1><p>只分享挑出来的副本。小窝仍可保持私密，不改变个人相册权限。</p></header>
+    @if (Model.Notice != null) { <p role="status">@Model.Notice</p> }
+    <form method="post" enctype="multipart/form-data" class="nest-card">
+        <label>家人会看到的标题<input name="title" required maxlength="60" placeholder="我们的婚礼" /></label>
+        <label>从设备选择照片<input name="photos" type="file" required multiple accept="image/jpeg,image/png,image/webp" /></label>
+        <small>最多 12 张，共 24 MB。保留首帧，长边最多 1600 像素，不保留文件名和拍摄信息。请确认画面本身适合分享。</small>
+        <label>对方确认后，家人可以看多久<select name="days"><option value="1">1 天</option><option value="7" selected>7 天</option><option value="30">30 天</option></select></label>
+        <small>等待确认不占用分享时间。@FamilySharing.ReviewDays 天内没有确认，这份副本会自动清理。</small>
+        <button class="primary">同意这些照片，交给对方确认</button>
+        <small>双方同意后，持有链接的人都能查看。任一人可随时撤销，已下载的副本无法收回。过期后外部入口关闭，可在下方删除副本。</small>
+    </form>
+    @foreach (var a in Model.Albums) {
+        <article class="nest-card" id="album-@a.Id">
+            <h2>@a.Title</h2>
+            @if (!a.Key.HasValue && a.Days is int days) {
+                <small>@(a.CreatorId == Model.Me ? "我挑的" : "对方挑的") · 确认后可看 @days 天</small>
+                <small>请在 @Model.Local(a.Expires) 前确认，逾期将自动清理副本。</small>
+            } else {
+                <small>@Model.Local(a.Expires) 到期 · @(a.CreatorId == Model.Me ? "我挑的" : "对方挑的")</small>
+            }
+            <div class="nest-grid">
+                @foreach (var id in a.Prints) {
+                    <a href="/family?handler=Print&album=@a.Id&id=@id"><img loading="lazy" alt="查看副本" src="/family?handler=Print&album=@a.Id&id=@id" /></a>
+                }
+            </div>
+            @if (a.Expires <= DateTimeOffset.UtcNow) { <p>已经过期</p> }
+            else if (a.Key.HasValue) {
+                <div class="nest-row"><input aria-label="家庭相册链接" readonly value="@($"{Request.Scheme}://{Request.Host}{Request.PathBase}/family/view/{a.Key}")" /><button type="button" data-share>复制链接</button></div>
+            } else if (a.CreatorId != Model.Me) {
+                <form method="post" asp-page-handler="Manage">
+                    <input type="hidden" name="id" value="@a.Id" />
+                    <button class="primary" name="action" value="approve">看过了，同意生成分享链接</button>
+                </form>
+            } else { <p>等对方看过后再分享。</p> }
+            <details><summary>撤销并删除副本</summary>
+                <form method="post" asp-page-handler="Manage"><input type="hidden" name="id" value="@a.Id" /><button name="action" value="revoke">确认删除，立即停用链接</button></form>
+            </details>
+        </article>
+    }
+</main>

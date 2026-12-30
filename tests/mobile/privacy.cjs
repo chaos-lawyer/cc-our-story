@@ -121,7 +121,15 @@ async function run() {
     await boy.goto('/admin/settings');
     await boy.click('.site-privacy button');
     await boy.click('[data-dialog-ok]');
-    await boy.waitForSelector('[name=makePrivate][value=true]',{state:'attached'});
+    await boy.waitForSelector('.site-privacy button:disabled');
+    assert.equal((await guest.request.get(attachment)).status(),404);
+    await girl.goto('/admin/settings');
+    await girl.click('.guest-preview summary');
+    assert.ok(!(await girl.innerText('.guest-preview')).includes(secret));
+    assert.ok((await girl.innerText('.guest-preview')).includes('example.png'));
+    await girl.click('.site-privacy button');
+    await girl.click('[data-dialog-ok]');
+    await girl.waitForSelector('.site-privacy [name=makePrivate][value=true]',{state:'attached'});
     await guest.goto(story);
     await checkByline(guest, '.article-byline', 'boy');
     assert.ok(!(await guest.content()).includes(secret));

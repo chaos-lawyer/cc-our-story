@@ -360,9 +360,11 @@ internal sealed class CycleInsightStub(string? text = null) : ICycleInsightServi
     public List<CycleNarrativeContext> Contexts { get; } = [];
 
     public bool UsesModel => text is not null;
+    public string ConsentScope { get; set; } = "mock-model";
 
     public Task<CycleSummaryText> WriteAsync(
         CycleNarrativeContext context,
+        string scope,
         CancellationToken cancellationToken = default) {
         Calls++;
         Contexts.Add(context);
@@ -373,7 +375,6 @@ internal sealed class CycleInsightStub(string? text = null) : ICycleInsightServi
     }
 
     public Task<CycleInsightProbe> ProbeAsync(
-        CycleNarrativeContext? context = null,
         CancellationToken cancellationToken = default) =>
         Task.FromResult(text is null
             ? CycleInsightProbe.Failed("测试替身未配置模型返回内容。")

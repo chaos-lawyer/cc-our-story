@@ -84,13 +84,20 @@ body.admin.sheet-open .admin-main { overflow: hidden }
     scrollbar-color: var(--line-strong) transparent;
 }
 
-.admin-logo { font: 400 19px var(--serif); letter-spacing: .02em }
-.admin-logo span { color: var(--pink-dark); font-weight: 700 }
-
-.admin-side nav, .admin-side-foot { display: flex; flex-direction: column; gap: 3px }
+.admin-side nav, .admin-side-links, .admin-side-foot { display: flex; flex-direction: column; gap: 3px }
+.admin-side .sheet-group { margin: 12px 12px 3px; font: 600 12px/1.5 var(--sans); letter-spacing: .08em; color: var(--muted) }
+.admin-side .sheet-group:first-child { margin-top: 0 }
+.admin-side-links span { display: flex; align-items: baseline; justify-content: space-between; flex: 1; flex-wrap: wrap; gap: 3px }
+.admin-side-links small, .admin-sheet-links small {
+    display: block; font-size: 12px; font-weight: 400; line-height: 1.5;
+    color: color-mix(in srgb, var(--muted) 75%, var(--ink));
+}
+.admin-sheet-links small { margin-top: 2px }
+.admin-side .admin-side-links a:not(.logo) { padding: 9px 10px; gap: 8px; color: var(--ink) }
+.admin-side .admin-side-links a:is(.is-active,:hover) { color: var(--pink-dark) }
 .admin-side-foot { margin-top: auto; padding-top: 18px; border-top: 1px solid var(--line) }
 
-.admin-side a:not(.admin-logo) {
+.admin-side a:not(.logo) {
     display: flex;
     align-items: center;
     gap: 11px;
@@ -101,8 +108,8 @@ body.admin.sheet-open .admin-main { overflow: hidden }
     transition: background-color .18s, color .18s;
 }
 
-.admin-side a:not(.admin-logo) .icon { font-size: 16px }
-.admin-side a:not(.admin-logo):hover { background: var(--surface-muted); color: var(--ink) }
+.admin-side a:not(.logo) .icon { font-size: 16px }
+.admin-side a:not(.logo):hover { background: var(--surface-muted); color: var(--ink) }
 .admin-side a.is-active { background: var(--pink-soft); color: var(--pink-dark); font-weight: 700 }
 
 /* 5. 顶栏与提示 ---------------------------------------------------------- */
@@ -1784,8 +1791,7 @@ body.auth-page {
         background: var(--surface);
     }
 
-    .admin-bar .admin-logo { font-size: 17px; white-space: nowrap }
-    .admin-bar-nav { display: flex; align-items: center; gap: 6px }
+    .admin-bar-nav { display: flex; flex: none; align-items: center; gap: 6px }
 
     .admin-bar-nav a, .admin-bar .admin-theme, .admin-more {
         display: grid;

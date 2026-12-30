@@ -1,0 +1,30 @@
+@model ShopItemCard
+@{
+    var inShop = Context.Request.Path == "/shop";
+    var canWithdraw = Model.IsOnSale || Model.IsGift && Model.Status == ShopItemStatus.Redeemed && Model.AgreedDate is null;
+}
+@if (User.IsOwner() && User.Role() == Model.SellerRole && (canWithdraw || !Model.IsPrivate))
+{
+    <div class="wish-controls">
+        @if (!Model.IsPrivate)
+        {
+            <form method="post" asp-page="/Shop/Warehouse" asp-page-handler="Change">
+                <input type="hidden" name="id" value="@Model.Id">
+                <input type="hidden" name="revision" value="@Model.Revision">
+                <input type="hidden" name="inShop" value="@(inShop ? "true" : "false")">
+                <button type="submit" name="command" value="private">@Icon("lock")改为仅双方</button>
+            </form>
+        }
+        @if (canWithdraw)
+        {
+            <form method="post" asp-page="/Shop/Warehouse" asp-page-handler="Change"
+                  data-confirm-title="收回这份心愿？" data-confirm="对方将看不到「@Model.Title」。想重新送出时，需要再写一份。" data-confirm-ok="收回心愿">
+                <input type="hidden" name="id" value="@Model.Id">
+                <input type="hidden" name="revision" value="@Model.Revision">
+                <input type="hidden" name="inShop" value="@(inShop ? "true" : "false")">
+                <input type="hidden" name="command" value="withdraw">
+                <button type="submit">收回心愿</button>
+            </form>
+        }
+    </div>
+}

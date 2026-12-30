@@ -18,6 +18,7 @@ public static class LoveTimeline {
     /// <param name="loveStartedAt">相恋开始时间</param>
     /// <returns>已经完整经过的 24 小时天数；目标时间较早时返回 0</returns>
     public static int ElapsedDays(DateTime moment, DateTime loveStartedAt) {
+        if (loveStartedAt == default) return 0;
         var elapsedTicks = moment.Ticks - loveStartedAt.Ticks;
         return elapsedTicks <= 0 ? 0 : (int)(elapsedTicks / TimeSpan.TicksPerDay);
     }
@@ -48,6 +49,7 @@ public static class LoveTimeline {
     /// - 0：表示目标时间早于相恋开始日期
     /// </returns>
     public static int DayNumber(DateTime moment, DateTime loveStartedAt) {
+        if (loveStartedAt == default) return 0;
         var start = DateOnly.FromDateTime(loveStartedAt);
         var day = DateOnly.FromDateTime(moment);
 

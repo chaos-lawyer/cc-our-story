@@ -11,6 +11,9 @@ namespace OurStory.Services.Shop;
 /// 心意商城服务接口
 /// </summary>
 public interface IShopService {
+    Task<ShopActionResult> ChangeAsync(int itemId, int userId, int revision, string command,
+        DateOnly? date, CancellationToken cancellationToken = default);
+
     /// <summary>
     /// 异步获取商城列表
     /// </summary>

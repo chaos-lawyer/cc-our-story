@@ -18,8 +18,9 @@
 .synology-file input { position: absolute; inset: 0; height: 100%; opacity: 0 }
 .upload-album { margin: 0 0 14px; text-align: left }
 .upload-album .field { margin-bottom: 5px }
-.upload-album small { display: block; font-size: 12px; color: var(--muted) }
+.upload-album small { display: block; font-size: 12px; color: var(--muted); overflow-wrap: anywhere }
 .upload-album select { overflow: hidden; text-overflow: ellipsis }
+.album-actions { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 }
 .synology-queue { list-style: none; padding: 0; margin: 0 }
 .synology-queue li { display: flex; gap: 12px; align-items: center; border-top: 1px solid var(--line); padding: 10px 0 }
 .synology-queue li > div { flex: 1; min-width: 0 }

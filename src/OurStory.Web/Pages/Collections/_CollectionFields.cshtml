@@ -1,0 +1,12 @@
+@model CollectionInfo
+<div class="sc-fields">
+    <div asp-validation-summary="All" class="sc-warning" role="alert"></div>
+    <label>名字<input asp-for="Title" placeholder="一起吃过的早餐" required maxlength="80"></label>
+    <label>开篇的话<textarea asp-for="Description" placeholder="写给以后翻到这里的我们" rows="3" maxlength="600"></textarea></label>
+    <label class="sc-tick"><input asp-for="IsTrip">这是一趟旅行</label>
+    <div class="sc-period">
+        <label>开始日期<input asp-for="StartDate" type="date" min="0002-01-01" max="9998-12-31"></label>
+        <label>结束日期<input asp-for="EndDate" type="date" min="0002-01-01" max="9998-12-31"></label>
+    </div>
+    <small>日期可留空。填写后优先显示这段时间的候选内容，只有勾选的回忆才会加入。</small>
+</div>

@@ -24,7 +24,39 @@ async function run() {
       await page.click('.auth-card button[type=submit]');
       await page.waitForURL('/');
       assert.ok(await page.isVisible('.site-nav nav'));
+      const logo = await page.locator('.site-nav .brand-name').boundingBox();
+      const nav = await page.locator('.site-nav nav').boundingBox();
+      assert.ok(logo && logo.width > 0 && logo.y + logo.height <= nav.y, '窄屏兼容导航应在站名下方');
+      assert.ok(nav.x >= 0 && nav.x + nav.width <= 321, '兼容导航不应溢出窄屏');
+      assert.equal(await page.locator('.site-nav nav > a:visible').count(), scripts ? 5 : 6);
       assert.equal(await page.locator('.mobile-dock').count(),0);
+      const more = page.locator('.site-nav nav [data-more-open]:visible');
+      assert.equal(await more.count(), scripts ? 1 : 0, '仅在脚本可用时显示更多按钮');
+      if (scripts) {
+        await more.click();
+        await page.waitForSelector('#more-places[open]');
+        assert.equal(await page.locator('#more-places a[data-place]:visible').count(), 11);
+        await page.click('#more-places [data-more-close]');
+        await page.waitForFunction(() => !history.state?.storyLayer);
+        assert.equal(await more.getAttribute('aria-expanded'), 'false');
+      } else {
+        assert.equal(await page.locator('.home-pins a:visible').count(), 2);
+        await page.click('.fallback-more');
+        await page.waitForURL('/navigation');
+        assert.equal(await page.locator('main nav[aria-label="全部栏目"] a:visible').count(), 15);
+        const form = page.locator('main form[aria-label="首页常用入口"]');
+        const slots = form.locator('select');
+        assert.equal(await slots.nth(0).inputValue(), 'checklist');
+        assert.equal(await slots.nth(1).inputValue(), 'plans');
+        await slots.nth(0).selectOption('tree');
+        await slots.nth(1).selectOption('none');
+        await Promise.all([page.waitForEvent('load'), form.locator('button').click()]);
+        assert.equal(await slots.nth(0).inputValue(), 'tree');
+        assert.equal(await slots.nth(1).inputValue(), 'none');
+        await page.goto('/');
+        assert.equal(await page.locator('.home-pins a:visible').count(), 1);
+        assert.equal(await page.getAttribute('.home-pins a', 'href'), '/tree');
+      }
       await page.goto('/admin/moments/edit');
       assert.equal(await page.getAttribute('[data-moment-editor]','data-mobile'),'0');
       assert.equal(await page.getAttribute('#synology-picker','data-enhanced'),'0');

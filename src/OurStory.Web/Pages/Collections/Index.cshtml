@@ -1,0 +1,30 @@
+@page "/collections"
+@model OurStory.Web.Pages.Collections.IndexModel
+@{
+    ViewData["ActiveNav"] = "collections";
+    ViewData["Bundle"] = "collections";
+    ViewData["Title"] = "我们的故事集";
+}
+<main id="main" class="sc-page">
+    <a class="sc-link" href="/memories">@Icon("arrow-left")共同相册</a>
+    <header class="sc-head">
+        <small>OUR COLLECTIONS</small>
+        <h1>我们的故事集</h1>
+        <p>把不同日子里的照片、日记和小事，收进同一本纪念册。</p>
+    </header>
+    <details class="sc-editor" open="@(Model.Albums.Count == 0 || !ViewData.ModelState.IsValid)">
+        <summary>@Icon("plus")新建故事集</summary>
+        <form method="post">
+            <partial name="_CollectionFields" for="Info" />
+            <button class="sc-primary">创建并挑选回忆</button>
+        </form>
+    </details>
+    <div class="sc-shelf">
+        @foreach (var album in Model.Albums) {
+            <a href="/collections/@album.Id" class="sc-spine">
+                <partial name="_CollectionCover" model="album" />
+                <p>@(string.IsNullOrWhiteSpace(album.Description) ? "翻开故事集" : album.Description) @Icon("arrow-right")</p>
+            </a>
+        }
+    </div>
+</main>

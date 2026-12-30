@@ -1,4 +1,5 @@
 document.querySelectorAll('[data-answer-form]').forEach(function (form) {
+    const target = '/affinity?talk=' + form.elements.namedItem('talk').value;
     const choices = Array.from(form.querySelectorAll('input[name="optionIndexes"]'));
     const textAnswer = form.querySelector('textarea[name="textAnswer"]');
     const fieldset = form.querySelector('fieldset');
@@ -13,7 +14,7 @@ document.querySelectorAll('[data-answer-form]').forEach(function (form) {
         error.textContent = message;
         if (check) {
             const link = document.createElement('a');
-            link.href = '/affinity';
+            link.href = target;
             link.target = '_blank';
             link.rel = 'noopener';
             link.textContent = '查看当前答题状态';
@@ -71,7 +72,7 @@ document.querySelectorAll('[data-answer-form]').forEach(function (form) {
             const result = await response.json();
             if (result.status === 'Accepted' || result.status === 'AlreadyAnswered') {
                 locked = true;
-                window.location.replace('/affinity');
+                window.location.replace(target);
             } else if (result.status === 'InvalidQuestion') {
                 locked = true;
                 explain('题目已更新，本次答案尚未提交。请先保留需要的文字，再查看新题。', true);
@@ -183,4 +184,29 @@ scheduleTargetHistoryPosition();
 window.addEventListener('hashchange', scheduleTargetHistoryPosition);
 window.addEventListener('pageshow', function (event) {
     if (event.persisted) scheduleTargetHistoryPosition();
+});
+
+document.querySelectorAll('[data-waiting-id]').forEach(card => {
+    let pending = false;
+    const check = async () => {
+        if (document.hidden || pending) return;
+        pending = true;
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 12000);
+        try {
+            const response = await fetch('/affinity?handler=Revealed&id=' + card.dataset.waitingId, {
+                cache: 'no-store', redirect: 'error', signal: controller.signal
+            });
+            if (response.ok && (await response.json()).revealed && !document.hidden) {
+                location.replace('/affinity?talk=' + card.dataset.talk);
+            }
+        } catch {
+            // 离线时保留当前回答，下一轮自动重试。
+        } finally {
+            clearTimeout(timeout);
+            pending = false;
+        }
+    };
+    document.addEventListener('visibilitychange', check);
+    setInterval(check, 6000);
 });

@@ -1,11 +1,24 @@
 @inject Microsoft.Extensions.Configuration.IConfiguration Config
 @inject ISettingsService SettingsService
+@inject NavigationPreferences Preferences
 @inject AssetVersionProvider Assets
+@inject PrivateFonts Handwriting
 
 @{
     var site = await SettingsService.GetAsync();
     var mobileNavigation = !string.Equals(Config["Mobile:Navigation"], "false", StringComparison.OrdinalIgnoreCase);
     var activeNav = ViewData["ActiveNav"] as string ?? string.Empty;
+
+    var owner = User.IsOwner();
+    var navigation = owner && User.UserId() is int viewer
+        ? Context.Items[typeof(NavigationSnapshot)] as NavigationSnapshot
+            ?? await Preferences.ReadAsync(viewer, Context.RequestAborted) : null;
+    var desktop = SiteNavigation.Desktop(owner, navigation?.Desktop.Keys);
+    var activePlace = ViewData["ActivePlace"] as string ?? activeNav;
+    var activeParent = SiteNavigation.ParentOf(activeNav);
+    var desktopActive = desktop.Any(item => item.Key == activePlace) ? activePlace : activeParent;
+    var desktopMoreActive = SiteNavigation.More(owner).Any(group => group.Places.Any(item => item.Key == SiteNavigation.ParentOf(activePlace)))
+        && !desktop.Any(item => item.Key == desktopActive);
 
     var bundle = ViewData["Bundle"] as string ?? "moments";
     var styles = new[] {
@@ -64,6 +77,10 @@
     {
         <link rel="stylesheet" href="@Assets.Url(style)">
     }
+    @if (owner && Handwriting.Enabled)
+    {
+        <link rel="stylesheet" href="@Assets.Url("assets/handwriting.css")">
+    }
 
     <script nonce="@Context.Items["ScriptNonce"]">
             (function() {
@@ -99,21 +116,23 @@
 <a class="skip-link" href="#main">跳到主要内容</a>
 <header class="site-nav" id="site-nav">
     <div class="nav-inner">
-        <a class="logo" href="/" aria-label="回到首页"><span>CC</span> Our Story</a>
-        <nav aria-label="站内导航" class="@(User.IsOwner() ? "with-memories" : null)">
-            <a aria-label="首页" href="/"@(activeNav == "home" ? Html.Raw(" class=\"active\" aria-current=\"page\"") : null)>@Icon("house")<span>首页</span></a>
-            <a aria-label="点点滴滴" href="/moments"@(activeNav == "moments" ? Html.Raw(" class=\"active\" aria-current=\"page\"") : null)>@Icon("camera")<span>点点滴滴</span></a>
-            @if (User.IsOwner())
+        <partial name="_SiteBrand" model="site.SiteTitle" />
+        <nav aria-label="站内导航" class="@(owner ? "with-memories" : null)" data-active-nav="@activeParent" data-active-place="@activePlace">
+            @foreach (var item in desktop)
             {
-                <a href="/memories" aria-label="回忆"@(activeNav == "memories" ? Html.Raw(" class=\"active\" aria-current=\"page\"") : null)>@Icon("image")<span>回忆</span></a>
+                <a href="@item.Url" data-nav-key="@item.Key" aria-label="@item.Name" aria-description="@item.Description" title="@item.Description"
+                   class="@(desktopActive == item.Key ? "active" : null)" aria-current="@(desktopActive == item.Key ? "page" : null)">
+                    @Icon(item.Icon)<span>@item.Name</span>
+                </a>
             }
-            <a aria-label="纪念日" href="/anniversaries"@(activeNav == "anniversaries" ? Html.Raw(" class=\"active\" aria-current=\"page\"") : null)>@Icon("calendar-heart")<span>纪念日</span></a>
-            @if (User.IsOwner())
+            @if (owner)
             {
-                <a aria-label="心有灵犀" href="/affinity"@(activeNav == "affinity" ? Html.Raw(" class=\"active\" aria-current=\"page\"") : null)>@Icon("sparkles")<span>心有灵犀</span></a>
-                <a aria-label="花信如期" href="/cycles"@(activeNav == "cycles" ? Html.Raw(" class=\"active\" aria-current=\"page\"") : null)>@Icon("calendar-days")<span>花信如期</span></a>
+                <a href="/navigation" class="fallback-more" aria-label="更多">@Icon("ellipsis")<span>更多</span></a>
             }
-            <a aria-label="心意商城" href="/shop"@(activeNav == "shop" ? Html.Raw(" class=\"active\" aria-current=\"page\"") : null)>@Icon("store")<span>心意商城</span></a>
+            <button type="button" class="desktop-more @(desktopMoreActive ? "active" : null)" data-more-open
+                    aria-haspopup="dialog" aria-controls="more-places" aria-expanded="false" aria-label="更多">
+                @Icon("ellipsis")<span>更多</span>
+            </button>
         </nav>
         <div class="nav-actions">
             <button class="theme-toggle" data-theme-toggle type="button" aria-label="配色：跟随系统" title="配色：跟随系统">@Icon("sun-moon", "icon-auto")@Icon("sun", "icon-sun")@Icon("moon-star", "icon-moon")</button>
@@ -126,10 +145,11 @@
 {
     <partial name="_MobileNavigation" />
 }
+<partial name="_MoreNavigation" model="navigation" />
 @RenderBody()
 
 <footer class="site-footer">
-    <a class="logo" href="/"><span>CC</span> Our Story</a>
+    <partial name="_SiteBrand" model="site.SiteTitle" />
     <p>Made with @Icon("heart", "footer-heart", "爱") for the two of us.</p>
     <span>© @DateTime.Now.Year OUR LITTLE WORLD</span>
 </footer>
@@ -148,7 +168,11 @@
 </div>
 
 <script src="@Assets.Url("assets/shell.js")" defer></script>
-    <script src="@Assets.Url("assets/pwa.js")" defer></script>
+<script src="@Assets.Url("assets/pwa.js")" defer></script>
+@if (navigation != null)
+{
+    <script src="@Assets.Url("assets/navigation.js")" defer></script>
+}
 <script src="@Assets.Url("assets/datefield.js")" defer></script>
 <script src="@Assets.Url("assets/photo-loader.js")" defer></script>
 <script src="@Assets.Url("assets/lightbox.js")" defer></script>

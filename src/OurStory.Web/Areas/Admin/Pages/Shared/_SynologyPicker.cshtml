@@ -47,7 +47,7 @@
                         <input type="file" multiple accept="image/jpeg,image/png,image/gif,image/webp,image/avif,image/heic,image/heif">
                     </span>
                 </label>
-                <partial name="_SynologyUploadAlbum" />
+                <partial name="_SynologyUploadAlbum" model="@(true)" />
                 <p data-upload-target></p>
                 <button type="button" class="btn" data-upload-confirm disabled>@Icon("upload")<span>确认上传原图</span></button>
                 <div class="picker-controls" data-transfer-controls hidden>

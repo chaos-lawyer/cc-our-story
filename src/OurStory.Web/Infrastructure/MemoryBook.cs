@@ -77,6 +77,9 @@ public sealed partial class MemoryBook(OurStoryDbContext db, SiteClock clock, Sy
     [GeneratedRegex("""<img\b[^>]*?\ssrc=["'](?<url>/uploads/[^"']+)["']""", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex LegacyImages();
 
+    public Task<IReadOnlyList<MemoryEntry>> SelectedAsync(int viewerId, int[] ids, CancellationToken ct, bool groupPhotos = false) =>
+        ReadAsync(viewerId, Published(viewerId).Where(m => ids.Contains(m.Id)), groupPhotos, ct);
+
     private async Task<IReadOnlyList<MemoryEntry>> ReadAsync(int viewerId, IQueryable<Moment> query, bool groupPhotos,
         CancellationToken ct) {
         var entries = new List<MemoryEntry>();

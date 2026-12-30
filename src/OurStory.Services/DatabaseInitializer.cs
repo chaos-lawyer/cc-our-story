@@ -76,6 +76,11 @@ public class DatabaseInitializer(
     public async Task<IReadOnlyList<SeededAccount>> InitializeAsync(CancellationToken cancellationToken = default) {
         await db.Database.MigrateAsync(cancellationToken);
 
+        // 老站没有写入过起点时沿用原显示值。只有首次创建的空库保持未设置。
+        if (!await db.Users.AnyAsync(cancellationToken) && await settings.GetRawAsync(SettingKeys.LoveStartedAt, cancellationToken) is null) {
+            await settings.SetRawAsync(SettingKeys.LoveStartedAt, "", cancellationToken);
+            await settings.SetRawAsync("home.new", "1", cancellationToken);
+        }
         await EnsureVisitorSecretAsync(cancellationToken);
         var relationshipId = await EnsureRelationshipAsync(cancellationToken);
         var seeded = await EnsureAccountsAsync(relationshipId, cancellationToken);

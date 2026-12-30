@@ -93,14 +93,16 @@ public class NotificationTriggerTests {
         Assert.Contains("就是今天", request.Message.Body, StringComparison.Ordinal);
     }
 
-    [Fact]
-    public async Task 上架心愿会通知对方() {
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task 上架心愿会通知对方(bool isPrivate) {
         await using var harness = SqliteHarness.Create();
         var (boyId, _) = await harness.SeedCoupleAsync();
         var queue = TestDoubles.Notifications();
 
         var result = await Shop(harness, queue).PublishAsync(
-            new ShopPublishModel { Title = "洗碗一次", Price = 10, ListingDays = 7, ValidDays = 7 },
+            new ShopPublishModel { Title = "洗碗一次", IsPrivate = isPrivate, Price = 10, ListingDays = 7, ValidDays = 7 },
             boyId);
 
         Assert.True(result.Success);
@@ -110,11 +112,19 @@ public class NotificationTriggerTests {
 
         // 还没人兑换，只知道「不是发布者」，所以走的是排除自己那一条路
         Assert.Equal(boyId, request.ExceptUserId);
-        Assert.Contains("洗碗一次", request.Message.Body, StringComparison.Ordinal);
+        if (isPrivate) {
+            Assert.DoesNotContain("洗碗一次", request.Message.Title, StringComparison.Ordinal);
+            Assert.DoesNotContain("洗碗一次", request.Message.Body, StringComparison.Ordinal);
+            Assert.DoesNotContain("10 心意", request.Message.Body, StringComparison.Ordinal);
+        } else {
+            Assert.Contains("洗碗一次", request.Message.Body, StringComparison.Ordinal);
+        }
     }
 
-    [Fact]
-    public async Task 兑换之后通知发布者本人() {
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task 兑换之后通知发布者本人(bool isPrivate) {
         await using var harness = SqliteHarness.Create();
         var (boyId, girlId) = await harness.SeedCoupleAsync();
         var queue = TestDoubles.Notifications();
@@ -131,7 +141,7 @@ public class NotificationTriggerTests {
         _ = await harness.Db.SaveChangesAsync();
 
         _ = await shop.PublishAsync(
-            new ShopPublishModel { Title = "陪我看电影", Price = 10, ListingDays = 7, ValidDays = 7 },
+            new ShopPublishModel { Title = "陪我看电影", IsPrivate = isPrivate, Price = 10, ListingDays = 7, ValidDays = 7 },
             boyId);
 
         var itemId = harness.Db.ShopItems.Single().Id;
@@ -141,7 +151,13 @@ public class NotificationTriggerTests {
 
         var request = queue.Sent[^1];
         Assert.Equal(boyId, request.TargetUserId);
-        Assert.Contains("陪我看电影", request.Message.Body, StringComparison.Ordinal);
+        if (isPrivate) {
+            Assert.DoesNotContain("陪我看电影", request.Message.Title, StringComparison.Ordinal);
+            Assert.DoesNotContain("陪我看电影", request.Message.Body, StringComparison.Ordinal);
+            Assert.DoesNotContain("10 心意", request.Message.Body, StringComparison.Ordinal);
+        } else {
+            Assert.Contains("陪我看电影", request.Message.Body, StringComparison.Ordinal);
+        }
     }
 
     #region 私有方法

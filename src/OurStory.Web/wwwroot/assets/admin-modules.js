@@ -49,7 +49,7 @@
         if (save) edit.requestSubmit();
       }, true);
     }
-    // 封存和发布都不可撤销。确认前不触发通用离开保护的提交分支。
+    // 封存和发布前再次核对。确认前不触发通用离开保护的提交分支。
     const question = edit.matches('[data-affinity-question-editor]');
     const wish = edit.matches('[data-shop-form]');
     let checked = false;
@@ -62,15 +62,20 @@
         if (pending) return;
         pending = true;
         const field = name => edit.elements.namedItem('Input.' + name)?.value.trim() || '';
+        const gift = wish && field('Gift') === 'true';
         const text = question
           ? [field('Text'), edit.querySelector('[data-affinity-options-container]').hidden ? '' : field('Options'),
-            '封存后不能查看、编辑或删除题目。'].filter(Boolean).join('\n')
-          : '「' + field('Title') + '」定价 ' + field('Price') + ' 心意。'
-            + (field('IsPrivate') === 'true' ? '仅双方可见。' : '允许访客访问时，访客也能看到。')
-            + '发布后不能修改、删除或主动下架。';
+            field('When') === 'date' ? field('OpenOn') + ' 开启' : field('When') === 'tonight' ? '现在开启' : '排进每日一题',
+            '封存后不能修改或删除，开启后可作答。'].filter(Boolean).join('\n')
+          : gift
+            ? '「' + field('Title') + '」直接送给对方，仅双方可见，不扣心意。'
+              + (field('OfferedDate') ? '想约在 ' + field('OfferedDate') + '，等对方回应。' : '随时都能约时间。')
+            : '「' + field('Title') + '」定价 ' + field('Price') + ' 心意。'
+              + (field('IsPrivate') === 'true' ? '仅双方可见。' : '允许访客访问时，访客也能看到。')
+              + '兑换前可以收回。';
         const ok = await window.storyConfirm({
-          title: question ? '确认封存这道题？' : '确认发布心愿？', text,
-          ok: question ? '确认封存' : '确认发布', cancel: '继续修改',
+          title: question ? '确认封存这道题？' : gift ? '把这份心愿送给对方？' : '确认发布心愿？', text,
+          ok: question ? '确认封存' : gift ? '送给你' : '确认发布', cancel: '继续修改',
           icon: question ? 'lock' : 'store', danger: false
         });
         pending = false;

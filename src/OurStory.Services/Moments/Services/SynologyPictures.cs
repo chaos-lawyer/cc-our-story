@@ -20,13 +20,19 @@ public static partial class SynologyPictures {
     [GeneratedRegex("""<img\b[^>]*?\ssrc=["']/private/photos/(?<id>[0-9a-f]{32})["'][^>]*>""", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Images();
 
+    [GeneratedRegex("/private/photos/[0-9a-f]{32}", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex PhotoPaths();
+
+    // 发生版本冲突时只复制文字，不能把旧记录的照片凭据转移到新副本。
+    public static string CopyText(string? content) => PhotoPaths().Replace(content ?? "", "请重新选择群晖照片");
+
     public static bool HasPhotos(Moment moment) => IsPhoto(moment.CoverUrl) || Images().IsMatch(moment.ContentHtml);
 
-    public static bool CanManage(Moment moment, int? userId) => moment.AuthorId == userId ||
-        (moment.Status == MomentStatus.Published && !HasPhotos(moment));
+    public static bool CanManage(Moment moment, int? userId) => moment.AuthorId == userId &&
+        moment.Status is MomentStatus.Draft or MomentStatus.Published;
 
     public static bool CanView(Moment moment, MomentViewer viewer) =>
-        viewer.IsOwner && (moment.Status == MomentStatus.Published || viewer.UserId == moment.AuthorId);
+        viewer.IsOwner && (moment.Status == MomentStatus.Published || moment.Status == MomentStatus.Draft && viewer.UserId == moment.AuthorId);
 
     public static string Body(Moment moment, MomentViewer viewer) => CanView(moment, viewer)
         ? moment.ContentHtml

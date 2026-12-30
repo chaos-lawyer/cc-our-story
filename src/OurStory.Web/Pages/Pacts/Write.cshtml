@@ -1,0 +1,67 @@
+@page "/pacts/write"
+@model OurStory.Web.Pages.Pacts.WriteModel
+@inject ISettingsService Settings
+@{
+    var editing = Model.Id > 0;
+    var draft = Model.Draft;
+    var custom = !PactIdeas.Categories.ContainsKey(draft.Category);
+    var site = await Settings.GetAsync(Request.HttpContext.RequestAborted);
+    ViewData["Title"] = editing ? "商量新版本" : "写一条公约";
+    ViewData["ActiveNav"] = "pacts";
+    ViewData["Bundle"] = "pacts";
+    var back = editing ? $"/pacts/detail?id={Model.Id}" : "/pacts";
+}
+<main class="pc-page pc-editor" id="main">
+    <header class="pc-path">
+        <a href="@back">@Icon("arrow-left") 返回公约</a>
+        @if (!editing) { <a href="/pacts/ideas">@Icon("sparkles") 找点灵感</a> }
+    </header>
+    <h1>@ViewData["Title"]</h1>
+    <p class="pc-hint">@(editing ? "改动后由你先签，对方也同意后才替换原版。" : "先说你在意的事，再写下希望彼此怎么做。")</p>
+    @if (Model.Prompt is {} prompt) {
+        <aside class="pc-paper">
+            <span class="pc-tag">来自心有灵犀</span>
+            <h2>@prompt.Question</h2>
+            <p class="pc-text">我 · @prompt.Mine</p>
+            <p class="pc-text">对方 · @prompt.Partner</p>
+            <p class="pc-why">@prompt.Suggestion</p>
+            <small>回答只在这里供你参考，不会写进公约。</small>
+        </aside>
+    }
+    @if (Model.Error != null) {
+        <p role="alert" class="pc-status">@Model.Error
+            @if (Model.Conflict) { <a href="@back">查看最新版</a><br /><span>下面保留了刚才填写的内容，可以先复制。</span> }
+        </p>
+    }
+    <form method="post" class="pc-paper pc-form" data-pact-write>
+        <input type="hidden" name="id" value="@Model.Id">
+        <input type="hidden" name="version" value="@Model.Version">
+        <label>我们说好
+            <input name="title" required maxlength="80" value="@draft.Title" placeholder="例如，争执时不拿分开试探彼此">
+        </label>
+        <label>分类
+            <select name="category">
+                @foreach (var (key, name) in PactIdeas.Categories) {
+                    <option value="@key" selected="@(draft.Category == key)">@name</option>
+                }
+                <option value="custom" selected="@custom">自己的分类</option>
+            </select>
+        </label>
+        <label data-pact-field="custom">分类名 <small>选择「自己的分类」时填写，最多 12 个汉字</small>
+            <input name="custom" maxlength="12" value="@(custom ? draft.Category : "")" placeholder="例如，异地生活">
+        </label>
+        <label>具体怎么做 <small>选填</small>
+            <textarea rows="3" name="body" maxlength="500" placeholder="需要独处时，先告诉对方，约好什么时候再聊。">@draft.Body</textarea>
+        </label>
+        <label>为什么在意这件事 <small>选填，写给对方看</small>
+            <textarea rows="3" name="why" maxlength="500" placeholder="听到你说晚点回来聊，我就不用一个人瞎猜了。">@draft.Why</textarea>
+        </label>
+        <label data-pact-field="fun">自愿补上的小心意 <small>仅限趣味家规，选填</small>
+            <input name="treat" maxlength="80" value="@draft.Treat" placeholder="例如，下次我来准备两份零食">
+            <small>只用于轻松的小事。涉及尊重、隐私或安全的约定，请单独写成普通公约。</small>
+        </label>
+        <div class="pc-sign-line">我的签名 <strong class="pc-sign">@site.RoleName(User.Role())</strong></div>
+        <button type="submit" class="pc-primary" disabled="@Model.Conflict">@Icon("pen-line") 签名并邀请对方</button>
+        <small>只有两个人都签署同一版，它才会生效。对方可以提修改，也可以先放一放。</small>
+    </form>
+</main>

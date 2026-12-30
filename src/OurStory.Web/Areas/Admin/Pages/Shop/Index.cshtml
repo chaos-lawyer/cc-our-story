@@ -125,7 +125,7 @@
 
                         <div class="admin-moment-meta">
                             <span>
-                                @Icon("coins")@item.Price 心意
+                                @Icon(item.IsGift ? "gift" : "coins")@(item.IsGift ? "直接赠送" : $"{item.Price} 心意")
                             </span>
 
                             <span>

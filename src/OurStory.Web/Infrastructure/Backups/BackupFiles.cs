@@ -7,7 +7,8 @@ using System.Text.Json;
 
 namespace OurStory.Web.Infrastructure.Backups;
 
-public sealed record BackupSummary(string Name, DateTimeOffset CreatedAt, int FileCount, long Bytes, string ManifestHash);
+public sealed record BackupSummary(string Name, DateTimeOffset CreatedAt, int FileCount, long Bytes, string ManifestHash,
+    long? DiaryCount = null, int? UploadCount = null);
 internal sealed record BackupEntry(string Path, long Bytes, string Hash);
 internal sealed record BackupManifest(int Version, string Database, List<BackupEntry> Files);
 

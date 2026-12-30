@@ -340,6 +340,66 @@ public class AffinityServiceTests {
         Assert.Equal(AffinitySubmitResult.Forbidden, await service.SubmitAsync(1, Selection(0), 0, UserRole.Guest));
     }
 
+    [Fact]
+    public async Task 首页只读且无人作答的题可以跳过并在次日重新遇见() {
+        await using var harness = SqliteHarness.Create();
+        var (boyId, girlId) = await harness.SeedCoupleAsync();
+        var service = Service(harness);
+        _ = await service.CreateQuestionAsync(Question(), girlId);
+        Assert.Equal("今日待回答", await service.GetTodayStatusAsync(boyId, UserRole.Boy));
+        Assert.Empty(await harness.Db.AffinityDailyQuestions.ToListAsync());
+
+        var first = (await service.GetDashboardAsync(boyId, UserRole.Boy)).Today!;
+        Assert.True(first.CanDefer);
+        Assert.True(await service.DeferAsync(first.DailyQuestionId, UserRole.Girl));
+        Assert.Equal(AffinitySubmitResult.InvalidQuestion,
+            await service.SubmitAsync(first.DailyQuestionId, Selection(0), boyId, UserRole.Boy));
+        Assert.Null((await service.GetDashboardAsync(girlId, UserRole.Girl)).Today);
+        _ = await harness.Db.AffinityDailyQuestions.ExecuteUpdateAsync(setters =>
+            setters.SetProperty(item => item.Day, TestDoubles.Clock().Today.AddDays(-1).ToString("yyyy-MM-dd")));
+        var next = (await service.GetDashboardAsync(girlId, UserRole.Girl)).Today!;
+        Assert.NotEqual(first.DailyQuestionId, next.DailyQuestionId);
+        Assert.Equal(first.Question, next.Question);
+        _ = await service.SubmitAsync(next.DailyQuestionId, Selection(0), girlId, UserRole.Girl);
+        Assert.False(await service.DeferAsync(next.DailyQuestionId, UserRole.Boy));
+        Assert.Null((await service.GetDashboardAsync(boyId, UserRole.Boy)).Today!.PartnerAnswer);
+    }
+
+    [Fact]
+    public async Task 手写话题按站点日期开启且与每日题独立揭晓不重复计心意() {
+        await using var harness = SqliteHarness.Create();
+        var (boyId, girlId) = await harness.SeedCoupleAsync();
+        var service = Service(harness, heartPoints: Points(harness));
+        var today = TestDoubles.Clock().Today;
+        var future = Question("未来的手写题");
+        future.OpenOn = today.AddDays(1);
+        var sealedCard = await service.CreateQuestionAsync(future, boyId);
+        Assert.Null((await service.GetConversationAsync(girlId, UserRole.Girl, sealedCard.Id)).Today);
+        var tonight = Question("想听听你的回答");
+        tonight.OpenOn = today;
+        var card = await service.CreateQuestionAsync(tonight, girlId);
+        _ = await service.CreateQuestionAsync(Question("每日一题"), boyId);
+        Assert.Equal("今日待回答", await service.GetTodayStatusAsync(boyId, UserRole.Boy));
+        Assert.Empty(await harness.Db.AffinityDailyQuestions.ToListAsync());
+
+        var first = await service.GetDashboardAsync(boyId, UserRole.Boy);
+        Assert.Equal(card.Id, Assert.Single(first.Invitations).Id);
+        Assert.Equal(tonight.Text, first.Today!.Question);
+        Assert.Equal("每日一题", (await service.GetConversationAsync(girlId, UserRole.Girl, 0)).Today!.Question);
+        var dailyId = first.Today.DailyQuestionId;
+        Assert.False(await service.DeferAsync(dailyId, UserRole.Girl));
+        Assert.Equal(AffinitySubmitResult.Accepted, await service.SubmitAsync(dailyId, Selection(0), boyId, UserRole.Boy));
+        Assert.False(await service.IsRevealedAsync(dailyId, boyId));
+        Assert.Null((await service.GetConversationAsync(girlId, UserRole.Girl, card.Id)).Today!.PartnerAnswer);
+        Assert.Equal(AffinitySubmitResult.Accepted, await service.SubmitAsync(dailyId, Selection(1), girlId, UserRole.Girl));
+        Assert.True(await service.IsRevealedAsync(dailyId, boyId));
+        Assert.False(await service.IsRevealedAsync(dailyId, 0));
+        Assert.True((await service.GetConversationAsync(boyId, UserRole.Boy, card.Id)).Today!.IsRevealed);
+        Assert.Equal("今日已揭晓", await service.GetTodayStatusAsync(boyId, UserRole.Boy));
+        Assert.True((await service.GetDashboardAsync(boyId, UserRole.Boy)).Today!.IsRevealed);
+        Assert.Empty(await harness.Db.HeartPointEntries.ToListAsync());
+    }
+
     private static AffinityService Service(
         SqliteHarness harness,
         NotificationQueueSpy? queue = null,

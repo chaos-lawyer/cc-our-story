@@ -1,0 +1,17 @@
+@model (PactCareRow Item, string Origin)
+<form method="post" asp-page="/Pacts/Care" asp-page-handler="Respond" class="nest-row shop-row-actions" data-pact-gift>
+    <input type="hidden" name="gestureId" value="@Model.Item.Id">
+    <input type="hidden" name="version" value="@Model.Item.Version">
+    <input type="hidden" name="pactId" value="@Model.Item.PactId">
+    <input type="hidden" name="origin" value="@Model.Origin">
+    @if (Model.Item.Accepted) {
+        <button class="shop-buy primary" name="action" value="finish">我们做到了</button>
+    } else if (!Model.Item.Mine) {
+        <button class="shop-buy primary" name="action" value="accept">接受心意</button>
+    }
+    @if (Model.Item.Mine) {
+        <button class="shop-ghost" name="action" value="withdraw">收回心意</button>
+    } else {
+        <button class="shop-ghost" name="action" value="waive">这次免除</button>
+    }
+</form>

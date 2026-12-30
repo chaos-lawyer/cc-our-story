@@ -383,22 +383,23 @@
 
 /* 纪念日详情：列表负责提示时间，详情负责完整承载 Markdown 和图片。 */
 .anniversary-detail-page {
-    --kind: var(--memory-love);
+    --story-accent: color-mix(in srgb, var(--kind) 53%, var(--memory-ink));
+    --story-label: color-mix(in srgb, var(--memory-muted) 76%, var(--memory-ink));
     min-height: 100vh;
-    padding: 145px 24px 110px;
+    padding: 110px 24px 88px;
     overflow: visible;
     color: var(--memory-ink);
     background: radial-gradient(circle at 50% 0, color-mix(in srgb, var(--kind) 10%, transparent), transparent 31%), var(--memory-bg);
 }
 .anniversary-story { width: min(1180px, 100%); margin: 0 auto }
-.anniversary-story-header { max-width: 760px; margin: 55px auto 45px; text-align: center }
+.anniversary-story-header { max-width: 760px; margin: 28px auto; text-align: center }
 .anniversary-story-tags { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-bottom: 19px }
-.anniversary-story-tags span { display: inline-flex; align-items: center; gap: 6px; padding: 7px 11px; border-radius: 99px; background: color-mix(in srgb, var(--kind) 11%, var(--memory-surface)); color: var(--kind); font-size: 11px }
-.anniversary-story-tags .is-private { color: var(--memory-muted); background: var(--memory-surface-soft) }
-.anniversary-story-header time { color: var(--memory-faint); font: 700 11px Arial, sans-serif; letter-spacing: .12em }
-.anniversary-story-lunar { display: block; margin-top: 8px; color: var(--kind); font-size: 12px }
+.anniversary-story-tags span { display: inline-flex; align-items: center; gap: 6px; padding: 7px 11px; border-radius: 99px; background: color-mix(in srgb, var(--kind) 11%, var(--memory-surface)); color: var(--story-accent); font-size: 12px }
+.anniversary-story-tags .is-private { color: var(--story-label); background: var(--memory-surface-soft) }
+.anniversary-story-header time { color: var(--story-label); font: 700 12px Arial, sans-serif; letter-spacing: .12em }
+.anniversary-story-lunar { display: block; margin-top: 8px; color: var(--story-accent); font-size: 12px }
 .anniversary-story-header h1 { margin: 14px 0 12px; color: var(--memory-ink); font: 400 clamp(38px, 6vw, 64px)/1.15 var(--serif); letter-spacing: -.04em }
-.anniversary-story-header > p { margin: 0; color: var(--kind); font-size: 13px }
+.anniversary-story-header > p { margin: 0; color: var(--story-accent); font-size: 13px }
 .anniversary-story-layout { position: relative }
 .anniversary-story-body { width: min(720px, 100%); margin: 0 auto; padding: 12px 0 30px; color: var(--memory-ink); font: 16px/2 var(--serif) }
 .anniversary-story-body > :first-child { margin-top: 0 }
@@ -413,20 +414,25 @@
 .anniversary-story-body pre code { padding: 0; background: none }
 .anniversary-story-body table { display: block; max-width: 100%; overflow-x: auto; border-collapse: collapse }
 .anniversary-story-body th, .anniversary-story-body td { padding: 8px 11px; border: 1px solid var(--memory-line) }
-.anniversary-story-empty { display: grid; min-height: 230px; place-items: center; color: var(--memory-faint); text-align: center }
-.anniversary-story-facts { position: fixed; z-index: 3; top: 95px; left: max(24px, calc(50vw - 614px)); width: 230px; max-height: calc(100vh - 119px); padding: 37px 20px 20px; overflow-y: auto; border: 1px solid var(--memory-line); border-radius: 20px; background: var(--memory-surface) }
-.anniversary-story-facts > div { display: grid; gap: 5px; padding: 17px 0; border-bottom: 1px solid var(--memory-line) }
-.anniversary-story-facts span { color: var(--memory-faint); font-size: 10px }
+.anniversary-story-empty { color: var(--memory-muted); text-align: center }
+.anniversary-story-facts { position: fixed; z-index: 3; top: 95px; left: max(24px, calc(50vw - 614px)); width: 230px; max-height: calc(100vh - 119px); padding: 48px 20px 20px; overflow-y: auto; border: 1px solid var(--memory-line); border-radius: 20px; background: var(--memory-surface) }
+.anniversary-story-facts > div { display: grid; align-content: start; gap: 5px; padding: 17px 0; border-bottom: 1px solid var(--memory-line) }
+.anniversary-story-facts span { color: var(--story-label); font-size: 12px }
 .anniversary-story-facts strong { color: var(--memory-ink); font: 400 17px var(--serif) }
-.anniversary-facts-back { position: absolute; top: 16px; left: 20px; display: inline-flex; align-items: center; gap: 5px; color: var(--memory-faint); font-size: 10px }
-.anniversary-facts-back:hover { color: var(--kind) }
+.anniversary-facts-back { position: absolute; top: 4px; min-height: 44px; left: 20px; display: inline-flex; align-items: center; gap: 5px; color: var(--story-label); font-size: 12px }
+.anniversary-facts-back:hover { color: var(--story-accent) }
 .anniversary-story-nav { margin-top: 8px }
 .anniversary-story-nav > div { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-top: 7px }
 .anniversary-edit-link, .anniversary-story-nav > div > a, .anniversary-story-nav .is-disabled { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 0; padding: 9px 8px; border: 1px solid var(--memory-line-strong); border-radius: 11px; background: transparent; color: var(--memory-ink); font-size: 11px }
 .anniversary-story-nav > div > a span, .anniversary-story-nav .is-disabled span { color: inherit }
 .anniversary-story-nav .is-disabled { border-color: var(--memory-line); background: var(--memory-surface-soft); color: var(--memory-faint); opacity: .58 }
-.anniversary-edit-link { width: 100%; margin-top: 18px }
-.anniversary-story-nav a:hover, .anniversary-edit-link:hover { border-color: var(--kind); color: var(--kind) }
+.anniversary-edit-link { width: 100%; min-height: 44px; margin-top: 10px; font-size: 14px }
+.anniversary-origin { display: inline-flex; align-items: center; gap: 5px; width: fit-content; min-height: 44px; font-size: 13px; color: var(--story-accent) }
+.anniversary-origin:hover { text-decoration: underline }
+.anniversary-years > div { scroll-margin-top: 90px }
+.anniversary-years > div:target { background: var(--memory-surface-soft) }
+.anniversary-prepare { color: var(--story-accent); background: color-mix(in srgb, var(--kind) 8%, var(--memory-surface)) }
+.anniversary-story-nav a:hover, .anniversary-edit-link:hover { border-color: var(--story-accent); color: var(--story-accent) }
 
 /* 平板：两张一行，落单的那张占满。 */
 @media (min-width: 701px) and (max-width: 980px) {
@@ -499,10 +505,14 @@
     .calendar-day-entry, .calendar-day-entry:nth-child(n+3) { display: flex; width: 5px; height: 5px; padding: 0; gap: 0; border-radius: 50%; background: var(--kind) }
     .calendar-day-entry i, .calendar-day-entry b { display: none }
     .calendar-day-dots { justify-content: center; padding: 0 }
-    .anniversary-detail-page { padding: 115px 15px 75px }
-    .anniversary-story-header { margin-top: 40px }
+    .anniversary-detail-page { padding: 88px 15px 75px }
+    .anniversary-story-header { margin: 12px auto 16px }
+    .anniversary-story-body { padding-bottom: 0 }
     .anniversary-story-body { padding-right: 0 }
-    .anniversary-story-facts { grid-template-columns: 1fr }
+    .anniversary-story-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); padding-inline: 14px; gap: 0 8px }
+    .anniversary-story-facts > div { padding: 10px 0 }
+    .anniversary-story-facts > p { grid-column: 1 / -1 }
+    .anniversary-story-facts strong { font-size: 15px }
 }
 
 @media (max-width: 500px) {
@@ -558,3 +568,14 @@
     .memory-calendar .calendar-step { min-width: 40px }
     .memory-calendar .calendar-select { min-width: 0 }
 }
+
+.new-dates { display:flex; justify-content:center; flex-wrap:wrap; gap:8px; margin:0 auto 22px }
+.new-dates a { display:flex; align-items:center; min-height:44px; padding:8px 14px; font-size:15px; color:var(--ink); background:var(--pink-soft); border-radius:20px }
+
+.anniversary-years { width: min(720px, 100%); margin: 32px auto; color: var(--memory-ink) }
+.anniversary-years h2 { font: 400 22px var(--serif) }
+.anniversary-years > div { display: grid; grid-template-columns: minmax(0, 1fr); padding: 6px 0; border-top: 1px solid var(--memory-line) }
+.anniversary-years > div > div { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap }
+.anniversary-years time { color: var(--story-label); font-size: 13px }
+.anniversary-years a { display: flex; align-items: center; gap: 6px; width: fit-content; max-width: 100%; min-height: 44px; padding: 6px 0; color: var(--story-accent); font-size: 14px; overflow-wrap: anywhere }
+.anniversary-years a:hover { text-decoration: underline }

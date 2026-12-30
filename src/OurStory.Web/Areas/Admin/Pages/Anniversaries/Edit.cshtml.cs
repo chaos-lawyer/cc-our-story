@@ -5,6 +5,8 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using OurStory.Core;
+using OurStory.Core.Models;
+using OurStory.Services.Notifications;
 using OurStory.Core.Time;
 using OurStory.Services.Anniversaries;
 using OurStory.Web.Infrastructure;
@@ -15,12 +17,12 @@ namespace OurStory.Web.Areas.Admin.Pages.Anniversaries;
 /// <summary>
 /// 新建或编辑纪念日
 /// </summary>
-public class EditModel(IAnniversaryService anniversaries) : PageModel {
+public class EditModel(IAnniversaryService anniversaries, SiteClock clock, INotificationQueue queue) : PageModel {
     /// <summary>
     /// 获取或设置表单输入
     /// </summary>
     [BindProperty]
-    public InputModel Input { get; set; } = InputModel.Today();
+    public InputModel Input { get; set; } = InputModel.Today(clock.Today);
 
     /// <summary>
     /// 获取当前纪念日编号
@@ -38,6 +40,10 @@ public class EditModel(IAnniversaryService anniversaries) : PageModel {
     public async Task<IActionResult> OnGetAsync(int? id, CancellationToken cancellationToken) {
         AnniversaryId = id;
         if (id is null) {
+            if (Request.Query["mode"] == "plan") {
+                Input.RepeatYearly = false;
+                Input.Kind = AnniversaryKind.Promise;
+            }
             return Page();
         }
 
@@ -74,6 +80,12 @@ public class EditModel(IAnniversaryService anniversaries) : PageModel {
             }
         }
 
+        if (ModelState.IsValid) {
+            try { _ = ChineseLunarCalendar.FromSolar(anniversaryDate); }
+            catch (ArgumentOutOfRangeException) {
+                ModelState.AddModelError("Input.AnniversaryDate", "这个日期不在小窝支持的公历和农历转换范围内。");
+            }
+        }
         if (!ModelState.IsValid) {
             return Page();
         }
@@ -95,10 +107,15 @@ public class EditModel(IAnniversaryService anniversaries) : PageModel {
             return Redirect("/admin/anniversaries");
         }
 
+        var original = (await anniversaries.GetByIdAsync(id.Value, cancellationToken))?.AnniversaryDate;
         if (!await anniversaries.UpdateAsync(id.Value, model, cancellationToken)) {
             return NotFound();
         }
 
+        if (original != anniversaryDate && User.UserId() is int me) {
+            queue.Enqueue(NotificationRequest.ToPartner(NotificationTopic.Anniversary, me,
+                new PushMessage("有个日子改期了", "来看看我们新约的时间。", $"/anniversaries/{id}", $"date-{id}")));
+        }
         TempData["Flash"] = "纪念日已更新。";
         return Redirect("/admin/anniversaries");
     }
@@ -223,13 +240,12 @@ public class EditModel(IAnniversaryService anniversaries) : PageModel {
         /// <summary>
         /// 获取或设置是否仅情侣双方可见
         /// </summary>
-        public bool IsPrivate { get; set; }
+        public bool IsPrivate { get; set; } = true;
 
         /// <summary>
         /// 建立以今天为默认日期的输入模型
         /// </summary>
-        public static InputModel Today() {
-            var today = DateOnly.FromDateTime(DateTime.Today);
+        public static InputModel Today(DateOnly today) {
             var lunar = ChineseLunarCalendar.FromSolar(today);
             return new InputModel {
                 AnniversaryDate = today,

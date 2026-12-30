@@ -1,0 +1,231 @@
+@page "/plans/detail"
+@model OurStory.Web.Pages.Plans.DetailModel
+@inject ISettingsService Settings
+@{
+    var project = Model.Project;
+    var kind = project != null ? PlanBook.KindOf(project) : null;
+    var title = project?.Title ?? "未分组的事项";
+    ViewData["Title"] = title;
+    ViewData["Bundle"] = "nest";
+    ViewData["ActiveNav"] = "plans";
+    var site = await Settings.GetAsync();
+    var boy = User.Role() == UserRole.Boy;
+    var today = Model.Today.ToString("yyyy-MM-dd");
+    var done = Model.Plans.Count(p => p.Done);
+}
+<main id="main" class="nest plan-book">
+    <header>
+        <a href="/plans">← 一起计划</a>
+        @if (kind != null) { <span class="plan-tag">@Icon(kind.Icon) @kind.Name</span> }
+        <h1>@title</h1>
+        @if (Model.Plans.Count > 0) {
+            <div class="plan-meter">
+                <progress aria-label="完成进度" value="@done" max="@Model.Plans.Count"></progress>
+                <small>@(Model.Wishes.Count > 0 ? "准备事项" : "已完成") @done / @Model.Plans.Count</small>
+            </div>
+        } else if (kind != null) {
+            <p>@kind.Hint</p>
+        }
+    </header>
+    @if (Model.Notice != null) { <p role="status">@Model.Notice</p> }
+    @if (Model.Archived) {
+        <form class="nest-card" method="post" asp-page-handler="Project">
+            <input type="hidden" name="project" value="@project!.Id" />
+            <input type="hidden" name="version" value="@project.Version" />
+            <p>这份计划已归档，事项提醒已暂停。</p>
+            <button name="action" value="restore">恢复计划</button>
+        </form>
+    }
+    @if (Model.Target is {} target) {
+        var date = target.ToString("yyyy-MM-dd");
+        var left = target.DayNumber - Model.Today.DayNumber;
+        <section class="nest-card nest-date">
+            <div class="plan-when">
+                <span>@kind!.DateLabel · @target.ToString("yyyy.MM.dd")</span>
+                <strong>@(left > 0 ? $"还有 {left} 天" : left == 0 ? "就是今天" : $"已过去 {-left} 天")</strong>
+            </div>
+            <div class="nest-row">
+                @if (!Model.Archived && left >= 0) { <a href="/letters?date=@date">留到那天拆</a> }
+                <a href="/admin/moments/edit?from=plans&amp;project=@project!.Id&amp;date=@date">我眼里的这一天</a>
+                @if (project.AnniversaryId is {} day) { <a href="/anniversaries/@day">查看纪念日</a> }
+            </div>
+            @foreach (var e in Model.Stories) {
+                <a href="@e.Url" class="nest-story">
+                    @if (e.Thumbnail is {} url) { <partial name="_MemoryThumb" model="url" /> }
+                    <span>@site.RoleName(e.Author) · @e.Title</span>
+                </a>
+            }
+            @foreach (var note in Model.Notes) {
+                @if (note.RecipientId == Model.Me && !note.Seen) {
+                    <a href="/letters?focus=@note.Id#note-@note.Id">有一封写给我的信，去拆信</a>
+                } else {
+                    <details><summary>@(note.SenderId == Model.Me ? "我写的信" : "写给我的信")</summary><p class="nest-words">@note.Body</p></details>
+                }
+            }
+        </section>
+    }
+    @if (Model.Wishes.Count > 0) {
+        <section class="nest-card plan-wishes" aria-labelledby="wishes-title">
+            <h2 id="wishes-title">@Icon("list-checks") 清单里的心愿</h2>
+            @foreach (var wish in Model.Wishes) {
+                <form method="post" asp-page-handler="Wish" data-wish="@wish.Id">
+                    <input type="hidden" name="project" value="@project!.Id" />
+                    <input type="hidden" name="item" value="@wish.Id" />
+                    <input type="hidden" name="version" value="@wish.Version" />
+                    <a href="@PlanBook.WishLink(wish.Id)">@wish.Title @Icon("chevron-right")</a>
+                    @if (wish.Note.Length > 0) { <p>@wish.Note</p> }
+                    <div class="wish-actions">
+                        @if (wish.Done) {
+                            <small>@Icon("check") @(wish.CompletedOn is {} when ? $"{when:yyyy.MM.dd} 已实现" : "已实现")</small>
+                        } else {
+                            <button name="action" value="complete">@Icon("check") 心愿实现了</button>
+                        }
+                        <details class="wish-unlink">
+                            <summary>解除关联</summary>
+                            <p>计划和清单里的心愿都会保留。</p>
+                            <button name="action" value="unlink">确认解除</button>
+                        </details>
+                    </div>
+                </form>
+            }
+        </section>
+    }
+    @if (kind?.Key == "travel" && project != null) { <partial name="_TravelBook" model="project" /> }
+    @if (kind?.Key == "wedding") { <partial name="_WeddingLinks" /> }
+    @if (project != null && !Model.Archived) {
+        <details id="edit-plan" class="plan-edit">
+            <summary>调整计划</summary>
+            <form method="post" asp-page-handler="Project">
+                <input type="hidden" name="project" value="@project.Id" />
+                <input type="hidden" name="version" value="@project.Version" />
+                <label>计划名称<input name="title" required value="@title" maxlength="80" /></label>
+                <div class="nest-grid">
+                    <label>计划类型<select name="kind">
+                        @foreach (var k in PlanBook.Kinds) {
+                            <option value="@k.Key" selected="@(k.Key == kind?.Key)">@k.Name</option>
+                        }
+                    </select></label>
+                    @if (project.AnniversaryId is {} history && project.AnniversaryOrdinal > 0) {
+                        <a href="/anniversaries/@history">第 @project.AnniversaryOrdinal 周年 · 回看纪念日 →</a>
+                    } else if (project.AnniversaryId is {} linked) {
+                        <a href="/admin/anniversaries/edit/@linked">到纪念日里调整日期 →</a>
+                    } else {
+                        <label>目标日（选填）<input type="date" name="date" value="@project.TargetDate?.ToString("yyyy-MM-dd")" min="1902-01-01" max="2099-12-31" /></label>
+                    }
+                </div>
+                @if (project.AnniversaryId == null) {
+                    <label class="nest-check"><input type="checkbox" name="remember" value="true" />也记入纪念日，只记这一次</label>
+                }
+                <small>调整目标日会保留每件事原来约好的日期。归档后暂停事项提醒，可以恢复。</small>
+                <div class="nest-row">
+                    <button class="primary" name="action" value="save">保存调整</button>
+                    <button name="action" value="archive" formnovalidate>归档计划</button>
+                </div>
+            </form>
+        </details>
+    }
+    @if (!Model.Archived) {
+        <details class="nest-card" open="@(Model.Quote != null || Model.Plans.Count == 0)" id="add">
+            <summary>＋ 记一件事，或一起做个选择</summary>
+            <form method="post" asp-page-handler="Add">
+                @if (project != null) {
+                    <input type="hidden" name="project" value="@project.Id" />
+                } else {
+                    <label>放进哪份计划<select name="project">
+                        <option value="">先留在未分组里</option>
+                        @foreach (var p in Model.Destinations) { <option value="@p.Id">@p.Title</option> }
+                    </select></label>
+                }
+                <label>想一起做什么<input required name="title" maxlength="80" placeholder="@(kind?.Ideas[0] ?? "写下约好的事")" /></label>
+                @if (kind != null) {
+                    <div class="plan-ideas" hidden>
+                        @foreach (var idea in kind.Ideas) { <button type="button" data-plan-idea>@idea</button> }
+                    </div>
+                }
+                <div class="nest-grid">
+                    <label>约在哪天<input name="due" required type="date" value="@today" min="1902-01-01" max="2099-12-31" /></label>
+                    <label>谁愿意做<select name="assigned"><option value="">一起</option><option value="@Model.Me">我来</option><option value="@Model.Partner">@site.RoleName(boy ? UserRole.Girl : UserRole.Boy)</option></select></label>
+                </div>
+                <label>想留下的话<textarea name="memo" rows="2" maxlength="2000">@Model.Quote</textarea></label>
+                <details>
+                    <summary>有两个想法，想听你说</summary>
+                    <div class="nest-grid">
+                        @foreach (var key in new[] { "A", "B" }) {
+                            <div>
+                                <label>选项 @key<input name="@key" maxlength="80" data-option /></label>
+                                <label>配一张照片<select name="photo@key" data-plan-photo>
+                                    <option value="">先不放照片</option>
+                                    @foreach (var pair in Model.Photos) { <option value="@pair.Key">@pair.Value</option> }
+                                </select></label>
+                                <img hidden alt="选项 @key 的照片" />
+                            </div>
+                        }
+                    </div>
+                    <small>从已发布的日记里选。原文收回后，这里也会隐藏照片。</small>
+                </details>
+                <partial name="_WeekReminder" model="(Model.Today, true)" />
+                <button class="primary">记下这件事</button>
+            </form>
+        </details>
+    }
+    @if (Model.Plans.Count > 0) { <h2>一件一件，慢慢来</h2> }
+    @foreach (var plan in Model.Plans) {
+        var who = plan.AssignedTo == Model.Me ? "我来" : plan.AssignedTo == null ? "一起" : site.RoleName(boy ? UserRole.Girl : UserRole.Boy);
+        var mine = boy ? plan.BoyChoice : plan.GirlChoice;
+        <article class="nest-card" id="plan-@plan.Id" tabindex="-1">
+            <small>@plan.Due.ToString("yyyy.MM.dd") · @who @(plan.Done ? " · 已完成" : "")</small>
+            <h2>@plan.Title</h2>
+            @if (plan.Memo.Length > 0) { <blockquote>@plan.Memo</blockquote> }
+            <form method="post" asp-page-handler="Change">
+                <input type="hidden" name="id" value="@plan.Id" /><input type="hidden" name="version" value="@plan.Version" />
+                @if (plan.IsDecision) {
+                    <div class="nest-grid">
+                        @foreach (var (key, text, url) in new[] { ("A", plan.OptionA, plan.PhotoA), ("B", plan.OptionB, plan.PhotoB) }) {
+                            <label>
+                                @if (url != null && Model.Photos.ContainsKey(url)) { <partial name="_MemoryThumb" model="url" /> }
+                                <span><input type="radio" name="choice" value="@key" required checked="@(mine == key)" disabled="@(plan.Done || Model.Archived)" /> @key · @text</span>
+                            </label>
+                        }
+                    </div>
+                    @if (plan.BoyChoice != null) { <p>@site.BoyName 选了 @plan.BoyChoice　@plan.BoyReason</p> }
+                    @if (plan.GirlChoice != null) { <p>@site.GirlName 选了 @plan.GirlChoice　@plan.GirlReason</p> }
+                    @if (plan.Done) {
+                        <strong>我们商量好了，就选 @(mine == "A" ? plan.OptionA : plan.OptionB)。</strong>
+                        @if (!Model.Archived) { <button name="action" value="reopen">再商量一下</button> }
+                    } else if (!Model.Archived) {
+                        <label>喜欢的理由<input name="reason" maxlength="300" value="@(boy ? plan.BoyReason : plan.GirlReason)" /></label>
+                        <small>选好就会让对方看见。选到一起，就记作商量好了。</small>
+                        <button name="action" value="choose" class="primary">这就是我的选择</button>
+                    }
+                } else if (!Model.Archived) {
+                    <button name="action" value="toggle" class="primary">@(plan.Done ? "重新打开" : "我们做到了")</button>
+                }
+                @if (!plan.Done && !Model.Archived) {
+                    <details>
+                        <summary>分工与改期</summary>
+                        <div class="nest-row">
+                            <input type="date" name="due" aria-label="换个日期" min="1902-01-01" max="2099-12-31" value="@plan.Due.ToString("yyyy-MM-dd")" />
+                            <button formnovalidate name="action" value="move">换一天</button>
+                            <button formnovalidate name="action" value="claim">@(plan.AssignedTo == Model.Me ? "换成一起" : "我来做")</button>
+                        </div>
+                        <partial name="_WeekReminder" model="(Model.Today, plan.RemindWeek)" />
+                        @if (plan.AuthorId == Model.Me && plan.BoyChoice == null && plan.GirlChoice == null) {
+                            <details><summary>撤下这件事</summary><button formnovalidate name="action" value="remove">确认撤下</button></details>
+                        }
+                    </details>
+                }
+                @if (project == null && Model.Destinations.Count > 0) {
+                    <details>
+                        <summary>移入计划</summary>
+                        <div class="nest-row">
+                            <select name="destination" aria-label="选择计划">
+                                @foreach (var p in Model.Destinations) { <option value="@p.Id">@p.Title</option> }
+                            </select>
+                            <button formnovalidate name="action" value="group">移入</button>
+                        </div>
+                    </details>
+                }
+            </form>
+        </article>
+    }
+</main>

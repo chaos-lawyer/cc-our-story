@@ -126,9 +126,7 @@ public class IndexModel(IShopService shop, IHeartPointService heartPoints) : Pag
 
         var me = User.Role();
         var isSeller = card.SellerRole == me;
-        var isBuyer = card.BuyerRole == me;
 
-        const string Waiting = "当前无需操作";
         const string Finished = "该心愿已结束";
 
         return card.Status switch {
@@ -136,38 +134,16 @@ public class IndexModel(IShopService shop, IHeartPointService heartPoints) : Pag
                 ShopCardAction.Go($"/shop?focus={card.Id}", "立即兑换"),
 
             ShopItemStatus.Listed =>
-                ShopCardAction.Wait(
-                    "等待兑换",
-                    Waiting,
-                    $"「{card.Title}」已发布，正在等待对方兑换"
-                ),
+                ShopCardAction.Go($"/shop?focus={card.Id}", "管理心愿"),
 
-            ShopItemStatus.Redeemed when isBuyer =>
-                ShopCardAction.Go($"/shop/warehouse?focus={card.Id}", "前往使用"),
-
-            ShopItemStatus.Redeemed =>
-                ShopCardAction.Wait(
-                    "等待使用",
-                    Waiting,
-                    $"「{card.Title}」已由 {card.BuyerName} 兑换，等待对方发起使用"
-                ),
-
-            ShopItemStatus.PendingConfirm when isSeller =>
-                ShopCardAction.Go($"/shop/warehouse?focus={card.Id}", "前往确认"),
-
-            ShopItemStatus.PendingConfirm =>
-                ShopCardAction.Wait(
-                    "等待确认",
-                    Waiting,
-                    $"使用申请已提交，等待 {card.SellerName} 确认完成"
-                ),
+            ShopItemStatus.Redeemed or ShopItemStatus.PendingConfirm =>
+                ShopCardAction.Go($"/shop/warehouse?focus={card.Id}", "一起约时间"),
 
             ShopItemStatus.Used =>
-                ShopCardAction.Done(
-                    "已完成",
-                    "该心愿已完成",
-                    $"「{card.Title}」已完成使用"
-                ),
+                ShopCardAction.Go($"/shop/warehouse?focus={card.Id}", "留个纪念"),
+
+            ShopItemStatus.Withdrawn =>
+                ShopCardAction.Done("已收回", Finished, $"「{card.Title}」已经收回"),
 
             ShopItemStatus.ListingExpired =>
                 ShopCardAction.Done(

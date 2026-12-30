@@ -1,30 +1,53 @@
-@model MemoryPhoto
+@model (MemoryPhoto Item, OurStory.Web.Pages.Memories.IndexModel Album, int Card)
 @inject MediaUrls Media
 @{
-    var entry = Model.Story;
+    var notes = Model.Album.Notes.GetValueOrDefault(Model.Item.Url) ?? [];
+    var mine = notes.FirstOrDefault(n => n.Mine);
+    var entry = Model.Item.Story;
     var date = entry.Date.ToString("yyyy.MM.dd");
 }
-<article class="mem-card">
+<article class="mem-card" id="photo-@Model.Card">
     <button type="button" class="mem-tile" aria-label="查看照片 · @entry.Title"
-            data-lightbox="memories" data-full="@MediaUrls.Original(Model.Url)" data-preview="@Media.Preview(Model.Url)"
+            data-lightbox="memories" data-full="@MediaUrls.Original(Model.Item.Url)" data-preview="@Media.Preview(Model.Item.Url)"
             data-caption="@date · @entry.Title">
-        <partial name="_MemoryThumb" model="Model.Url" />
+        <partial name="_MemoryThumb" model="Model.Item.Url" />
     </button>
     <div class="mem-card-copy">
         <small>@date</small>
-        @if (Model.Stories.Count == 1)
+        @if (Model.Item.Stories.Count == 1)
         {
             <a href="@entry.Url">@entry.Title</a>
         }
         else
         {
             <details>
-                <summary>出现在 @Model.Stories.Count 篇日记中</summary>
-                @foreach (var story in Model.Stories)
+                <summary>出现在 @Model.Item.Stories.Count 篇日记中</summary>
+                @foreach (var story in Model.Item.Stories)
                 {
                     <a href="@story.Url">@story.Title<small>@story.Date.ToString("yyyy.MM.dd")</small></a>
                 }
             </details>
         }
+        @foreach (var note in notes)
+        {
+            <p class="mem-note"><strong>@Model.Album.Site.RoleName(note.Author)</strong> @note.Text</p>
+        }
+        @if (TempData.Peek("MemoryCard") is int number && number == Model.Card)
+        {
+            TempData.Remove("MemoryCard");
+            <p class="mem-confirm" role="status">@TempData["MemoryMessage"]</p>
+        }
+        <details class="mem-note-editor">
+            <summary>@(mine == null ? "写一句注解" : "改我的注解")</summary>
+            <form method="post" asp-page-handler="Caption" asp-route-view="@Model.Album.Section">
+                <input type="hidden" name="photo" value="@Model.Item.Url">
+                <input type="hidden" name="card" value="@Model.Card">
+                <input type="hidden" name="year" value="@Model.Album.Year">
+                <input type="hidden" name="p" value="@Model.Album.PageNumber">
+                <textarea name="caption" maxlength="180" rows="3" aria-label="我的照片注解" placeholder="只有我们知道的细节">@mine?.Text</textarea>
+                <small>只有我们可见。清空后保存可移除。</small>
+                <button class="mem-action" type="submit">保存注解</button>
+            </form>
+        </details>
     </div>
 </article>

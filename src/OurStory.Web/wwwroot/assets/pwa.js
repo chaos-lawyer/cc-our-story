@@ -28,6 +28,7 @@
   if (!navigator.onLine) offline();
   window.addEventListener('offline', offline);
   window.addEventListener('online', () => status('网络已恢复'));
+  window.addEventListener('navigation-unsaved', () => status('入口尚未同步，请保留本页，在「更多 → 自定义入口」中重试。', 6500));
 
   // 隐藏前先遮住旧页。只有同一账号通过服务器校验后才恢复，失效时保留未提交的输入。
   let verifySession;

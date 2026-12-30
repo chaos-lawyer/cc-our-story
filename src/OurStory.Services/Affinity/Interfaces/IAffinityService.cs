@@ -10,6 +10,12 @@ namespace OurStory.Services.Affinity;
 /// 心有灵犀的答题与封存题目管理接口
 /// </summary>
 public interface IAffinityService {
+    Task<AffinityDashboard> GetConversationAsync(int userId, UserRole role, int? talk, int page = 1, int pageSize = 10, CancellationToken cancellationToken = default);
+
+    Task<bool> IsRevealedAsync(int dailyQuestionId, int userId, CancellationToken cancellationToken = default);
+
+    Task<bool> DeferAsync(int dailyQuestionId, UserRole role, CancellationToken cancellationToken = default);
+
     /// <summary>
     /// 异步获取亲密度主页数据
     /// </summary>

@@ -20,13 +20,21 @@ public interface IMomentService {
     /// <param name="cancellationToken">取消令牌</param>
     /// <param name="author">按作者身份筛选</param>
     /// <param name="year">站点时区下的发生年份</param>
+    /// <param name="search">仅双方可搜索已发布的日记与已通过的留言</param>
+    /// <param name="date">站点时区下的发生日期</param>
+    /// <param name="tag">匹配一个完整的标签</param>
     /// <returns>异步操作任务结果，分页后的回忆卡片列表</returns>
     Task<PagedList<MomentCard>> GetPageAsync(
         int page,
         MomentViewer viewer,
         CancellationToken cancellationToken = default,
         UserRole? author = null,
-        int? year = null);
+        int? year = null, string? search = null, DateOnly? date = null, string? tag = null);
+
+    /// <summary>仅双方可见。按站点日期统计符合筛选条件的已发布日记，含首尾两天。</summary>
+    Task<IReadOnlyDictionary<DateOnly, int>> GetCalendarAsync(
+        DateOnly first, DateOnly last, MomentViewer viewer, UserRole? author = null, int? year = null,
+        string? search = null, string? tag = null, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// 获取最新的回忆卡片列表
@@ -80,12 +88,13 @@ public interface IMomentService {
     /// <param name="cancellationToken">取消令牌</param>
     /// <param name="viewerId">当前账号，仅能查看自己的草稿</param>
     /// <param name="draftsOnly">仅列出当前用户的正式草稿</param>
+    /// <param name="trashedOnly">仅列出当前用户回收站内的日记</param>
     /// <returns>异步操作任务结果，后台回忆分页列表</returns>
     Task<PagedList<Moment>> ListForAdminAsync(
         int page,
         int pageSize,
         int? authorId = null,
-        CancellationToken cancellationToken = default, int? viewerId = null, bool draftsOnly = false);
+        CancellationToken cancellationToken = default, int? viewerId = null, bool draftsOnly = false, bool trashedOnly = false);
 
     /// <summary>
     /// 异步获取回忆总数，含草稿
@@ -129,7 +138,15 @@ public interface IMomentService {
         CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// 异步删除指定回忆记录
+    /// 配对或解除两位作者同一天的两篇已发布日记。不会覆盖已有的其他配对。
+    /// </summary>
+    Task<bool> PairAsync(int id, int otherId, int userId, bool unlink, CancellationToken ct = default);
+
+    /// <summary>恢复到草稿，不自动公开。</summary>
+    Task<bool> RestoreAsync(int id, int userId, CancellationToken ct = default);
+
+    /// <summary>
+    /// 将原文和留言移入作者自己的回收站
     /// </summary>
     /// <param name="id">回忆编号</param>
     /// <param name="editorId">登录用户编号</param>

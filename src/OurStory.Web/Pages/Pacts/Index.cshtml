@@ -1,0 +1,89 @@
+@page "/pacts"
+@model OurStory.Web.Pages.Pacts.IndexModel
+@using OurStory.Web.Pages.Pacts
+@inject ISettingsService Settings
+@{
+    ViewData["Title"] = "恋爱公约";
+    ViewData["ActiveNav"] = "pacts";
+    ViewData["Bundle"] = "pacts";
+    var site = await Settings.GetAsync(Request.HttpContext.RequestAborted);
+    var first = site.HomeGirlOnLeft ? UserRole.Girl : UserRole.Boy;
+    var second = first == UserRole.Girl ? UserRole.Boy : UserRole.Girl;
+    AvatarModel Avatar(UserRole role) => new(site.RoleAvatar(role), System.Globalization.StringInfo.GetNextTextElement(site.RoleName(role)), "");
+}
+<main id="main" class="pc-page">
+    <header class="pc-path">
+        <a href="/">@Icon("arrow-left") 回家</a>
+        <a href="/checklist">@Icon("list-checks") 恋爱清单</a>
+    </header>
+    <section class="pc-cover">
+        <div class="pc-portraits" aria-label="@(site.BoyName)与@(site.GirlName)">
+            <partial name="_Avatar" model="Avatar(first)" />
+            <i>@Icon("heart")</i>
+            <partial name="_Avatar" model="Avatar(second)" />
+        </div>
+        <h1>恋爱公约</h1>
+        <p><span>因为想和你走很远，</span><span>所以有些事情，我们提前说好。</span></p>
+        @if (Model.Days > 0) {
+            <p class="pc-count">生效中 <b>@Model.Active</b> 条 <span>·</span> @(Model.Days == 1 ? "今天签下了第一条" : $"初次签署至今 {Model.Days} 天")</p>
+        } else {
+            <small>@Icon("lock") 仅两人可见，双方签名后生效</small>
+        }
+    </section>
+    @if (TempData["PactNotice"] is string notice) { <p class="pc-status" role="status">@notice</p> }
+    <div class="pc-toolbar">
+        <a href="/pacts/write" class="pc-primary">@Icon("pen-line") 写一条公约</a>
+        <a href="/pacts/ideas" class="pc-soft">@Icon("sparkles") 挑选灵感</a>
+    </div>
+    @if (Model.Mine > 0 || Model.CareCount > 0 || Model.Days > 0) {
+        <nav class="pc-links" aria-label="我们的小事">
+            @if (Model.Mine > 0) { <a href="/pacts?view=mine" aria-current="@(Model.Filter == "mine" ? "page" : null)">@Icon("mail") @Model.Mine 条等你回应</a> }
+            @if (Model.CareCount > 0) { <a href="/pacts/care">@Icon("hand-heart") @Model.CareCount 份提醒与心意</a> }
+            @if (Model.Days > 0) { <a href="/pacts/review">@Icon("history") 周年回顾</a> }
+        </nav>
+    }
+    @if (Model.Empty) {
+        <section class="pc-empty">
+            <h2>第一条，想和你商量……</h2>
+            <p>挑一句读给对方听，改成你们习惯的说法。</p>
+            @foreach (var key in new[] { "conflict", "family", "fun" }) {
+                var idea = PactIdeas.All.First(i => i.Category == key);
+                <a href="/pacts/write?idea=@idea.Key"><span>@idea.Title</span>@Icon("chevron-right")</a>
+            }
+        </section>
+    } else {
+        <nav class="pc-tabs" aria-label="公约状态">
+            @foreach (var tab in Model.Tabs) {
+                <a href="/pacts?view=@tab.Key" aria-current="@(Model.Filter == tab.Key ? "page" : null)">@tab.Name<small>@tab.Count</small></a>
+            }
+        </nav>
+        @if (Model.Items.Count == 0) {
+            <p class="pc-empty">@(Model.Filter == "archive" ? "有些约定，后来成了习惯。两个人都点头后，就把它放在这里。" : "这里暂时没有公约。")</p>
+        }
+        @foreach (var pact in Model.Items) {
+            var r = (Model.Filter == "active" ? pact.Current : pact.Pending ?? pact.Current)!;
+            <article class="pc-row" data-pact="@pact.Id">
+                <a href="/pacts/detail?id=@pact.Id" class="pc-open">
+                    <div class="pc-meta">
+                        <span>@PactDisplay.Category(r.Category)</span>
+                        <strong class="@(pact.NeedsMe(Model.Me) ? "pc-attention" : null)">@PactDisplay.Status(pact, Model.Me)</strong>
+                    </div>
+                    <h2>@r.Title @Icon("chevron-right")</h2>
+                    @if (r.Body != "") { <p>@r.Body</p> }
+                    <div class="pc-byline">
+                        <span>@Icon("check") @r.ProposerName</span>
+                        @if (r.CoSignedAt.HasValue) { <span>@Icon("check") @r.PartnerName</span> }
+                        @if (pact.Pending != null && pact.Active) { <span>原版仍生效</span> }
+                        @if (pact.Pending != null && pact.PausedAt.HasValue) { <span>原版已暂停</span> }
+                    </div>
+                </a>
+                @if (pact.Active) {
+                    <div class="pc-row-links">
+                        <a href="/pacts/detail?id=@pact.Id">@(pact.Pending == null ? "看公约" : "商量新版")</a>
+                        <a href="/pacts/care?id=@pact.Id">@Icon("message-circle-heart") @(pact.Current!.Treat.Length > 0 ? "提醒与心意" : "温柔提醒")</a>
+                    </div>
+                }
+            </article>
+        }
+    }
+</main>

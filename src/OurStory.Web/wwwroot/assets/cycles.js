@@ -87,10 +87,10 @@
       if (event.defaultPrevented || form.closest('[data-day-editor], [data-day-discard]')) return;
       if (dayDirty || daySending) {
         event.preventDefault();
-        leaveDay(function () { closeDayEditor(false); form.requestSubmit(); });
+        leaveDay(function () { closeDayEditor(false); form.requestSubmit(event.submitter || undefined); });
         return;
       }
-      var button = form.querySelector('button[type="submit"]');
+      var button = event.submitter || form.querySelector('button[type="submit"]');
       if (!button || !form.checkValidity()) return;
       window.setTimeout(function () { button.disabled = true; }, 0);
     });
@@ -228,7 +228,7 @@
   }
 
   function isDailyLog(entry) {
-    return Boolean(entry.mood || entry.note);
+    return Boolean(entry.mood || entry.note || entry.careRequest);
   }
 
   function renderAgenda(day) {
@@ -309,13 +309,39 @@
       if (facts.childElementCount) log.append(facts);
       else if (entry.note) log.classList.add('is-note-only');
       if (entry.note) log.append(element('p', 'cycle-agenda-note', entry.note));
+      if (entry.careRequest) log.append(element('p', 'cycle-agenda-note', '想要的照顾 · ' + entry.careRequest));
+      var visibility = entry.visibility === 1 ? '仅自己可见'
+        : entry.visibility === 2 ? '只分享了照顾请求' : calendar.dataset.sharedWith + '可见';
+      log.append(element('small', 'cycle-log-audience', visibility));
 
       var meta = element('footer', 'cycle-agenda-log-meta');
-      meta.append(element('span', null, '由 ' + entry.recordedBy + ' 记录'));
+      meta.append(element('span', null, '记录人 ' + entry.recordedBy + (entry.mine ? '（我）' : '')));
       var recordedAt = element('time', null, entry.recordedAtText);
       recordedAt.setAttribute('datetime', entry.recordedAt);
       meta.append(recordedAt);
       log.append(meta);
+      if (entry.mine) {
+        var controls = element('div', 'cycle-log-actions');
+        var edit = element('button', 'cycle-action', '更正');
+        edit.type = 'button';
+        edit.addEventListener('click', function () {
+          leaveDay(function () { openDayEditor(day, entry); });
+        });
+        var remove = element('details', 'cycle-correction');
+        var confirm = element('button', 'cycle-action', '确认撤回');
+        confirm.type = 'button';
+        confirm.addEventListener('click', function () {
+          leaveDay(function () {
+            var withdrawal = calendar.querySelector('[data-withdraw-day]');
+            withdrawal.elements.namedItem('id').value = entry.id;
+            withdrawal.elements.namedItem('revision').value = entry.revision;
+            withdrawal.requestSubmit();
+          });
+        });
+        remove.append(element('summary', '', '撤回'), element('p', '', '同时删除这条补充和相关回应，无法恢复。'), confirm);
+        controls.append(edit, remove);
+        log.append(controls);
+      }
       agendaBody.append(log);
     });
     if (!dayLogs.length && !day.isFuture) {
@@ -538,7 +564,21 @@
     syncSecondarySymptoms(form);
   }
 
-  function openDayEditor(day) {
+  function showAudience() {
+    var visibility = formDay.elements.visibility.value;
+    var request = formDay.elements.careRequest;
+    request.required = visibility === '2';
+    formDay.querySelector('.cycle-care-input small').textContent = request.required ? '必填' : '选填';
+    var names = calendar.dataset.sharedWith;
+    formDay.querySelector('[data-audience]').textContent = visibility === '1'
+      ? '仅自己可见，照顾请求也不会发给对方。'
+      : visibility === '2' ? names + '可见的只有照顾请求，日期和其他详情仅自己可见。'
+      : names + '可见，包含日期、备注和已填写的亲密记录。';
+  }
+
+  formDay.elements.visibility.addEventListener('change', showAudience);
+
+  function openDayEditor(day, entry) {
     if (!editor) return;
     if (editorCloseTimer) {
       window.clearTimeout(editorCloseTimer);
@@ -549,7 +589,33 @@
     dayStatus.replaceChildren();
 
     form.querySelector('[data-day-date]').value = day.date;
-    editor.querySelector('[data-day-title]').textContent = '补充 ' + fullDate(day.date);
+    form.elements.editId.value = entry ? entry.id : 0;
+    form.elements.revision.value = entry ? entry.revision : 0;
+    var correction = form.querySelector('[data-correction-date]');
+    correction.hidden = !entry;
+    var correctedDate = correction.querySelector('input');
+    correctedDate.disabled = !entry;
+    correctedDate.required = Boolean(entry);
+    correctedDate.value = day.date;
+    form.querySelector('[type="submit"]').textContent = entry ? '保存更正' : '添加记录';
+    if (entry) {
+      form.querySelector('.is-period [data-module-toggle]').checked = isPeriodLog(entry);
+      form.querySelector('.is-daily [data-module-toggle]').checked = Boolean(entry.note || entry.mood);
+      form.elements.isIntimate.checked = entry.isIntimate;
+      ['flow', 'mood', 'pain', 'note', 'careRequest', 'visibility', 'intimacyProtection', 'intimacyOutcome'].forEach(function (field) {
+        form.elements[field].value = entry[field];
+      });
+      form.elements.intimacyCount.value = entry.intimacyCount || 1;
+      var first = 0;
+      form.querySelectorAll('[data-secondary-symptom]').forEach(function (box) {
+        var match = Boolean(entry.symptoms & Number(box.value));
+        box.checked = match && first !== 0;
+        if (match && !first) first = Number(box.value);
+      });
+      form.querySelector('[data-primary-symptom]').value = first;
+    }
+    showAudience();
+    editor.querySelector('[data-day-title]').textContent = (entry ? '更正 ' : '补充 ') + fullDate(day.date);
     editor.querySelector('[data-day-hint]').textContent = day.periodDay
       ? '经期第 ' + day.periodDay + ' 天 · ' + day.phaseName
       : day.phaseName + ' · ' + day.phaseHint;
@@ -604,11 +670,14 @@
     event.preventDefault();
     if (daySending || !selected || selected.date !== formDay.querySelector('[data-day-date]').value) return;
     var body = new FormData(formDay);
-    var date = parseDate(selected.date);
+    if (Number(body.get('editId'))) {
+      body.set('date', formDay.querySelector('[data-correction-date] input').value);
+    }
+    var date = parseDate(body.get('date'));
     var check = '/cycles?year=' + date.getFullYear() + '&month=' + (date.getMonth() + 1);
     daySending = true;
     markDayDirty();
-    dayStatus.textContent = '正在添加记录…';
+    dayStatus.textContent = '正在保存…';
     formDay.inert = true;
     var controller = new AbortController();
     var timer = setTimeout(function () { controller.abort(); }, 25000);
@@ -625,6 +694,11 @@
       }
       clearDayDirty();
       daySending = false;
+      if (Number(body.get('editId')) || body.get('careRequest')) {
+        // 撤回可见性或修改照顾请求后，同步更新历史和照顾区，避免保留旧内容。
+        window.location.replace(check + (body.get('careRequest') && body.get('visibility') !== '1' ? '#care' : '#calendar'));
+        return;
+      }
       closeDayEditor(false);
       formDay.reset();
       agendaBody.replaceChildren(element('p', 'cycle-agenda-empty', result.message));

@@ -1,10 +1,9 @@
 /* 首页：主视觉、心动交互、计时器与功能入口 */
 /* 5. 首页 ---------------------------------------------------------------- */
 .home-hero {
-    min-height: 790px;
     position: relative;
     overflow: hidden;
-    background: var(--hero-bg);
+    background: linear-gradient(transparent 68%,var(--paper)),var(--hero-bg);
 }
 
 .home-hero:before,
@@ -33,7 +32,7 @@
 .hero-content {
     max-width: 1080px;
     margin: auto;
-    padding: 160px 20px 96px;
+    padding: 122px 20px 20px;
     text-align: center;
     position: relative;
     z-index: 2;
@@ -361,17 +360,17 @@ button.heart.is-capped > .icon { animation: none }
 
 .celebration-banner small { display: block; margin-top: 3px; color: #f4afc0; font: 700 8px/1.4 Arial, sans-serif; letter-spacing: .22em }
 
-.together > p {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    font-size: 11px;
-    color: var(--muted);
+.together-letter {
     margin: 0 0 14px;
+    font-size: 14px;
+    line-height: 1.55;
+    text-align: center;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+    color: var(--muted);
 }
-
-.together-letter .icon { color: var(--pink); fill: currentColor; stroke-width: 1.4px }
+.together-letter .icon { margin-right: 6px; font-size: 12px; color: var(--pink); fill: currentColor; stroke-width: 1.4px }
+.together-letter .short-letter { font-size: 16px; color: var(--ink) }
 
 .timer { display: flex; align-items: center; justify-content: center; gap: 15px }
 .timer div { display: flex; align-items: baseline; gap: 5px }
@@ -422,10 +421,13 @@ button.heart.is-capped > .icon { animation: none }
 .section-more .icon { transition: transform .2s }
 .section-more:hover .icon { transform: translateX(3px) }
 
-.feature-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px }
+.feature-grid { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 18px; counter-reset: feature }
 
 .feature-card {
-    display: block;
+    display: flex;
+    flex-direction: column;
+    counter-increment: feature;
+    min-width: 0;
     width: 100%;
     border: 0;
     border-radius: 23px;
@@ -486,11 +488,12 @@ button.heart.is-capped > .icon { animation: none }
     font-size: 20px;
 }
 
-.card-top small { font: 700 8px Arial; letter-spacing: .16em; color: var(--faint) }
+.card-top small { font: 700 10px Arial; letter-spacing: .16em; color: var(--faint) }
+.card-top small::before { content: counter(feature, decimal-leading-zero) }
 .feature-card h3 { font-family: var(--serif); font-size: 22px; font-weight: 400; margin: 28px 0 9px; color: var(--ink) }
-.feature-card > p { font-size: 11px; line-height: 1.7; color: var(--muted); max-width: 230px; margin: 0 }
-.card-bottom { position: absolute; left: 25px; right: 25px; bottom: 22px }
-.card-bottom span { font-size: 9px; color: var(--muted) }
+.feature-card > p { font-size: 14px; line-height: 1.6; max-width: 20em; margin: 0; color: color-mix(in srgb, var(--ink) 45%, var(--muted)) }
+.card-bottom { margin-top: auto; padding-top: 14px; gap: 6px }
+.card-bottom span { font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; color: var(--ink) }
 .card-arrow { font-size: 17px; color: var(--ink); transition: transform .2s }
 .feature-card:hover .card-arrow { transform: translateX(4px) }
 
@@ -616,7 +619,12 @@ button.heart.is-capped > .icon { animation: none }
 .recent-wish-card:hover .wish-card-action .icon { transform: translateX(3px) }
 
 .recent-body { display: flex; flex-direction: column; gap: 7px; padding: 18px 20px 22px }
-.recent-panel .recent-body { flex: 1; overflow-wrap: anywhere }
+.recent-panel .recent-body { flex: 1; overflow-wrap: anywhere; min-width:0 }
+.recent-panel .recent-body:only-child {
+    grid-column:1/-1; justify-content:center;
+    background:linear-gradient(120deg,var(--surface),var(--surface-soft));
+}
+.recent-panel .recent-body:only-child .recent-meta { margin-top:4px }
 .recent-excerpt + .recent-meta { margin-top: auto; padding-top: 3px; font-size: 11px; letter-spacing: normal }
 
 .recent-meta {
@@ -683,7 +691,6 @@ button.heart.is-capped > .icon { animation: none }
 }
 
 @media (max-width: 800px) {
-    .hero-content { padding: 130px 20px 80px }
     .home-hero h1 { font-size: 46px }
     .subtitle { line-height: 1.8 }
     .couple { gap: 22px; margin: 50px 0 40px }
@@ -722,22 +729,87 @@ button.heart.is-capped > .icon { animation: none }
 .home-hero h1 span { display: inline-block; white-space: nowrap }
 .home-hero h1 .home-title-lead { color: inherit; font-style: inherit; margin-left: 0 }
 .heart-summary { display: none }
-.home-links { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,285px),1fr)); gap: 14px; margin-bottom: 36px }
-.home-links:not(:has(a)) { display: none }
-.home-links > a, .home-pins a { display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 58px; padding: 12px 16px; border: 1px solid var(--line); border-radius: 17px; background: var(--surface-soft); font-size: 15px }
-.home-links > a > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
-.home-links > a > .icon { font-size: 20px; color: var(--pink-dark) }
-.home-links > a strong { display: flex; align-items: center; flex: none; gap: 4px; margin-left: auto; color: var(--pink-dark); font-size: 14px }
-.home-pins:not([hidden]) { display: flex; gap: 9px }
-.home-pins a { flex: 1; justify-content: center; background: var(--pink-softer); color: var(--pink-dark) }
-.choose-pins { margin-top: 14px }
-.choose-pins summary { display: list-item; padding: 12px 6px; font-size: 15px; cursor: pointer }
-.choose-pins p { font-size: 13px; color: var(--muted); margin: 0 6px }
-.choose-pins div { display: grid; grid-template-columns: 1fr 1fr }
-.choose-pins label { min-height: 44px; display: flex; align-items: center; gap: 6px; font-size: 14px }
-.choose-pins input { accent-color: var(--pink-dark); width: 18px; height: 18px }
+.has-js .heart-summary { display: flex; justify-content: space-between; gap: 4px; flex-wrap: wrap; align-items: center; width: 100%; cursor: pointer; min-height: 48px; padding: 0; font-size: 14px }
+.heart-summary strong { font: 600 29px Georgia,serif; color: var(--pink-dark); margin: 0 2px }
+.heart-summary > span:last-child { font-size: 13px; color: var(--muted) }
+.heart-summary[aria-expanded=true] .icon { transform: rotate(180deg) }
+.has-js .heart-summary[aria-expanded=false] + #heart-details { display: none }
+/* 只在有内容时显示「今天」。用户固定同一栏目后，状态随常用项展示。 */
+.home-links { width: min(690px,100%); margin-inline: auto; display: grid; grid-template-columns:minmax(0,1fr); gap:16px }
+.home-links [hidden], .home-links:not(:has(> :not([hidden]))) { display:none }
+.home-links a, .home-first {
+    display:flex; align-items:center; gap:12px; min-width:0; min-height:44px;
+    line-height:1.48; overflow-wrap:anywhere;
+}
+.home-links .icon, .home-first .icon { color:var(--pink-dark); font-size:19px; flex:none }
+.home-links span { min-width:0 }
+.home-links strong { font-size:15px; font-weight:600 }
+.home-links small, .home-pins em { display:block; margin-top:2px; color:var(--muted); font-size:13px; font-style:normal }
+.home-pins em { color:var(--pink-dark) }
+.home-pins { display:grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap:12px }
+.home-pins a {
+    border:1px solid var(--card-ring); border-radius:18px; padding:14px 18px;
+    background:linear-gradient(115deg,var(--pink-softer),var(--surface-soft));
+}
+.home-pins a:nth-child(2) { background: linear-gradient(115deg,var(--card-lilac),var(--surface-soft)) }
+.home-pins a:only-child { grid-column:1/-1 }
+.home-pins a:hover, .home-actions a:hover { background:var(--pink-softer) }
+.home-actions, .home-welcome, .home-first {
+    min-width:0; padding:8px 20px; background:var(--surface); border:1px solid var(--line); border-radius:18px;
+}
+.home-actions { padding-top:14px; padding-bottom:6px }
+.home-actions h2 { font:600 16px/1.5 var(--serif); margin:0 }
+.home-actions a { padding:10px 0; min-height:56px }
+.home-actions a > .icon:last-child { font-size:16px; margin-left:auto; color:var(--muted) }
+.home-actions a:not([hidden]) ~ a, .home-actions details { border-top:1px solid var(--line) }
+.home-actions summary {
+    font-size:14px; line-height:44px; min-height:44px; text-align:center; list-style:none;
+    cursor:pointer; color:var(--pink-dark);
+}
+.home-actions summary::-webkit-details-marker { display:none }
+.home-actions summary .icon { font-size:15px; vertical-align:middle }
+.home-overflow[open] > summary .icon, .home-actions .home-agenda[open] > summary .icon:last-child { transform:rotate(180deg) }
+.home-first, .home-welcome { font-size:15px; color:var(--pink-dark) }
+.home-welcome { display:flex; align-items:center; justify-content:space-between; gap:6px }
+.home-welcome button { min-height:44px; min-width:44px; cursor:pointer; color:var(--muted); flex:none }
+.home-first { width:min(690px,100%); margin:24px auto 0; justify-content:center; min-height:60px; border-style:dashed }
+.home-first:hover, .home-welcome a:hover { text-decoration:underline }
+.home-first .icon:last-child { font-size:16px }
+@media (min-width:761px) {
+    .couple { margin-block:44px 35px }
+    .together { padding:18px 30px 12px }
+    .together-letter { margin-bottom:6px }
+    .feature-section { padding-top:0 }
+    .recent-moments { margin-top:48px }
+    .home-links ~ .recent-moments .section-title { margin-bottom:18px; align-items:center }
+    .home-links ~ .recent-moments .section-title p { display:none }
+    .home-links ~ .recent-moments h2 { font-size:30px }
+    .home-links ~ .recent-moments .section-more { min-height:44px; font-size:14px }
+    .home-links ~ .recent-moments .recent-excerpt { font-size:14px }
+    .home-links ~ .recent-moments:has(.recent-card:only-child) { max-width:690px; margin-inline:auto }
+    .home-links ~ .recent-moments .recent-grid { grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr)) }
+    .home-links ~ .recent-moments .recent-card:only-child .recent-panel { flex-direction:row; align-items:stretch }
+    .home-links ~ .recent-moments .recent-card:only-child .recent-cover { width:32% }
+    .home-links ~ .daily-note { margin-top:52px; padding-block:40px }
+    .feature-section > .section-title { margin-top:48px }
+    #heart-details { padding:16px 0 }
+}
 @media (max-width:760px) {
-    .home-hero { min-height: 0; background: linear-gradient(transparent 68%,var(--paper)),var(--hero-bg) }
+    .home-links { gap:12px }
+    .home-welcome, .home-actions { padding-inline:14px }
+    .home-pins { gap:10px }
+    .home-pins a { padding:12px; gap:8px; align-items:flex-start }
+    .home-pins a .icon { margin-top:3px; font-size:17px }
+    .home-welcome a { gap:6px }
+    .home-first { margin-block:0 }
+}
+@media (max-width:360px) {
+    .home-pins a { flex-wrap:wrap; gap:6px }
+    .home-pins a span { flex:1 0 85px }
+    .home-pins small, .home-pins em { font-size:12px }
+}
+
+@media (max-width:760px) {
     .home-hero::before, .home-hero::after { pointer-events: none }
     .hero-content { padding: 76px var(--gutter) 12px }
     .kicker { display: none }
@@ -758,19 +830,16 @@ button.heart.is-capped > .icon { animation: none }
     .miss-count, .love-mark > .guest-count { font-size: 12px; margin-top: 0; padding: 4px 6px }
     .together { border-radius: 19px; padding: 15px 15px 8px; background: var(--surface); box-shadow: var(--shadow-sm) }
     .together::before, .together::after { display:none }
-    .together > .together-letter { margin-bottom: 6px; font-size: 13px; line-height: 1.55; overflow-wrap: anywhere }
-    .has-js .heart-summary { display: flex; justify-content: space-between; gap: 4px; flex-wrap: wrap; align-items: center; width: 100%; cursor: pointer; min-height: 48px; padding: 0; font-size: 14px }
-    .heart-summary strong { font: 600 29px Georgia,serif; color: var(--pink-dark); margin: 0 2px }
-    .heart-summary > span:last-child { font-size: 13px; color: var(--muted) }
-    .heart-summary[aria-expanded=true] .icon { transform: rotate(180deg) }
-    .has-js .heart-summary[aria-expanded=false] + #heart-details { display: none }
+    .together-letter { margin-bottom: 6px }
+    .together-letter .short-letter { font-size: 15px }
     #heart-details { padding: 10px 0 8px }
     .timer { gap: 4px; flex-wrap: wrap }
     .timer strong { font-size: clamp(20px,5.8vw,26px) }
     .timer span { font-size: 11px }
     .together small { font-size: 12px }
     .feature-section { display: flex; flex-direction: column; padding: 8px var(--gutter) 46px; gap: 27px }
-    .home-links { order: -3; gap: 9px; margin-bottom: 0 }
+    .home-links { order: -3 }
+    .home-first { order: -2 }
     .recent-moments { margin-top: 0 }
     [aria-labelledby=recent-moments-title] { order: -2 }
     [aria-labelledby=on-this-day] { order: -1 }
@@ -782,9 +851,10 @@ button.heart.is-capped > .icon { animation: none }
     .feature-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px }
     .feature-card { min-height: 0; padding: 15px 13px; border-radius: 19px }
     .feature-card h3 { margin: 13px 0 5px; font-size: 18px; font-weight: 600 }
-    .feature-card > p, .card-top small, .feature-card[data-feature], .card-arrow { display:none }
-    .card-bottom { position: static }
-    .card-bottom span { font-size: 13px; line-height: 1.55; overflow-wrap: anywhere }
+    .feature-card > p { font-size: 13px; line-height: 1.55 }
+    .card-top small, .feature-card[data-feature], .card-arrow { display:none }
+    .card-bottom { padding-top: 10px }
+    .card-bottom span { font-size: 13px; line-height: 1.55 }
     .feature-icon { width:36px; height:36px; font-size:18px }
     .daily-note { margin: 0; padding: 27px 10px }
     .daily-note small { font-size: 12px }
@@ -806,3 +876,31 @@ button.heart.is-capped > .icon { animation: none }
     .heart-feedback.is-hint { font-size: 10px }
     .board-grid { grid-template-columns: repeat(2,1fr) }
 }
+
+.home-me { display:inline-block; border-radius:1em; font-size:13px; color:var(--pink-dark); background:var(--pink-soft); padding:2px 9px }
+.home-name { display:flex; gap:6px; align-items:center; flex-wrap:wrap; justify-content:center }
+.home-name .home-me { font-size:12px; padding:2px 5px; margin-bottom:4px }
+@media (max-width:760px) and (max-height:650px) {
+    .hero-content { padding-top: calc(var(--mobile-top) + 8px); padding-bottom: 4px }
+    .home-hero h1 { font-size: 30px; margin-block: 0 4px }
+    .couple { margin-block: 32px 10px }
+    .person { gap: 6px }
+    .avatar { flex-basis: 66px; width: 66px; height: 66px }
+    .together { padding-block: 8px 4px }
+    .together-letter { margin-bottom: 0 }
+}
+
+.home-hero .subtitle a { display:inline-block; padding:6px; margin:-6px 0; color:var(--pink-dark); overflow-wrap:anywhere }
+.home-hero .subtitle a:hover { text-decoration:underline; text-underline-offset:4px }
+.home-actions .home-agenda { border-top:none }
+.home-actions [data-order]:not([hidden]) ~ [data-order] { border-top:1px solid var(--line) }
+.home-agenda summary {
+    display:flex; align-items:center; gap:12px; padding:10px 0; min-height:56px;
+    line-height:1.48; color:var(--ink); text-align:left; overflow-wrap:anywhere;
+}
+.home-agenda summary .icon:first-child { font-size:19px }
+.home-agenda summary .icon:last-child { margin-left:auto; color:var(--muted) }
+.home-agenda summary small { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden }
+.home-agenda[open] summary small { display:none }
+.home-agenda a { margin:0 0 6px 20px; padding:9px 12px; background:var(--surface-soft); border-radius:12px }
+.home-agenda a strong { font-size:14px; font-weight:500 }

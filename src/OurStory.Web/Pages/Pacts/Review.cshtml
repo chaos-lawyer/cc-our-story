@@ -1,0 +1,75 @@
+@page "/pacts/review"
+@model OurStory.Web.Pages.Pacts.ReviewModel
+@inject OurStory.Core.Time.SiteClock Clock
+@{
+    ViewData["Title"] = "公约周年回顾";
+    ViewData["ActiveNav"] = "pacts";
+    ViewData["Bundle"] = "pacts";
+    var book = Model.Book;
+    var mine = Model.Mine;
+    var shared = mine != null && (mine.Kept != "" || mine.Easier != "" || mine.Wish != "");
+    var current = book.Year == Model.Today.Year;
+    var partner = book.Notes.Find(n => n.AuthorId != Model.Me);
+}
+<main class="pc-page" id="main">
+    <header class="pc-path"><a href="/pacts">@Icon("arrow-left") 恋爱公约</a><span>@Icon("lock") 仅两人可见</span></header>
+    <section class="pc-cover">
+        <small>@Icon("calendar-heart") @book.Year 年</small>
+        <h1>公约周年回顾</h1>
+        @if (Model.Next is { } next) {
+            <p><span>@(next.Date == Model.Today ? "今天" : next.Date.ToString("yyyy 年 M 月 d 日")) · @next.Label</span><br />一起翻翻我们说好的事。</p>
+        }
+    </section>
+    @if (book.Years.Length > 1) {
+        <nav class="pc-cats" aria-label="回顾年份">
+            @foreach (var y in book.Years) { <a href="/pacts/review?year=@y" aria-current="@(book.Year == y ? "page" : null)">@y 年</a> }
+        </nav>
+    }
+    @if (TempData["PactNotice"] is string notice) { <p class="pc-status" role="status">@notice</p> }
+    @if (Model.Error != null) { <p class="pc-status" role="alert">@Model.Error</p> }
+    <section class="pc-paper">
+        <h2>这一年，我们签下的约定</h2>
+        @if (book.Signed.Count == 0) { <p>这一年没有新签署的版本，往年的约定依然值得重读。</p> }
+        @foreach (var revision in book.Signed) {
+            <a class="pc-review-row" href="/pacts/detail?id=@revision.PactId&read=@revision.Id#signed-@revision.Id">
+                <small>@Clock.ToLocal(revision.CoSignedAt!.Value).ToString("MM.dd")</small>
+                <span>@revision.Title · 第 @revision.Number 版</span>@Icon("chevron-right")
+            </a>
+        }
+    </section>
+    @foreach (var note in book.Notes.Where(n => n.AuthorId != Model.Me || shared).OrderBy(n => n.AuthorId == Model.Me)) {
+        <article class="pc-paper" data-reflection>
+            <h2>@(note.AuthorId == Model.Me ? "我写给你的" : "对方写给我的")</h2>
+            @if (note.Kept != "") { <h3>一起做到了</h3><p class="pc-text">@note.Kept</p> }
+            @if (note.Easier != "") { <h3>已经成为习惯</h3><p class="pc-text">@note.Easier</p> }
+            @if (note.Wish != "") { <h3>接下来，希望我们</h3><p class="pc-text">@note.Wish</p> }
+            @if (note.AuthorId == Model.Me) {
+                <details class="pc-fold">
+                    <summary>收回我的回顾 @Icon("chevron-down")</summary>
+                    <form method="post">
+                        <input name="year" type="hidden" value="@book.Year">
+                        <input name="version" type="hidden" value="@note.Version">
+                        <p>收回后，彼此都不能再读到这页内容。</p>
+                        <button name="action" value="remove">确认收回</button>
+                    </form>
+                </details>
+            }
+        </article>
+    }
+    @if (current) {
+        @if (partner == null) { <p class="pc-hint">对方还没写下今年的回顾。你们可以各自慢慢写。</p> }
+        <details class="pc-paper" open="@(!shared || Model.Error != null)">
+            <summary>@(shared ? "编辑我的回顾" : "写下今年的心里话") @Icon("chevron-down")</summary>
+            <form method="post" class="pc-form" data-reflection-form>
+                <input name="year" type="hidden" value="@book.Year">
+                <input name="version" type="hidden" value="@(mine?.Version ?? 0)">
+                <label>哪一件事，我们一起做到了？<textarea name="kept" rows="2" maxlength="500">@Model.Input.Kept</textarea></label>
+                <label>什么已经成了习惯，不用再提醒？<textarea name="easier" rows="2" maxlength="500">@Model.Input.Easier</textarea></label>
+                <label>接下来的日子，你有什么期待？<textarea name="wish" rows="2" maxlength="500">@Model.Input.Wish</textarea></label>
+                <small>写一栏就可以。分享后只有对方和你能看见。</small>
+                <button class="pc-primary" name="action" value="share">分享给对方</button>
+            </form>
+        </details>
+    }
+    <div class="pc-toolbar"><a class="pc-soft" href="/pacts/write">@Icon("pen-line") 写一条新公约</a></div>
+</main>

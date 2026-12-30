@@ -7,6 +7,8 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using OurStory.Core;
 using OurStory.Core.Models;
+using OurStory.Core.Time;
+using OurStory.Data;
 using OurStory.Services.HeartPoints;
 using OurStory.Services.Settings;
 using OurStory.Services.Shop;
@@ -21,7 +23,7 @@ namespace OurStory.Web.Pages.Shop;
 public class WarehouseModel(
     IShopService shop,
     IHeartPointService heartPoints,
-    ISettingsService settingsService) : PageModel {
+    ISettingsService settingsService, OurStoryDbContext db, SiteClock clock, PactCare care) : PageModel {
     private const int LedgerPageSize = 20;
 
     /// <summary>
@@ -38,6 +40,7 @@ public class WarehouseModel(
     /// 获取要由自己去履约的心愿
     /// </summary>
     public IReadOnlyList<ShopItemCard> Promises { get; private set; } = [];
+    public List<PactCareRow> PactGifts { get; private set; } = [];
 
     /// <summary>
     /// 获取自己的心意账单
@@ -75,7 +78,7 @@ public class WarehouseModel(
 
         if (focus is { } wish
             && (Holdings.Any(item => item.Id == wish)
-                || Promises.Any(item => item.Id == wish && item.Status == ShopItemStatus.PendingConfirm))) {
+                || Promises.Any(item => item.Id == wish))) {
             Focus = wish;
         }
 
@@ -100,26 +103,37 @@ public class WarehouseModel(
     public Task<IActionResult> OnPostCancelAsync(int id, CancellationToken cancellationToken) =>
         ActAsync(userId => shop.CancelRedeemAsync(id, userId, cancellationToken));
 
-    private async Task<IActionResult> ActAsync(Func<int, Task<ShopActionResult>> action) {
-        if (User.UserId() is not { } userId) {
+    public Task<IActionResult> OnPostChangeAsync(int id, int revision, string command, DateOnly? date,
+        bool inShop, CancellationToken cancellationToken) {
+        var target = inShop ? $"/shop?focus={id}" : $"/shop/warehouse?focus={id}";
+        return ActAsync(userId => ModelState.IsValid
+            ? shop.ChangeAsync(id, userId, revision, command, date, cancellationToken)
+            : Task.FromResult(ShopActionResult.Fail("请检查填写的时间。")), target);
+    }
+
+    private async Task<IActionResult> ActAsync(Func<int, Task<ShopActionResult>> action, string target = "/shop/warehouse") {
+        if (!User.IsOwner() || User.UserId() is not { } userId) {
             return Forbid();
         }
 
         var result = await action(userId);
         TempData[result.Success ? "Flash" : "ShopError"] = result.Message;
-        const string target = "/shop/warehouse";
         if (Request.Headers["X-Requested-With"] == "XMLHttpRequest") return new JsonResult(new { target });
         return Redirect(target);
     }
 
     private async Task<IActionResult> LoadAsync(CancellationToken cancellationToken) {
-        if (User.UserId() is not { } userId) {
+        if (!User.IsOwner() || User.UserId() is not { } userId) {
             return Forbid();
         }
 
         Site = await settingsService.GetAsync(cancellationToken);
         Holdings = await shop.GetWarehouseAsync(userId, cancellationToken);
         Promises = await shop.GetPromisesAsync(userId, cancellationToken);
+        PactGifts = await care.RowsAsync(userId, cancellationToken, gifts: true);
+        if (Holdings.Concat(Promises).Any(i => i.IsGift && i.Status == ShopItemStatus.Used)) {
+            ViewData["WeekendDates"] = await new TogetherService(db, clock).WeekendDatesAsync(userId, cancellationToken);
+        }
         Balance = await heartPoints.GetBalanceAsync(userId, cancellationToken);
         Ledger = await heartPoints.GetRecordsAsync(userId, Request.PageNumber(), LedgerPageSize, cancellationToken);
         return Page();

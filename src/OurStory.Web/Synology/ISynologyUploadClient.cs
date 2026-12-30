@@ -8,6 +8,7 @@ public sealed record SynologyUploadResult(SynologyPhoto? Photo, string? Warning 
 public interface ISynologyUploadClient {
     Task<SynologyPage<SynologyAlbum>> UploadAlbumsAsync(
         SynologySession session, int offset, int limit, CancellationToken cancellationToken);
+    Task<SynologyAlbum?> UploadAlbumAsync(SynologySession session, long albumId, CancellationToken ct);
     Task<SynologyUploadResult> UploadAsync(
         SynologySession session, string fileName, byte[] bytes, long? albumId, DateOnly uploadDate, CancellationToken cancellationToken);
     Task<bool> UploadedItemExistsAsync(SynologySession session, SynologyPhoto photo, CancellationToken ct);

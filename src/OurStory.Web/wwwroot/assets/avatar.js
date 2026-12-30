@@ -155,6 +155,10 @@
       notice.textContent = '原图超过 20 MB，请取消上传原图后再保存头像。';
       return;
     }
+    if (archive && (album.disabled || album.selectedIndex < 0)) {
+      notice.textContent = album.disabled ? '请等相册列表读取完毕。' : '请重新选择目标相册或仅存入个人图库。';
+      return;
+    }
     setBusy(true);
     notice.textContent = '正在保存头像…';
     try {

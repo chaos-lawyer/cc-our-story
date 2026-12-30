@@ -1,0 +1,90 @@
+@page "/pacts/care"
+@model OurStory.Web.Pages.Pacts.CareModel
+@inject AssetVersionProvider Assets
+@{
+    ViewData["Title"] = "提醒与心意";
+    ViewData["ActiveNav"] = "pacts";
+    ViewData["Bundle"] = "nest";
+    var compose = Model.Compose;
+    var origin = compose == null ? "all" : "one";
+}
+<link rel="stylesheet" href="@Assets.Url("assets/pact-care.css")">
+<main id="main" class="nest care-page">
+    <header>
+        @if (compose == null) {
+            <a href="/pacts">← 恋爱公约</a>
+        } else {
+            <a href="/pacts/detail?id=@compose.Revision.PactId">← 回到这条公约</a>
+        }
+        <h1>@(compose is { CanOffer: false } ? "温柔提醒" : "提醒与心意")</h1>
+        <p>先说说此刻的感受。什么时候回应，由彼此决定。</p>
+    </header>
+    @if (Model.CareNotice != null) { <p role="status">@Model.CareNotice</p> }
+    @if (compose != null) {
+        <section class="nest-card care-agreed">
+            <small>@Icon("heart") 我们说好了 · 第 @compose.Revision.Number 版</small>
+            <h2>@compose.Revision.Title</h2>
+            @if (!string.IsNullOrWhiteSpace(compose.Revision.Body)) {
+                <p class="nest-words">@compose.Revision.Body</p>
+            }
+        </section>
+    } else if (Model.Rows.Count == 0) {
+        <section class="nest-card care-agreed">
+            <h2>现在没有待回应的事</h2>
+            <p>想和对方聊聊时，可以从生效中的公约寄出一封信。</p>
+            <a href="/pacts">看看我们签过的公约</a>
+        </section>
+    }
+    @foreach (var row in Model.Rows) {
+        <article class="nest-card" id="care-@row.Id">
+            @if (row.IsGift) {
+                <small>@Icon("ticket") @(row.Mine ? "我主动认领的" : "对方送来的") · @(row.Accepted ? "已接受" : "待回应")</small>
+                <h2>@row.Treat</h2>
+                <partial name="_CareGift" model="@((row, origin))" />
+            } else {
+                <small>@Icon("mail") @(row.Mine ? "我寄出的提醒" : "写给我的提醒")</small>
+                @if (!row.Mine && row.Letter == null && row.LetterId is Guid unopened) {
+                    <form method="post" asp-page="/Letters" asp-page-handler="Open">
+                        <button name="id" value="@unopened" data-unseal>拆开纸条</button>
+                    </form>
+                } else {
+                    <p class="nest-words">@row.Letter</p>
+                    @if (!row.Mine) {
+                        <partial name="_CareReply" model="@((row, origin))" />
+                    }
+                }
+            }
+            @if (compose == null) { <a href="/pacts/care?id=@row.PactId">查看公约 · @row.Title</a> }
+        </article>
+    }
+    @if (compose != null && !Model.Rows.Any(r => r.Mine && !r.IsGift)) {
+        <form method="post" asp-page-handler="Remind" class="nest-card" data-pact-remind autocomplete="off">
+            <input type="hidden" name="pactId" value="@compose.Revision.PactId">
+            <input type="hidden" name="revisionId" value="@compose.Revision.Id">
+            <input type="hidden" name="version" value="@compose.ReminderVersion">
+            <h2>给你一张小纸条</h2>
+            <p>还记得我们一起答应的「@compose.Revision.Title」吗？</p>
+            <label>想对你说（可选）
+                <textarea name="message" maxlength="500" rows="3" placeholder="我想和你聊聊。等你准备好了，我们再说。"></textarea>
+            </label>
+            <small>寄出后，公约标题和留言会保留在两个人的信箱。通知里看不到内容。</small>
+            <button type="submit" class="primary">@Icon("mail") 寄出温柔提醒</button>
+        </form>
+    }
+    @if (compose is { CanOffer: true } && !Model.Rows.Any(r => r.Mine && r.IsGift)) {
+        <form method="post" asp-page-handler="Offer" class="nest-card care-ticket" data-pact-offer>
+            <input type="hidden" name="pactId" value="@compose.Revision.PactId">
+            <input type="hidden" name="revisionId" value="@compose.Revision.Id">
+            <input type="hidden" name="version" value="@compose.GiftVersion">
+            <small>@Icon("ticket") 趣味公约 · 甜蜜补偿</small>
+            <h2>@compose.Revision.Treat</h2>
+            <p>自愿送给对方，可以接受，也能免除。它会出现在两个人的心愿仓库，不扣心意。</p>
+            <button type="submit">我来认领这份心意</button>
+        </form>
+    }
+    <nav class="nest-row" aria-label="相关页面">
+        @if (compose != null) { <a href="/pacts/care">全部提醒与心意</a> }
+        <a href="/letters">留言信箱</a>
+        <a href="/shop/warehouse">心愿仓库</a>
+    </nav>
+</main>

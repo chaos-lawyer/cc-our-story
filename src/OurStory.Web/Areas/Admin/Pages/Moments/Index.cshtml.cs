@@ -17,13 +17,15 @@ namespace OurStory.Web.Areas.Admin.Pages.Moments;
 /// </summary>
 public class IndexModel(IMomentService moments, SiteClock clock, EditorDrafts drafts) : PageModel {
     public bool DraftsOnly { get; private set; }
+    public bool TrashedOnly { get; private set; }
+    public string ListUrl => TrashedOnly ? "/admin/moments?filter=trash" : DraftsOnly ? "/admin/moments?filter=drafts" : "/admin/moments";
     public IReadOnlyList<DraftSummary> Drafts { get; private set; } = [];
 
     public async Task<IActionResult> OnPostDiscardAsync(Guid draftId, int revision, CancellationToken ct) {
         if (User.UserId() is not { } userId) return Unauthorized();
         TempData["Flash"] = await drafts.DiscardAsync(userId, draftId, revision, ct) == 1
             ? "已丢弃自动保存的副本，原记录和群晖照片没有变化。" : "副本已变更，请刷新后再试。";
-        return Redirect("/admin/moments");
+        return Redirect("/admin/moments?filter=drafts");
     }
 
     private const int PageSize = PageNumbers.AdminPageSize;
@@ -48,10 +50,10 @@ public class IndexModel(IMomentService moments, SiteClock clock, EditorDrafts dr
     public async Task OnGetAsync(CancellationToken cancellationToken) {
         PageNumber = Request.PageNumber();
 
-        // 这一页管的是全站的记录，两个人的都列出来
+        TrashedOnly = Request.Query["filter"] == "trash";
         DraftsOnly = Request.Query["filter"] == "drafts";
-        if (!DraftsOnly && PageNumber == 1 && User.UserId() is { } userId) Drafts = await drafts.ListAsync(userId, cancellationToken);
-        Items = await moments.ListForAdminAsync(PageNumber, PageSize, cancellationToken: cancellationToken, viewerId: User.UserId(), draftsOnly: DraftsOnly);
+        if (DraftsOnly && PageNumber == 1 && User.UserId() is { } userId) Drafts = await drafts.ListAsync(userId, cancellationToken);
+        Items = await moments.ListForAdminAsync(PageNumber, PageSize, cancellationToken: cancellationToken, viewerId: User.UserId(), draftsOnly: DraftsOnly, trashedOnly: TrashedOnly);
     }
 
     /// <summary>
@@ -62,10 +64,18 @@ public class IndexModel(IMomentService moments, SiteClock clock, EditorDrafts dr
     /// <returns></returns>
     public async Task<IActionResult> OnPostDeleteAsync(int id, CancellationToken cancellationToken) {
         TempData["Flash"] = await moments.DeleteAsync(id, User.UserId(), cancellationToken)
-            ? "这条记录已经删掉了。"
+            ? "已移入你的回收站，可恢复为私人草稿。"
             : "记录不存在，或这条记录需要由原作者删除。";
 
-        return Redirect($"/admin/moments?page={PageNumber}");
+        return Redirect(Request.Form["filter"] == "drafts"
+            ? $"/admin/moments?filter=drafts&page={PageNumber}" : $"/admin/moments?page={PageNumber}");
+    }
+
+    public async Task<IActionResult> OnPostRestoreAsync(int id, CancellationToken ct) {
+        if (User.UserId() is not { } userId) return Unauthorized();
+        if (!await moments.RestoreAsync(id, userId, ct)) return NotFound();
+        TempData["Flash"] = "已恢复到我的草稿。重新发布后，对方才能再看到这篇日记和原来的留言。";
+        return Redirect("/admin/moments?filter=drafts");
     }
 
     /// <summary>

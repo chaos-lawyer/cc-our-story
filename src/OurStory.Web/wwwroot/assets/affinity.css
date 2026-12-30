@@ -109,6 +109,8 @@
 .history-badges b { background: var(--card-lilac); font-weight: 500 }
 .history-card h3 { margin: 0; padding: 20px 22px 15px; font: 400 19px/1.55 var(--serif); color: var(--ink) }
 .history-answers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; overflow: hidden; margin: 0 22px 22px; border: 1px solid var(--line); border-radius: 14px; background: var(--line) }
+.history-pact { display: flex; width: fit-content; align-items: center; gap: 6px; margin: -18px 22px 6px auto; min-height: 44px; font-size: 14px; color: var(--pink-dark) }
+.history-pact:hover { text-decoration: underline }
 .history-answer { display: flex; min-width: 0; min-height: 104px; flex-direction: column; padding: 15px 16px; background: var(--paper) }
 .history-answer > header { display: flex; align-items: center; justify-content: space-between; gap: 10px }
 .history-answer > header strong { color: var(--ink); font-size: 11px }
@@ -197,4 +199,34 @@
     .answer-form > .affinity-button { width: 100%; margin-top: 12px }
     .answer-form .answer-option { gap: 8px; padding: 10px; grid-template-columns: 32px minmax(0, 1fr) 22px }
     .today-card > h2 { overflow-wrap: anywhere }
+}
+
+.affinity-page .affinity-hero { padding: 110px 20px 24px }
+.affinity-hero h1 { font-size: clamp(30px, 4vw, 44px) }
+.affinity-hero .affinity-manage { font-size: 13px; margin-top: 12px }
+.talk-links { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px; margin-top: 12px }
+.talk-links a, .talk-links button { display: inline-flex; align-items: center; min-height: 42px; padding: 8px 15px; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--paper); color: var(--ink); font: 500 13px var(--sans); cursor: pointer }
+.talk-links [aria-current], .talk-links :is(a, button):hover { border-color: var(--pink); background: var(--pink-soft); color: var(--pink-dark) }
+.talk-topics { flex-wrap: nowrap; justify-content: start; overflow-x: auto; margin: 0 auto 16px }
+.talk-topics a { flex-shrink: 0 }
+.talk-stats { margin-top: 20px; color: var(--muted); font-size: 13px }
+.talk-stats summary { text-align: center; cursor: pointer; padding: 12px }
+.today-card :is(.reveal-note, .waiting-state p, .affinity-button, #answer-rules) { font-size: 13px }
+.today-card :is(h2, .answer-option, .my-hidden-answer) { overflow-wrap: anywhere }
+.answer-option:has(input:focus-visible) { outline: 2px solid var(--pink-dark) }
+@media (max-width: 680px) {
+    .affinity-page .affinity-hero { padding-top: 88px }
+    .today-tags { flex-wrap: wrap }
+    .today-card .open-answer-field textarea { font-size: 16px }
+}
+
+.today-card :is(.today-label, .category, .today-love-day, .question-type) { color: var(--muted); font-size: 12px; letter-spacing: normal }
+.today-card .question-type { color: var(--pink-dark) }
+.today-card .reveal-note, .today-card .my-hidden-answer { color: var(--muted); font-size: 14px }
+.today-card .open-answer-field > span { font-size: 14px }
+.today-card .today-question-label { margin-top: 20px; font-size: 10px }
+@media (max-width: 680px) {
+    .today-card > header { flex-wrap: wrap; gap: 6px }
+    .today-card .today-tags { justify-content: flex-start }
+    .today-card .today-love-day { display: none }
 }

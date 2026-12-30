@@ -19,6 +19,7 @@ public class ErrorModel : PageModel {
     /// 获取或设置 Code
     /// </summary>
     public int Code { get; private set; } = 500;
+    public string? ReturnToMemories { get; private set; }
 
     /// <summary>
     /// 处理 GET 请求
@@ -28,6 +29,13 @@ public class ErrorModel : PageModel {
         Response.StatusCode = Code;
 
         if (Code == 404) {
+            // 仅返回当前站点的固定相册路径，保留有效年份，不沿用外部地址或其余参数。
+            if (User.IsOwner() && Uri.TryCreate(Request.Headers.Referer, UriKind.Absolute, out var previous)
+                && previous.Scheme == Request.Scheme && previous.Authority.Equals(Request.Host.Value, StringComparison.OrdinalIgnoreCase)
+                && previous.AbsolutePath is "/memories" or "/memories/timeline") {
+                var year = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(previous.Query).GetValueOrDefault("year");
+                ReturnToMemories = previous.AbsolutePath + (int.TryParse(year, out var y) && y is >= 2 and <= 9998 ? $"?year={y}" : "");
+            }
             return Page();
         }
 

@@ -8,6 +8,18 @@ namespace OurStory.Core.Entities;
 /// 表示心意商城里的一件心愿
 /// </summary>
 public class ShopItem {
+    /// <summary>还在等回应的约会日期。</summary>
+    public DateOnly? DateProposal { get; set; }
+
+    /// <summary>发出本次提议的人。</summary>
+    public int? ProposedById { get; set; }
+
+    /// <summary>双方已经确认的日期，改期确认前保留。</summary>
+    public DateOnly? AgreedDate { get; set; }
+
+    /// <summary>避免在过期页面上误接受被更改过的约期。</summary>
+    public int Revision { get; set; }
+
     /// <summary>
     /// 获取或设置唯一标识
     /// </summary>

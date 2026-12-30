@@ -10,7 +10,7 @@
     </div>
 
     <div class="markdown-editor-pane" data-markdown-editor-pane>
-        <textarea id="@Model.Id" name="@Model.FieldName" data-markdown-editor placeholder="@Model.Placeholder" maxlength="@Model.MaxLength" required="@journal">@Model.Value</textarea>
+        <textarea id="@Model.Id" name="@Model.FieldName" data-markdown-editor placeholder="@Model.Placeholder" maxlength="@Model.MaxLength" required="@(journal && ViewData["QuickMoment"] is not true)">@Model.Value</textarea>
     </div>
     <div class="markdown-preview-pane article-body" data-markdown-preview-pane hidden>
         <p class="markdown-preview-empty" data-markdown-preview-empty>写下一些内容后，在这里查看最终排版。</p>

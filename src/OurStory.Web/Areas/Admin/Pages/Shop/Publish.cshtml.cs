@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Mvc.RazorPages;
 using OurStory.Core;
 using OurStory.Core.Entities;
 using OurStory.Core.Models;
+using OurStory.Core.Time;
 using OurStory.Services.HeartPoints;
 using OurStory.Services.Settings;
 using OurStory.Services.Shop;
@@ -18,7 +19,9 @@ namespace OurStory.Web.Areas.Admin.Pages.Shop;
 /// <summary>
 /// 发布一件心愿
 /// </summary>
-public class PublishModel(IShopService shop, IHeartPointService heartPoints, ISettingsService settings) : PageModel {
+public class PublishModel(IShopService shop, IHeartPointService heartPoints, ISettingsService settings, SiteClock clock) : PageModel {
+    public DateOnly Today => clock.Today;
+
     /// <summary>
     /// 获取或设置表单输入
     /// </summary>
@@ -51,6 +54,11 @@ public class PublishModel(IShopService shop, IHeartPointService heartPoints, ISe
     public async Task OnGetAsync(CancellationToken cancellationToken) {
         await LoadAsync(cancellationToken);
 
+        Input.Gift = Request.Query["gift"] == "true";
+        if (Input.Gift && CoupleCoupon.All.FirstOrDefault(c => c.Key == Request.Query["coupon"].ToString()) is { } coupon) {
+            Input.Title = coupon.Title;
+            Input.Description = coupon.Message;
+        }
         Input.Price = Math.Clamp(30, Site.ShopPriceMin, Site.ShopPriceMax);
         Input.ListingDays = Site.ShopListingDays;
         Input.ValidDays = Site.ShopValidDays;
@@ -73,6 +81,8 @@ public class PublishModel(IShopService shop, IHeartPointService heartPoints, ISe
 
         var result = await shop.PublishAsync(
             new ShopPublishModel {
+                Gift = Input.Gift,
+                OfferedDate = Input.OfferedDate,
                 Title = Input.Title,
                 Description = Input.Description ?? string.Empty,
                 CoverUrl = Input.CoverUrl,
@@ -92,7 +102,7 @@ public class PublishModel(IShopService shop, IHeartPointService heartPoints, ISe
         }
 
         TempData["Flash"] = result.Message;
-        return Redirect("/admin/shop");
+        return Redirect(Input.Gift ? "/shop/warehouse" : "/admin/shop");
     }
 
     private async Task LoadAsync(CancellationToken cancellationToken) {
@@ -133,7 +143,10 @@ public class PublishModel(IShopService shop, IHeartPointService heartPoints, ISe
         /// <summary>
         /// 获取或设置是否仅情侣双方可见
         /// </summary>
-        public bool IsPrivate { get; set; }
+        public bool IsPrivate { get; set; } = true;
+
+        public bool Gift { get; set; }
+        public DateOnly? OfferedDate { get; set; }
 
         /// <summary>
         /// 获取或设置核销方式

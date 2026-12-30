@@ -65,6 +65,32 @@ public sealed class AvatarImagesTests {
     }
 
     [Fact]
+    public void OriginalPngAllowsScreenshotMetadataAfterIendWithoutChangingTheFile() {
+        byte[] screenshot = [.. Photo(SKEncodedImageFormat.Png, 1080, 2400), .. "Screenshot\0metadata"u8];
+        var original = screenshot.ToArray();
+
+        Assert.Equal("png", AvatarImages.OriginalExtension(screenshot));
+        Assert.Equal(original, screenshot);
+        // 公开头像仍只允许浏览器生成的完整裁剪图。
+        Assert.Throws<InvalidDataException>(() => AvatarImages.EncodeAvatar([.. Photo(SKEncodedImageFormat.Png), 0]));
+    }
+
+    [Fact]
+    public void OriginalPngRequiresACompleteIendAtAChunkBoundary() {
+        var png = Photo(SKEncodedImageFormat.Png);
+        var end = png[^12..];
+        var data = png.AsSpan().IndexOf("IDAT"u8);
+        // 把真正的结束块附在截断的 IDAT 后面，不能仅靠搜索 IEND 字节序列放行。
+        var error = Assert.Throws<InvalidDataException>(() => AvatarImages.OriginalExtension([.. png[..(data + 5)], .. end]));
+        Assert.Contains("尚未发往群晖", error.Message);
+        // 未结束的附加块、错误的结束块校验码都不能靠后续附加信息补救。
+        Assert.Throws<InvalidDataException>(() => AvatarImages.OriginalExtension(
+            [.. png[..^12], 0xff, 0xff, 0xff, 0xff, .. "tEXt"u8, .. end]));
+        png[^1] ^= 1;
+        Assert.Throws<InvalidDataException>(() => AvatarImages.OriginalExtension([.. png, .. end]));
+    }
+
+    [Fact]
     public void OriginalRejectsBadFilesAndExcessiveSizes() {
         Assert.Throws<InvalidDataException>(() => AvatarImages.OriginalExtension([]));
         Assert.Throws<InvalidDataException>(() => AvatarImages.OriginalExtension("<svg onload='alert(1)'/>"u8.ToArray()));

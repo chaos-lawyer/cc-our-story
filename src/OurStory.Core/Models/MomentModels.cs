@@ -48,6 +48,9 @@ public class MomentCard {
     /// </summary>
     public string Mood { get; init; } = "日常";
 
+    public string Weather { get; init; } = string.Empty;
+    public IReadOnlyList<string> Tags { get; init; } = [];
+
     /// <summary>
     /// 点滴发生地点
     /// </summary>
@@ -112,6 +115,10 @@ public class MomentCard {
 /// 点滴详情页模型
 /// </summary>
 public class MomentDetail {
+    public bool IsDraft { get; init; }
+    public bool IsMine { get; init; }
+    public IReadOnlyList<DayStory> OtherStories { get; init; } = [];
+
     /// <summary>
     /// 点滴记录 ID
     /// </summary>
@@ -140,6 +147,9 @@ public class MomentDetail {
     /// 点滴心情
     /// </summary>
     public string Mood { get; init; } = "日常";
+
+    public string Weather { get; init; } = string.Empty;
+    public IReadOnlyList<string> Tags { get; init; } = [];
 
     /// <summary>
     /// 点滴发生地点
@@ -222,3 +232,6 @@ public record MomentLink(string Title, string Slug) {
     /// </summary>
     public string Url => "/moments/" + Slug;
 }
+
+/// <summary>仅双方可见的同日另一视角，独立于普通的前后篇导航。</summary>
+public sealed record DayStory(int Id, string Title, string Slug, string Author, string Summary, bool Paired, bool CanPair);

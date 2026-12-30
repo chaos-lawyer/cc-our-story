@@ -1,0 +1,65 @@
+@page "/games"
+@model GamesModel
+@inject AssetVersionProvider Assets
+@inject ISettingsService Settings
+@{
+    ViewData["Title"] = "一起玩";
+    ViewData["ActiveNav"] = "games";
+    ViewData["Bundle"] = "games";
+    var site = await Settings.GetAsync(HttpContext.RequestAborted);
+    var other = User.Role() == UserRole.Boy ? UserRole.Girl : UserRole.Boy;
+    var games = new[] {
+        (Id: "memory", Title: "回忆翻翻乐", Tag: "合作", Intro: "从日记里找出六对照片", Rule: "每人翻一张，相同就留下，不同就盖回。每轮换人先翻。配对后可回看原日记，照片不足六张时用插画补齐。"),
+        (Id: "guess", Title: "猜你会选", Tag: "默契", Intro: "选自己的，也猜对方的", Rule: "每人做两次选择，先选自己的答案，再猜对方会选什么。提交后不能修改，两个人都选好才揭晓。"),
+        (Id: "three", Title: "三子棋", Tag: "对战", Intro: "三子连线，旧棋会消失", Rule: "轮流在空格落子，横、竖或斜连成三子就赢。每人最多留三颗，落下第四颗时最早的那颗消失。30 步未分胜负算和棋。"),
+        (Id: "gomoku", Title: "五子棋", Tag: "对战", Intro: "黑白交替，先连五子", Rule: "黑棋先手。在 15 × 15 棋盘上点选交叉点，确认后落子。横、竖或斜连成至少五子就赢，无禁手。")
+    };
+}
+<main id="main" class="games-page" data-games data-me="@site.RoleName(User.Role())" data-other="@site.RoleName(other)">
+    @Html.AntiForgeryToken()
+    <partial name="_GameArt" />
+    <header class="games-top">
+        <a href="/" data-home>@Icon("arrow-left") 回家</a>
+        <button type="button" data-act="back" hidden>@Icon("arrow-left") 一起玩</button>
+        <span data-connection role="status"></span>
+    </header>
+    <div class="games-message" role="alert" hidden></div>
+    <section data-lobby>
+        <div class="games-heading">
+            <h1>一起玩</h1>
+            <div class="games-mode" role="group" aria-label="选择游戏方式">
+                <button type="button" data-mode="online" aria-pressed="true">@Icon("smartphone") 双手机</button>
+                <button type="button" data-mode="local" aria-pressed="false">@Icon("users-round") 同屏</button>
+            </div>
+        </div>
+        <p class="games-lead">各自登录小窝，一人发起邀请，另一人在这里加入。</p>
+        <div class="games-cards">
+            @foreach (var game in games) {
+                <button type="button" data-game="@game.Id" data-rule="@game.Rule" disabled>
+                    <img src="@Assets.Url("assets/games/" + game.Id + ".svg")" width="320" height="160" alt="">
+                    <span class="games-copy">
+                        <strong>@game.Title</strong>
+                        <span>@game.Intro</span>
+                        <span class="games-invite"><b>@game.Tag</b> @Icon("chevron-right")</span>
+                    </span>
+                </button>
+            }
+        </div>
+        <noscript>启用 JavaScript 后即可同步对局。</noscript>
+    </section>
+    <section class="games-room" data-round hidden>
+        <div class="games-heading">
+            <h1></h1>
+            <span data-play-mode></span>
+        </div>
+        <div data-stage></div>
+    </section>
+    <dialog class="games-dialog" aria-labelledby="games-confirm-title">
+        <h2 id="games-confirm-title">结束这一局？</h2>
+        <p>进度会清除。如果只是想晚点再玩，返回「一起玩」即可保留进度。</p>
+        <form method="dialog">
+            <button class="games-soft" value="cancel" autofocus>继续玩</button>
+            <button class="games-primary" value="end">结束本局</button>
+        </form>
+    </dialog>
+</main>

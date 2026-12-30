@@ -1,0 +1,19 @@
+@model (PactCareRow Item, string Origin)
+<form method="post" asp-page="/Pacts/Care" asp-page-handler="Respond" data-pact-reply autocomplete="off">
+    <input type="hidden" name="gestureId" value="@Model.Item.Id">
+    <input type="hidden" name="version" value="@Model.Item.Version">
+    <input type="hidden" name="pactId" value="@Model.Item.PactId">
+    <input type="hidden" name="origin" value="@Model.Origin">
+    <div class="nest-row">
+        <button name="action" value="hug">抱抱你</button>
+        <button name="action" value="sorry">对不起</button>
+        <button name="action" value="talk">我们聊聊</button>
+        <button name="action" value="rest">我需要冷静一下</button>
+    </div>
+    <details>
+        <summary>自己写一句回应</summary>
+        <label>想对你说<textarea name="message" rows="3" maxlength="500"></textarea></label>
+        <button name="action" value="write" class="primary">寄出回信</button>
+    </details>
+    <button name="action" value="dismiss">先收好，暂不回信</button>
+</form>

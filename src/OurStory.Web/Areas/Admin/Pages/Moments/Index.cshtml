@@ -5,16 +5,16 @@
 @{
 	ViewData["ActiveMenu"] = "moments";
 	ViewData["Eyebrow"] = "MOMENTS";
-	ViewData["Title"] = "点点滴滴";
+	ViewData["Title"] = Model.DraftsOnly ? "继续写 · 仅我可见" : "点点滴滴";
 
 	var site = await SettingsService.GetAsync();
-	var pager = new PaginationModel(Model.Items.Page, Model.Items.TotalPages, Model.DraftsOnly ? "/admin/moments?filter=drafts" : "/admin/moments");
+	var pager = new PaginationModel(Model.Items.Page, Model.Items.TotalPages, Model.ListUrl);
 }
 <link rel="stylesheet" href="@Assets.Url("assets/editor-mobile.css")">
 @if (Model.Drafts.Count > 0)
 {
     <section class="admin-panel" id="copies">
-        <h2>@Icon("pen-line")继续写 · @Model.Drafts.Count 份私人副本</h2>
+        <h2>@Icon("pen-line")@Model.Drafts.Count 份自动保存的副本</h2>
         <p class="admin-panel-hint">只有你能看到。保存草稿或确认发布后，对应的私人副本会自动移除。</p>
         @foreach (var draft in Model.Drafts)
         {
@@ -43,12 +43,27 @@
 }
 <div class="admin-panel">
     <div class="admin-toolbar write-index">
-        <span class="admin-panel-hint">@(Model.DraftsOnly ? "我的草稿" : "正式记录") · @Model.Items.TotalCount 条</span>
-        <a class="btn btn-ghost" href="@(Model.DraftsOnly ? "/admin/moments" : "/admin/moments?filter=drafts")">@(Model.DraftsOnly ? "全部记录" : "我的草稿")</a>
+        <span class="admin-panel-hint">@(Model.TrashedOnly ? "我的回收站" : Model.DraftsOnly ? "我的草稿" : "已发布") · @Model.Items.TotalCount 条</span>
+        @if (Model.TrashedOnly || Model.DraftsOnly)
+        {
+            <a class="btn btn-ghost" href="/admin/moments">已发布</a>
+        }
+        @if (!Model.DraftsOnly)
+        {
+            <a class="btn btn-ghost" href="/admin/moments?filter=drafts">我的草稿</a>
+        }
+        @if (!Model.TrashedOnly)
+        {
+            <a class="btn btn-ghost" href="/admin/moments?filter=trash">回收站</a>
+        }
         <a class="btn" href="/admin/moments/edit">@Icon("plus")写一条</a>
     </div>
 
-	@if (Model.Items.Items.Count > 0)
+    @if (Model.TrashedOnly)
+    {
+        <p class="admin-panel-hint">只有你能看到这里的日记。恢复后先放回草稿，之前的留言会保留，地图位置和配对需要重新设置。</p>
+    }
+    @if (Model.Items.Items.Count > 0)
 	{
 		<div class="admin-moment-list">
 			@foreach (var moment in Model.Items.Items)
@@ -57,7 +72,14 @@
 				<article class="admin-moment-item">
 					<div class="admin-moment-summary">
 						<div class="admin-moment-title">
-							<a href="@(canManage ? $"/admin/moments/edit/{moment.Id}" : $"/moments/{moment.Slug}")">@moment.Title</a>
+							@if (Model.TrashedOnly)
+							{
+								<span>@moment.Title</span>
+							}
+							else
+							{
+								<a href="@(canManage ? $"/admin/moments/edit/{moment.Id}" : $"/moments/{moment.Slug}")">@moment.Title</a>
+							}
 							@if (moment.IsProtected)
 							{
 								<span class="tag is-locked">@Icon("lock")上锁</span>
@@ -70,21 +92,32 @@
 							{
 								<span class="tag is-draft">草稿</span>
 							}
-							else
+							else if (!Model.TrashedOnly)
 							{
 								<span class="tag">已发布</span>
 							}
 						</div>
 					</div>
 					<div class="admin-moment-actions" aria-label="@moment.Title 的操作">
-						<a class="btn btn-ghost btn-small" href="/moments/@moment.Slug" target="_blank" rel="noopener" title="查看文章">@Icon("eye")<span>查看</span></a>
+						@if (Model.TrashedOnly)
+						{
+							<form method="post" asp-page-handler="Restore">
+								<input type="hidden" name="id" value="@moment.Id">
+								<button type="submit" class="btn btn-ghost">恢复为草稿</button>
+							</form>
+						}
+						else
+						{
+							<a class="btn btn-ghost btn-small" href="/moments/@moment.Slug" target="_blank" rel="noopener" title="查看文章">@Icon("eye")<span>@(Model.DraftsOnly ? "预览" : "查看")</span></a>
+						}
 						@if (canManage)
 						{
-							<a class="btn btn-ghost btn-small" href="/admin/moments/edit/@moment.Id" title="编辑文章">@Icon("pen-line")<span>编辑</span></a>
-							<form method="post" asp-page-handler="Delete" data-confirm-title="删除点点滴滴" data-confirm="这条记录下面的留言会一并删除，删掉之后找不回来了哦~" data-confirm-ok="删除">
+							<a class="btn btn-ghost btn-small" href="/admin/moments/edit/@moment.Id" title="编辑文章">@Icon("pen-line")<span>@(Model.DraftsOnly ? "继续写" : "编辑")</span></a>
+							<form method="post" asp-page-handler="Delete" data-confirm-title="移入回收站？" data-confirm="只有你能恢复原文和留言。照片将暂停展示，地图位置会清除，同日配对会解除。" data-confirm-ok="移入回收站">
 								<input type="hidden" name="id" value="@moment.Id">
 								<input type="hidden" name="page" value="@Model.Items.Page">
-								<button class="btn btn-danger btn-small" type="submit" title="删除文章">@Icon("trash-2")<span>删除</span></button>
+								<input type="hidden" name="filter" value="@(Model.DraftsOnly ? "drafts" : "")">
+								<button class="btn btn-danger btn-small" type="submit" title="移入回收站">@Icon("trash-2")<span>移入回收站</span></button>
 							</form>
 						}
 					</div>
@@ -96,6 +129,6 @@
 	}
 	else
 	{
-		<p class="admin-empty">@(Model.DraftsOnly ? "暂无正式草稿。" : "还没有任何记录。")</p>
+		<p class="admin-empty">@(Model.TrashedOnly ? "回收站里没有日记。" : Model.DraftsOnly ? "暂无正式草稿。" : "还没有任何记录。")</p>
 	}
 </div>

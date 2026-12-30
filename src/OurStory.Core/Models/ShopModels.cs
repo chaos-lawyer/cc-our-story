@@ -33,6 +33,12 @@ public sealed record ShopItemCard(
     /// </summary>
     public int ValidDays { get; init; }
 
+    public bool IsGift => Price == 0;
+    public DateOnly? DateProposal { get; init; }
+    public int? ProposedById { get; init; }
+    public DateOnly? AgreedDate { get; init; }
+    public int Revision { get; init; }
+
     /// <summary>
     /// 获取这件心愿是不是还能被兑换
     /// </summary>
@@ -41,7 +47,7 @@ public sealed record ShopItemCard(
     /// <summary>
     /// 获取这件心愿是不是已经走到头了
     /// </summary>
-    public bool IsFinal => Status is ShopItemStatus.Used or ShopItemStatus.ListingExpired or ShopItemStatus.Expired;
+    public bool IsFinal => Status is ShopItemStatus.Used or ShopItemStatus.ListingExpired or ShopItemStatus.Expired or ShopItemStatus.Withdrawn;
 
     /// <summary>
     /// 获取有效期是不是快到了，页面上给个提醒
@@ -116,6 +122,9 @@ public static class DefaultShopPresets {
 /// <param name="Success">成没成</param>
 /// <param name="Message">给人看的一句话</param>
 public sealed record ShopActionResult(bool Success, string Message) {
+    /// <summary>赠送成功后供约会记录直接关联，避免用名称猜测新心愿。</summary>
+    public int? ItemId { get; init; }
+
     /// <summary>
     /// 成功
     /// </summary>

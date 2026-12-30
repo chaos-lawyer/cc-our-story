@@ -81,11 +81,11 @@ public static class CycleNarrative {
     /// 基线可能由携带窗口之外的更早记录参与计算，因此这些数值必须一并计入，否则改动窗口外的旧记录
     /// 会让小结与实际输入不一致。目标周期之后新增记录不会进入上下文，不改变指纹，旧小结保持稳定。
     /// </remarks>
-    public static string Stamp(CycleNarrativeContext context) {
+    public static string Stamp(CycleNarrativeContext context, string scope = "") {
         ArgumentNullException.ThrowIfNull(context);
 
         var builder = new StringBuilder()
-            .Append('v').Append(PromptVersion).Append('|')
+            .Append(scope).Append('|').Append('v').Append(PromptVersion).Append('|')
             .Append(context.Ordinal).Append('|')
             .Append(context.StartDate.DayNumber).Append('|')
             .Append(context.EndDate?.DayNumber ?? -1).Append('|')

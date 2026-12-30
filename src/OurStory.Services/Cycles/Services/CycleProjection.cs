@@ -16,6 +16,8 @@ namespace OurStory.Services.Cycles;
 /// 每次请求创建一个实例，以保证历史时间轴、月历和当前状态使用同一份事实快照。
 /// </remarks>
 internal sealed class CycleProjection {
+    private readonly int? _viewer;
+    private readonly string? _modelScope;
     private static readonly CultureInfo Culture = CultureInfo.GetCultureInfo("zh-CN");
 
     private readonly ICycleAnalysisService _analysis;
@@ -47,7 +49,11 @@ internal sealed class CycleProjection {
         SiteSettings site,
         SiteClock clock,
         IEnumerable<CycleRecord> records,
-        IEnumerable<CycleDailyLog> logs) {
+        IEnumerable<CycleDailyLog> logs,
+        int? viewer,
+        string? modelScope) {
+        _viewer = viewer;
+        _modelScope = modelScope;
         _analysis = analysis;
         _options = options;
         _site = site;
@@ -67,7 +73,8 @@ internal sealed class CycleProjection {
     /// <summary>
     /// 获取正在进行的记录；不存在时为 <see langword="null"/>
     /// </summary>
-    public CycleRecord? Active => Array.Find(_records, item => item.EndDate is null);
+    public CycleRecord? Active => Array.Find(_records, item => item.EndDate is null && item.CreatedByUserId == _viewer)
+        ?? Array.Find(_records, item => item.EndDate is null);
 
     /// <summary>
     /// 将一条记录转换为页面展示项
@@ -101,7 +108,10 @@ internal sealed class CycleProjection {
             Name(record.CreatedByUser),
             Name(record.UpdatedByUser),
             record.CreatedAt,
-            record.UpdatedAt);
+            record.UpdatedAt,
+            record.CreatedByUserId,
+            record.Visibility,
+            record.Revision);
     }
 
     /// <summary>
@@ -130,7 +140,7 @@ internal sealed class CycleProjection {
         var phase = _analysis.Describe(_today, _facts, Statistics, _today);
         var cycleLength = Statistics.AverageCycleDays ?? (_records.Length > 0 ? _options.DefaultCycleDays : null);
 
-        var covering = Array.Find(_records, item => _today >= item.StartDate && _today <= (item.EndDate ?? _today));
+        var covering = Active ?? Array.Find(_records, item => _today >= item.StartDate && _today <= (item.EndDate ?? _today));
         if (covering is not null) {
             var day = Math.Max(1, _today.DayNumber - covering.StartDate.DayNumber + 1);
             var isActive = covering.EndDate is null;
@@ -151,7 +161,9 @@ internal sealed class CycleProjection {
                 cycleLength,
                 $"经期第 {day} 天",
                 Detail(covering, isActive, expectedEnd),
-                Summary(covering, Context(covering)));
+                Summary(covering, Context(covering)),
+                covering.Visibility,
+                covering.Revision);
         }
 
         var latest = _records.LastOrDefault();
@@ -162,7 +174,7 @@ internal sealed class CycleProjection {
                 false, null, null, 0, null, null, false,
                 phase.Phase, phase.DayOfCycle, cycleLength,
                 "等待第一条花信记录",
-                "共同记下第一次开始日期后，这里会逐步形成周期、排卵日与易孕期参考。",
+                "记下第一次开始日期后，这里会逐步形成周期、排卵日与易孕期参考。",
                 summary);
         }
 
@@ -189,7 +201,7 @@ internal sealed class CycleProjection {
             cycleLength,
             headline,
             prediction.SampleCount == 0
-                ? $"{window}，当前按 {_options.DefaultCycleDays} 天默认周期推算；继续共同记录可提高参考准确度"
+                ? $"{window}，当前按 {_options.DefaultCycleDays} 天默认周期推算；继续记录可提高参考准确度"
                 : $"{window} · 依据 {prediction.SampleCount} 个周期，可信度 {prediction.Confidence}%",
             summary);
     }
@@ -252,12 +264,12 @@ internal sealed class CycleProjection {
 
     private static string Detail(CycleRecord covering, bool isActive, DateOnly? expectedEnd) {
         if (!isActive) {
-            return $"记录始于 {Short(covering.StartDate)}，结束于 {Short(covering.EndDate!.Value)}，已保留在双方的历史时间轴中";
+            return $"记录始于 {Short(covering.StartDate)}，结束于 {Short(covering.EndDate!.Value)}，已保留在历史时间轴中";
         }
 
         return expectedEnd is { } end
             ? $"记录始于 {Short(covering.StartDate)}，根据历史时长预计在 {Short(end)} 前后结束"
-            : $"记录始于 {Short(covering.StartDate)}，结束后记下日期，我们会一起保留这次变化";
+            : $"记录始于 {Short(covering.StartDate)}，结束后记下日期，可以回看这次变化";
     }
 
     private static CycleFact Fact(CycleRecord record) => new(record.StartDate, record.EndDate);
@@ -311,7 +323,12 @@ internal sealed class CycleProjection {
             item.IntimacyOutcome,
             item.CreatedByUserId,
             Name(item.CreatedByUser),
-            _clock.ToLocal(item.CreatedAt)))];
+            _clock.ToLocal(item.CreatedAt),
+            item.Id,
+            item.Revision,
+            item.Visibility,
+            item.CareRequest,
+            item.CreatedByUserId == _viewer))];
 
     private CycleNarrativeContext Context(
         CycleRecord record,
@@ -345,6 +362,9 @@ internal sealed class CycleProjection {
     }
 
     private CycleDayFact[] DayFacts(CycleRecord record) => [.. LogsIn(record)
+        // 只写照顾请求或亲密选项时，不留下可推断发生日期的空白事实。
+        .Where(item => item.Flow != CycleFlow.Unset || item.Mood != CycleMood.Unset || item.Pain > 0
+            || item.Symptoms != CycleSymptom.None || item.Note.Length > 0)
         .GroupBy(item => item.Date)
         .OrderBy(group => group.Key)
         .Select(group => {
@@ -359,8 +379,9 @@ internal sealed class CycleProjection {
                 string.Join("；", entries.Select(item => item.Note).Where(note => note.Length > 0)));
         })];
 
-    private static CycleSummaryText Summary(CycleRecord record, CycleNarrativeContext context) =>
-        record.Summary.Length > 0 && record.SummaryStamp == CycleNarrative.Stamp(context)
+    private CycleSummaryText Summary(CycleRecord record, CycleNarrativeContext context) =>
+        _modelScope is not null && record.Visibility == CycleVisibility.Shared
+            && record.Summary.Length > 0 && record.SummaryStamp == CycleNarrative.Stamp(context, _modelScope)
             ? new CycleSummaryText(record.Summary, record.SummarySource, record.SummaryUpdatedAt)
             : new CycleSummaryText(CycleNarrative.Compose(context), CycleSummarySource.Rule, null);
 

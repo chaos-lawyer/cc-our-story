@@ -1,0 +1,48 @@
+@model ShopItemCard
+@inject OurStory.Core.Time.SiteClock Clock
+@if (Model.Status is ShopItemStatus.Redeemed or ShopItemStatus.PendingConfirm)
+{
+    var offeredByMe = Model.ProposedById == User.UserId();
+    var hasDate = Model.DateProposal.HasValue || Model.AgreedDate.HasValue;
+    <div class="wish-date">
+        @if (Model.AgreedDate is { } agreed)
+        {
+            <p>@Icon("calendar-heart")说好了，@agreed.ToString("yyyy年M月d日") 见</p>
+        }
+        @if (Model.DateProposal is { } proposed)
+        {
+            <p>@(offeredByMe ? "我提议" : "对方想约在") @proposed.ToString("yyyy年M月d日")@(offeredByMe ? "，等对方回应" : "，这天方便吗？")</p>
+            <form method="post" asp-page-handler="Change">
+                <input type="hidden" name="id" value="@Model.Id">
+                <input type="hidden" name="revision" value="@Model.Revision">
+                @if (!offeredByMe && proposed >= Clock.Today)
+                {
+                    <button type="submit" name="command" value="accept">@(proposed == Clock.Today ? "今晚好呀" : "这天好呀")</button>
+                }
+                <button type="submit" name="command" value="decline">@(offeredByMe ? "撤回提议" : "这次先不约")</button>
+            </form>
+        }
+        <details>
+            <summary>@(hasDate ? "换个时间" : "约个时间")</summary>
+            <form method="post" asp-page-handler="Change">
+                <input type="hidden" name="id" value="@Model.Id">
+                <input type="hidden" name="revision" value="@Model.Revision">
+                <input type="date" name="date" required aria-label="想约在哪一天" min="@Clock.Today.ToString("yyyy-MM-dd")" max="@Model.Deadline?.ToString("yyyy-MM-dd")">
+                <button type="submit" name="command" value="propose">问问对方</button>
+            </form>
+            <small>等两个人都同意才改期，不重复扣心意。@(Model.Deadline is { } due ? $"有效期到 {due:yyyy-MM-dd HH:mm}。" : "")</small>
+        </details>
+    </div>
+}
+else if (Model.Status == ShopItemStatus.Used && Model.UsedAt is { } used)
+{
+    <div class="wish-date">
+        <p>那天有什么想记住的小事？</p>
+        @if (ViewData["WeekendDates"] is IReadOnlyDictionary<int, DateOnly> weekends && weekends.TryGetValue(Model.Id, out var saturday))
+        {
+            <a href="/weekend?date=@saturday.ToString("yyyy-MM-dd")">@Icon("camera")周末清单和照片</a>
+        }
+        <a href="/admin/moments/edit?from=wish&amp;wishId=@Model.Id&amp;date=@used.ToString("yyyy-MM-dd")">@Icon("pen-line")记进日记</a>
+    </div>
+}
+<partial name="_WishControls" model="Model" />

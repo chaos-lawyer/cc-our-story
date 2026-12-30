@@ -19,6 +19,10 @@ trap cleanup_mobile_instance EXIT
 trap 'exit 130' INT TERM
 dotnet build OurStory.sln -c Release --nologo -m:1
 web=$PWD/src/OurStory.Web
+export OURSTORY_TEST_HAS_FONTS=1
+for font in heart han4e00 han5600 han5e00 han6600 han6e00 han7600 han7e00 han8600 han8e00 han9600 other; do
+    if [[ ! -f "$web/Fonts/$font.woff2" ]]; then OURSTORY_TEST_HAS_FONTS=0; break; fi
+done
 export OURSTORY_TEST_URL OURSTORY_TEST_DATA OURSTORY_TEST_LOG CC_MOBILE_LOAD
 run_case() {
     local suite=$1 size=$2 port enabled=true
@@ -51,18 +55,18 @@ run_case() {
         CC_MOBILE_EMPTY_SITE="$OURSTORY_TEST_DATA" dotnet test tests/OurStory.Tests -c Release --no-build \
             --filter 'FullyQualifiedName~MobileMemoryBaseline' --logger 'console;verbosity=detailed'
     fi
-    if [[ "$suite" == privacy ]]; then
+    if [[ "$suite" == privacy || "$suite" == diaries || "$suite" == moment-week || "$suite" == collections ]]; then
         cp "$web/wwwroot/assets/icons/icon-192.png" "$OURSTORY_TEST_DATA/uploads/example.png"
     fi
     node "tests/mobile/$suite.cjs"
     stop_server
 }
-if (( $# == 0 )); then set -- navigation editor photos privacy account interactions notifications fallback; fi
+if (( $# == 0 )); then set -- navigation nav-sync editor photos upload privacy account interactions notifications fallback home agenda letters care couple diaries checklist checklist-plans moment-week collections tree together pacts pact-care plans games; fi
 for name in "$@"; do
     case "$name" in
         performance) for count in 0 100 1000; do run_case performance "$count"; done ;;
         photos|privacy) run_case "$name" 100 ;;
-        navigation|editor|account|interactions|notifications|fallback) run_case "$name" 0 ;;
+        navigation|nav-sync|editor|upload|account|interactions|notifications|fallback|home|agenda|letters|care|couple|diaries|checklist|checklist-plans|moment-week|collections|tree|together|pacts|pact-care|plans|games) run_case "$name" 0 ;;
         *) echo "Unknown suite $name" >&2; exit 2 ;;
     esac
 done

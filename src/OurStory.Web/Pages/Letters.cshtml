@@ -1,0 +1,96 @@
+@page "/letters"
+@model LettersModel
+@inject OurStory.Core.Time.SiteClock Clock
+@{
+    ViewData["Title"] = "留言信箱";
+    ViewData["ActiveNav"] = "letters";
+    ViewData["Bundle"] = "nest";
+}
+<main id="main" class="nest">
+    <header><a href="/">← 回家</a><h1>留言信箱</h1><p>两个人的信。没有开通知，也会好好留在这里。</p></header>
+    @if (Model.Notice != null) { <p role="status">@Model.Notice</p> }
+    <nav class="nest-row letter-filters" aria-label="信件筛选">
+        <a href="/letters#inbox" aria-current="@(Model.View == "all" ? "page" : null)">全部</a>
+        <a href="/letters?view=unread#inbox" aria-current="@(Model.View == "unread" ? "page" : null)">未拆 @Model.UnreadCount</a>
+        <a href="/letters?view=later#inbox" aria-current="@(Model.View == "later" ? "page" : null)">晚点回 @Model.LaterCount</a>
+        @if (Model.View != "all") { <a href="/letters#write">写信</a> }
+    </nav>
+    @if (Model.View == "all") {
+        <form method="post" class="nest-card" id="write" data-letter autocomplete="off">
+            <h2>@(Model.Edit.HasValue ? "把这封信再读一遍" : Model.Reply == null ? "想对你说" : "回一句")</h2>
+            <div asp-validation-summary="All" role="alert"></div>
+            @if (Model.Reply is {} reply) { <blockquote>@reply.Body</blockquote> }
+            <input type="hidden" asp-for="Edit" /><input type="hidden" asp-for="Version" /><input type="hidden" asp-for="ReplyTo" />
+            <textarea asp-for="Text" maxlength="4000" required rows="4" placeholder="今天的蛋糕，给你留了最后一口。" aria-label="信的内容"></textarea>
+            <details open="@(Model.OpenOn.HasValue || Model.Edit.HasValue)">
+                <summary>留到特别的日子</summary>
+                <label>哪天拆信<input type="date" asp-for="OpenOn" min="@Model.Today.ToString("yyyy-MM-dd")" /></label>
+                <label class="nest-check"><input asp-for="Automatic" />那天自动寄出</label>
+                <small>默认等我到那天亲手寄出。自动寄出按小窝时区，从当天零点起投递。寄出前仅自己可见，可以改期和撤回。</small>
+                <button name="action" value="seal">封好，留到那天</button>
+            </details>
+            <div class="nest-row">
+                @if (!Model.Edit.HasValue) { <button name="action" value="send" class="primary" data-send>现在寄出</button> }
+                <a href="/letters">回到信箱</a>
+            </div>
+            <small>寄出后双方可见，不能撤回。提醒只说收到一封信，沿用「想你」通知偏好。</small>
+        </form>
+        @foreach (var n in Model.Private) {
+            <section class="nest-card" id="sealed-@n.Id">
+                <small>仅自己 · @n.OpenOn.ToString("yyyy.MM.dd") · @(n.AutoSend ? "自动寄出" : "等我亲手寄出")</small>
+                <p class="nest-words">@n.Body</p>
+                <form method="post" class="nest-row">
+                    <input type="hidden" name="Edit" value="@n.Id" /><input type="hidden" name="Version" value="@n.Version" />
+                    @if (n.OpenOn <= Model.Today) { <button name="action" value="deliver" class="primary">亲手寄出</button> }
+                    <a href="/letters?edit=@n.Id">改写或改期</a>
+                    <details><summary>撤回</summary><button name="action" value="withdraw">确认丢弃这封信</button></details>
+                </form>
+            </section>
+        }
+    }
+    <h2 id="inbox">@(Model.View switch { "unread" => "还没拆的信", "later" => "晚点回 · 仅自己可见", _ => "你来我往" })</h2>
+    @if (Model.Posted.Count == 0 && ViewData.ModelState.IsValid) {
+        <p>@(Model.View switch { "unread" => "信都拆完了。", "later" => "拆信后点「晚点回」，就能在这里找到它。", _ => "还没有寄出的信。一句话，也值得留下。" })</p>
+    }
+    @foreach (var n in Model.Posted) {
+        var mine = n.SenderId == Model.Me;
+        <article class="nest-card @(mine ? "outgoing" : "")" id="note-@n.Id" tabindex="-1">
+            <small>@(mine ? "我写的" : "写给我") · @Clock.ToLocal(n.SentAt!.Value).ToString("yyyy.MM.dd HH:mm")</small>
+            @if (!mine && !n.Seen) {
+                <form method="post" asp-page-handler="Open">
+                    <button class="primary" name="id" value="@n.Id" data-unseal>@Icon("mail") 拆信</button>
+                </form>
+            } else {
+                @if (n.ReplyTo is {} id && Model.Posted.FirstOrDefault(x => x.Id == id && (x.SenderId == Model.Me || x.Seen)) is {} original) {
+                    <blockquote>@original.Body</blockquote>
+                }
+                <p class="nest-words">@n.Body</p>
+                @if (Model.Reminders.TryGetValue(n.Id, out var reminder)) {
+                    <a href="/pacts/care?id=@reminder.PactId">看看我们说好的事 @Icon("chevron-right")</a>
+                    @if (!reminder.Mine) {
+                        <partial name="/Pages/Pacts/_CareReply.cshtml" model='@((reminder, "letters"))' />
+                    }
+                } else if (!mine) {
+                    <div class="nest-row">
+                        @if (!n.Body.StartsWith(PactCare.LetterLead, StringComparison.Ordinal)) {
+                            <a href="/letters?reply=@n.Id&amp;text=我也想你#write" data-miss-reply aria-label="我也想你，先写好再寄出">我也想你</a>
+                        }
+                        <a href="/letters?reply=@n.Id#write">回一句</a>
+                    </div>
+                }
+                @if (!mine) {
+                    <form method="post" asp-page-handler="Later" class="nest-row">
+                        <input type="hidden" name="id" value="@n.Id" />
+                        <input type="hidden" name="Version" value="@n.Version" />
+                        <button name="later" value="@(n.ReplyLater ? "false" : "true")" data-later>@(n.ReplyLater ? "取消晚点回" : "晚点回")</button>
+                        <small>仅自己可见</small>
+                    </form>
+                }
+            }
+        </article>
+    }
+    <nav class="nest-row" aria-label="信箱翻页">
+        @if (Model.Batch > 0) { <a href="/letters?view=@Model.View&amp;batch=@(Model.Batch - 1)#inbox">更新的信</a> }
+        @if (Model.More) { <a href="/letters?view=@Model.View&amp;batch=@(Model.Batch + 1)#inbox">更早的信</a> }
+    </nav>
+</main>

@@ -47,6 +47,7 @@
     });
     views.querySelector('[data-close-views]').addEventListener('click', close);
     views.addEventListener('cancel', event => { event.preventDefault(); close(); });
+    if (window.storyLayers) views.addEventListener('click', window.storyLayers.followMenuLink);
     views.addEventListener('click', event => { if (event.target === views) close(); });
   }
   const month = page.querySelector('.mem-period input');
@@ -78,3 +79,9 @@
     history.replaceState({ ...history.state, memories: null }, '');
   });
 }());
+
+const printBook = document.querySelector('[data-print-book]');
+if (printBook) {
+  printBook.hidden = false;
+  printBook.addEventListener('click', () => window.print());
+}

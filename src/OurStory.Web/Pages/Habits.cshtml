@@ -1,0 +1,118 @@
+@page "/habits"
+@model OurStory.Web.Pages.HabitsModel
+@{
+    ViewData["Title"] = "一起坚持 · 共同习惯";
+    ViewData["ActiveNav"] = "habits";
+    ViewData["Bundle"] = "together";
+    var today = Model.Today;
+    var day = Model.Day;
+    var first = new DateOnly(day.Year, day.Month, 1);
+    var last = first.AddMonths(1).AddDays(-1);
+    var shared = Model.Habits.Count(h => h.At(day).Shared > 0);
+}
+<main class="tg-page" id="main">
+    <header class="tg-head">
+        <a href="/">@Icon("arrow-left") 回家</a>
+        <a href="/weekend">周末默契 @Icon("chevron-right")</a>
+    </header>
+    <section class="tg-hero">
+        <div>
+            <h1>一起坚持</h1>
+            <p>@(Model.Habits.Count == 0 ? "定一个共同习惯，每次完成都来打卡。" : $"{(day == today ? "今天" : day.ToString("M 月 d 日"))}，我们一起打卡了 {shared} 项。")</p>
+        </div>
+        <div class="tg-emblem" aria-hidden="true">@Icon("heart")@Icon("check")</div>
+    </section>
+    @if (Model.HabitNotice != null && Model.ChangedHabit == null) {
+        <p class="tg-message" role="status">@Model.HabitNotice</p>
+    }
+    <details class="tg-add" open="@(Model.Habits.Count == 0)">
+        <summary>@Icon("plus") 添加共同习惯</summary>
+        <form method="post" asp-page-handler="Add" class="tg-form">
+            <label>想一起坚持的事<input name="title" required maxlength="60" placeholder="例如，饭后散步二十分钟" autocomplete="off"></label>
+            <div class="tg-fields">
+                <label>周期<select name="period"><option value="Day">每日</option><option value="Week">每周</option><option value="Month">每月</option></select></label>
+                <label>目标<input type="number" name="target" value="1" min="1" max="28" required inputmode="numeric"></label>
+                <label>开始日期<input type="date" name="start" value="@today.ToString("yyyy-MM-dd")" min="1900-01-01" max="@today.ToString("yyyy-MM-dd")" required></label>
+            </div>
+            <small>每日 1–12 次，每周 1–7 天，每月 1–28 天。两人在同一天打卡才算共同完成。开始日期可以往前选，方便补记。</small>
+            <button type="submit" class="tg-primary">一起坚持</button>
+        </form>
+    </details>
+    @if (Model.Habits.Count > 0) {
+        <section class="tg-calendar" aria-label="习惯历史">
+            <nav class="tg-row" aria-label="按月份查看">
+                @if (first > new DateOnly(1900, 1, 1)) {
+                    <a href="/habits?day=@first.AddDays(-1).ToString("yyyy-MM-dd")" aria-label="上个月">@Icon("chevron-left")</a>
+                }
+                <strong>@day.ToString("yyyy 年 M 月")</strong>
+                @if (last < today) {
+                    <a href="/habits?day=@last.AddDays(1).ToString("yyyy-MM-dd")" aria-label="下个月">@Icon("chevron-right")</a>
+                }
+                <a class="tg-right" href="/habits">今天</a>
+            </nav>
+            <div class="tg-days">
+                @foreach (var w in "一二三四五六日") { <small>@w</small> }
+                @for (int i = 0; i < ((int)first.DayOfWeek + 6) % 7; i++) { <span></span> }
+                @for (var d = first; d <= last; d = d.AddDays(1)) {
+                    var stamp = d.ToString("yyyy-MM-dd");
+                    var matches = Model.Habits.Count(h => h.At(d).Shared > 0);
+                    var any = Model.Habits.Any(h => h.Days.ContainsKey(d));
+                    var status = matches > 0 ? $"共同打卡 {matches} 项" : any ? "有一方打卡" : "尚未记录";
+                    if (d > today) { <span class="tg-future">@d.Day</span> }
+                    else {
+                        <a href="/habits?day=@stamp" data-day="@stamp" aria-label="@stamp，@status" aria-current="@(d == day ? "date" : null)"
+                           class="@(matches > 0 ? "tg-full" : any ? "tg-half" : "")@(d == today ? " tg-today" : "")"><b>@d.Day</b></a>
+                    }
+                }
+            </div>
+            <p class="tg-legend"><span>一方已记</span><span>一起打卡</span>点日期可补记</p>
+        </section>
+        <h2 class="tg-date">@day.ToString("M 月 d 日") · @(day == today ? "今天的打卡" : "打卡记录")</h2>
+    }
+    @foreach (var h in Model.Habits) {
+        var habit = h.Habit;
+        var counts = h.At(day);
+        var goal = habit.Period == HabitPeriod.Day ? "次" : "天";
+        <article class="tg-card tg-habit @(h.Paused ? "is-paused" : "")" id="habit-@habit.Id">
+            @if (Model.ChangedHabit == habit.Id && Model.HabitNotice != null) {
+                <p class="tg-message" role="status">@Model.HabitNotice</p>
+            }
+            <div class="tg-row">
+                <h2>@habit.Title</h2>
+                <span class="tg-chip">@(h.Paused ? "暂停中" : $"每{h.Unit} {habit.Target} {goal}")</span>
+            </div>
+            <div class="tg-progress">
+                <span>@h.Period <strong>@h.Completed / @habit.Target</strong> @goal</span>
+                <span>一起完成 <strong>@h.Total</strong> 次</span>
+                <span>连续 <strong>@h.Streak</strong> @h.Unit</span>
+            </div>
+            <progress value="@Math.Min(h.Completed, habit.Target)" max="@habit.Target" aria-label="@h.Period 共同进度"></progress>
+            <div class="tg-row tg-pair">
+                <span class="@(counts.Mine > 0 ? "tg-done" : "")">我 · @counts.Mine 次</span>
+                @Icon("heart")
+                <span class="@(counts.Theirs > 0 ? "tg-done" : "")">对方 · @counts.Theirs 次</span>
+            </div>
+            <form method="post" asp-page-handler="Change" class="tg-row">
+                <input type="hidden" name="id" value="@habit.Id">
+                <input type="hidden" name="version" value="@habit.Version">
+                <input type="hidden" name="day" value="@day.ToString("yyyy-MM-dd")">
+                <input type="hidden" name="expected" value="@counts.Mine">
+                @if (h.CanMark(day)) {
+                    @if (counts.Mine < h.DailyLimit) {
+                        <button name="action" value="mark" class="tg-primary">@Icon("check") @(day < today ? "补记一次" : counts.Mine == 0 ? "我打卡了" : "再记一次")</button>
+                    }
+                    @if (counts.Mine > 0) {
+                        <button name="action" value="undo">撤销一次</button>
+                    }
+                } else {
+                    <small>@(day < habit.StartedOn ? $"{habit.StartedOn:yyyy-MM-dd} 开始" : "暂停期间保留原记录")</small>
+                }
+                <button class="tg-right" name="action" value="@(h.Paused ? "resume" : "pause")">@(h.Paused ? "恢复打卡" : "一起暂停")</button>
+            </form>
+        </article>
+    }
+    <details class="tg-guide"><summary>共同完成和连续数怎么算？</summary>
+        <p>每天按两人打卡次数中较小的数字计入共同完成。每周从周一算起，每月从 1 日算起，按共同打卡的天数达标。</p>
+        <p>连续数按达标的周期计算。当前周期未结束时保留此前的连续数，完整暂停的周期跳过。暂停和恢复从今天起对两人同时生效。</p>
+    </details>
+</main>

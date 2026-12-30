@@ -1,6 +1,8 @@
 // Copyright (c) 2026 Keeleycenc.
 // Licensed under the MIT License.
 
+using OurStory.Core.Entities;
+
 namespace OurStory.Core.Models;
 
 /// <summary>
@@ -121,7 +123,12 @@ public sealed record CycleDayLog(
     CycleIntimacyOutcome IntimacyOutcome,
     int CreatedByUserId,
     string CreatedByName,
-    DateTime CreatedAt);
+    DateTime CreatedAt,
+    int Id,
+    int Revision,
+    CycleVisibility Visibility,
+    string CareRequest,
+    bool Mine);
 
 /// <summary>
 /// 一条周期记录在页面上的完整展示内容，历史时间轴与月历共用
@@ -162,7 +169,10 @@ public sealed record CycleRecordItem(
     string CreatedByName,
     string UpdatedByName,
     DateTimeOffset CreatedAt,
-    DateTimeOffset UpdatedAt);
+    DateTimeOffset UpdatedAt,
+    int CreatedByUserId,
+    CycleVisibility Visibility,
+    int Revision);
 
 /// <summary>
 /// 周期月历中的一天
@@ -245,7 +255,9 @@ public sealed record CycleCurrentStatus(
     int? CycleLength,
     string Headline,
     string Detail,
-    CycleSummaryText? Summary) {
+    CycleSummaryText? Summary,
+    CycleVisibility Visibility = CycleVisibility.Shared,
+    int Revision = 0) {
     /// <summary>
     /// 获取环形进度的完成比例，取值 0 到 1
     /// </summary>
@@ -265,7 +277,16 @@ public sealed record CycleDashboard(
     CycleCurrentStatus Current,
     CycleStatistics Statistics,
     CycleCalendarMonth Calendar,
-    PagedList<CycleRecordItem> History);
+    PagedList<CycleRecordItem> History,
+    bool ShowHomeStatus,
+    IReadOnlyList<CycleCare> Requests,
+    string SharedWith,
+    string SubjectName);
+
+/// <summary>单独投影请求和回复，接收方拿不到记录日期、症状或备注。</summary>
+public sealed record CycleCare(int Id, int Revision, bool Mine, string Request, string Reply);
+
+public sealed record CycleConsent(string Scope, bool Mine, bool Partner);
 
 /// <summary>
 /// 周期记录写入动作结果状态
@@ -331,7 +352,10 @@ public sealed record CycleRecordSubmission(
     DateOnly? EndDate,
     string Note,
     string RequestKey,
-    bool ConfirmSuspicious = false);
+    bool ConfirmSuspicious = false,
+    CycleVisibility Visibility = CycleVisibility.Shared,
+    int EditId = 0,
+    int Revision = 0);
 
 /// <summary>
 /// 在月历中补充某一天的提交内容
@@ -356,7 +380,11 @@ public sealed record CycleDaySubmission(
     bool IsIntimate = false,
     CycleIntimacyProtection IntimacyProtection = CycleIntimacyProtection.Unset,
     CycleIntimacyOutcome IntimacyOutcome = CycleIntimacyOutcome.Unset,
-    int IntimacyCount = 1);
+    int IntimacyCount = 1,
+    CycleVisibility Visibility = CycleVisibility.Shared,
+    string CareRequest = "",
+    int EditId = 0,
+    int Revision = 0);
 
 /// <summary>
 /// 表示由花信如期服务生成并交由通知服务发送的定时提醒

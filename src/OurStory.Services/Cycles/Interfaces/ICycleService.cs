@@ -9,6 +9,12 @@ namespace OurStory.Services.Cycles;
 /// 花信如期的关系内周期查询与写入服务接口
 /// </summary>
 public interface ICycleService {
+    Task<CycleConsent> GetConsentAsync(int userId, CancellationToken cancellationToken = default);
+    Task<CycleWriteResult> SetConsentAsync(int userId, string scope, bool granted, CancellationToken cancellationToken = default);
+    Task<CycleWriteResult> SetHomeAsync(int userId, bool show, CancellationToken cancellationToken = default);
+    Task<CycleWriteResult> ReplyAsync(int userId, int id, int revision, bool withdraw, string? reply, CancellationToken cancellationToken = default);
+    Task<CycleWriteResult> WithdrawAsync(int userId, bool day, int id, int revision, CancellationToken cancellationToken = default);
+
     /// <summary>
     /// 异步获取当前用户所属情侣关系下的花信如期完整页面数据
     /// </summary>
@@ -73,6 +79,8 @@ public interface ICycleService {
     /// <returns>本次结束登记的结构化写入结果</returns>
     Task<CycleWriteResult> EndAsync(
         int userId,
+        int? id = null,
+        int? revision = null,
         CancellationToken cancellationToken = default);
 
     /// <summary>
@@ -109,19 +117,6 @@ public interface ICycleService {
     /// 本方法仅计算提醒内容，发送时刻、频率与通知偏好由调用方控制。
     /// </remarks>
     Task<IReadOnlyList<CycleReminder>> GetDueRemindersAsync(
-        int userId,
-        CancellationToken cancellationToken = default);
-
-    /// <summary>
-    /// 异步整理最新一次周期的事实上下文，供后台试写模型小结
-    /// </summary>
-    /// <param name="userId">当前操作用户标识，用于校验情侣关系及数据访问权限</param>
-    /// <param name="cancellationToken">取消操作令牌</param>
-    /// <returns>最新一次周期的上下文；无权限或尚无记录时为 <see langword="null"/></returns>
-    /// <remarks>
-    /// 与页面、后台补写共用同一份投影逻辑，因此试写看到的事实与正式生成时完全一致。
-    /// </remarks>
-    Task<CycleNarrativeContext?> LatestNarrativeAsync(
         int userId,
         CancellationToken cancellationToken = default);
 

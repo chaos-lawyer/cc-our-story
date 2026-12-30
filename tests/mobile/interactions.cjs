@@ -119,6 +119,17 @@ async function admin(page) {
   for (const allowed of [true, false]) {
     await tap(page, '.site-privacy button');
     await Promise.all([page.waitForEvent('load'), tap(page, '.admin-dialog-actions [data-dialog-ok]')]);
+    if (allowed) {
+      await visible(page, '.site-privacy button:disabled');
+      await guest.goto('/');
+      assert.equal(new URL(guest.url()).pathname, '/login');
+      const partner = await login(page.context().browser(), 'girl');
+      await partner.goto('/admin/settings');
+      await tap(partner, '.site-privacy button');
+      await Promise.all([partner.waitForEvent('load'), tap(partner, '.admin-dialog-actions [data-dialog-ok]')]);
+      await partner.context().close();
+      await page.reload();
+    }
     await guest.goto('/');
     assert.equal(new URL(guest.url()).pathname, allowed ? '/' : '/login');
     if (allowed) {
@@ -195,6 +206,8 @@ async function cycles(page) {
 async function affinity(page) {
   await page.goto('/affinity');
   await visible(page, '[data-answer-form]');
+  assert.ok(await page.locator('#daily-question').evaluate(el => el.getBoundingClientRect().top < innerHeight));
+  assert.equal(await page.locator('.affinity-stats').isVisible(), false);
   const choice = await page.locator('.answer-option').count();
   if (choice) await tap(page, '.answer-option');
   else await page.fill('textarea[name=textAnswer]', '测试答案');
@@ -215,8 +228,13 @@ async function affinity(page) {
 async function shop(buyer, seller) {
   await seller.goto('/admin/shop/publish');
   await seller.fill('#Input_Title', '测试心愿');
+  assert.equal(await seller.isChecked('[name="Input.IsPrivate"][value="true"]'), true);
+  assert.equal(await seller.isChecked('[name="Input.Gift"][value="false"]'), true);
   for (const [field, value] of [['Price', '5'], ['ListingDays', '2'], ['ValidDays', '15']]) {
     await seller.fill('#Input_' + field, value);
+    const slider = seller.locator('#Input_' + field);
+    assert.match(await slider.getAttribute('aria-label'), /兑换价格|上架期限|使用期限/);
+    assert.equal(await slider.getAttribute('aria-valuetext'), value + (field === 'Price' ? ' 心意' : ' 天'));
   }
   await tap(seller, '[data-shop-form] button[type=submit]');
   await tap(seller, '.admin-dialog-actions [data-dialog-ok]');
@@ -251,6 +269,7 @@ async function shop(buyer, seller) {
   await Promise.all([seller.waitForEvent('load'), tap(seller, '[data-dialog-ok]')]);
   await buyer.reload();
   await visible(buyer, '.shop-status.is-used');
+  await visible(buyer, '.wish-date a[href*="wishId"]');
   assert.equal(Number(await buyer.innerText('.shop-balance strong')), before - 5);
 }
 

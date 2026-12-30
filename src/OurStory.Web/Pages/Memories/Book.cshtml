@@ -1,0 +1,50 @@
+@page "/memories/book"
+@model OurStory.Web.Pages.Memories.BookModel
+@{
+    ViewData["ActiveNav"] = "memories";
+    ViewData["Bundle"] = "memories";
+    ViewData["Title"] = $"{Model.Year} 年 · 我们的纪念册";
+}
+<main id="main" class="memory-page mem-book">
+    <nav class="mem-tools" aria-label="年度纪念册">
+        <a class="mem-link" href="/memories/year?year=@Model.Year">@Icon("arrow-left")年度回顾</a>
+        <button class="mem-action" type="button" data-print-book hidden>打印或另存为 PDF</button>
+    </nav>
+    <header class="mem-intro">
+        <p>OUR YEAR</p>
+        <h1>@Model.Year 年，我们的纪念册</h1>
+        <p class="mem-book-tip">这份纪念册只在小窝里给你们两个人看。打印包含日记正文和扉页，请保管好导出的文件。</p>
+    </header>
+    <partial name="_YearFront" model="@((Model.Front, Model.Site))" />
+    @if (Model.Readings.Count == 0)
+    {
+        <p class="mem-empty">这一年还没有已发布的日记。<a class="mem-link" href="/admin/moments/edit?from=memories">写下一个瞬间</a></p>
+    }
+    @foreach (var day in Model.Readings.GroupBy(s => s.Story.Date))
+    {
+        <section class="mem-chapter">
+            <h2>@day.Key.ToString("M 月 d 日")</h2>
+            @foreach (var pair in day.GroupBy(s => s.PairedWith is { } id && day.Any(d => d.Story.Id == id && d.PairedWith == s.Story.Id)
+                ? Math.Min(id, s.Story.Id) : s.Story.Id))
+            {
+                <div class="mem-reading">
+                    @foreach (var entry in pair)
+                    {
+                        <article>
+                            <small>@Model.Site.RoleName(entry.Story.Author)@(pair.Count() == 2 ? " · 同一天的两个视角" : "")</small>
+                            <h3><a href="@entry.Story.Url">@entry.Story.Title</a></h3>
+                            @if (entry.Body.Length > 0)
+                            {
+                                <p>@entry.Body</p>
+                            }
+                            else
+                            {
+                                <a class="mem-link" href="@entry.Story.Url">打开原日记看照片 @Icon("arrow-right")</a>
+                            }
+                        </article>
+                    }
+                </div>
+            }
+        </section>
+    }
+</main>

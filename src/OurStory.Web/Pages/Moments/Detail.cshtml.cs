@@ -22,7 +22,8 @@ public class DetailModel(
     ICommentService comments,
     ArticleMedia articleMedia,
     MomentUnlockStore unlockStore,
-    VisitorIdentityAccessor visitors) : PageModel {
+    VisitorIdentityAccessor visitors, StoryShelf shelf) : PageModel {
+    public List<ShelfLink> Links { get; private set; } = [];
     private const string CommentErrorKey = "CommentError";
 
     /// <summary>
@@ -55,9 +56,24 @@ public class DetailModel(
         }
 
         Detail = detail;
+        if (!detail.IsDraft && User.UserId() is int me)
+            Links = await shelf.ByDiaryAsync(me, detail.Id, cancellationToken);
         Story = await articleMedia.RenderAsync(detail.ContentHtml, $"moment-{detail.Slug}", cancellationToken);
-        Comments = await BuildCommentsAsync(detail, replyTo, TempData[CommentErrorKey] as string, cancellationToken);
+        if (!detail.IsDraft) {
+            Comments = await BuildCommentsAsync(detail, replyTo, TempData[CommentErrorKey] as string, cancellationToken);
+        }
         return Page();
+    }
+
+    public async Task<IActionResult> OnPostPairAsync(string slug, int otherId, bool unlink, CancellationToken ct) {
+        if (!User.IsOwner() || User.UserId() is not { } userId) return Unauthorized();
+        var detail = await LoadAsync(slug, ct);
+        if (detail is null || detail.IsDraft) return NotFound();
+        var saved = await moments.PairAsync(detail.Id, otherId, userId, unlink, ct);
+        TempData["PairNote"] = saved
+            ? (unlink ? "已解除配对，两篇日记都还在。" : "这两篇日记已配成一对。")
+            : "配对情况有变化，请重新选择。";
+        return RedirectToPage("./Detail", null, new { slug }, "day-stories");
     }
 
     /// <summary>

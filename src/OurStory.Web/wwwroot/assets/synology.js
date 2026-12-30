@@ -28,42 +28,6 @@
     ? '请求失败，请检查网络或重新登录本站。' : error.message;
   const report = (node, error) => { node.textContent = messageFor(error); };
 
-  // 只有手动上传才查询目的相册。个人图库始终可选，不依赖相册列表。
-  const albumField = document.querySelector('[data-upload-album]');
-  let albumRequest;
-  const loadAlbums = async (offset = 0) => {
-    const select = albumField.querySelector('select');
-    const next = albumField.querySelector('button');
-    const hint = albumField.querySelector('small');
-    if (!offset) select.length = 1;
-    albumRequest?.abort();
-    albumRequest = new AbortController();
-    const signal = albumRequest.signal;
-    next.hidden = true;
-    hint.textContent = '正在查找未共享的自建相册…';
-    try {
-      const page = await request('UploadAlbums', { offset }, null, signal);
-      if (signal.aborted) return;
-      for (const item of page.items) select.add(new Option(item.name, item.id));
-      hint.textContent = select.length > 1 || page.hasMore ? '' : '没有可用的未共享自建相册。';
-      next.hidden = !page.hasMore;
-      next.textContent = '加载更多相册';
-      next.onclick = () => loadAlbums(page.nextOffset);
-    } catch (error) {
-      if (signal.aborted) return;
-      report(hint, error);
-      next.hidden = false;
-      next.textContent = '重新读取相册';
-      next.onclick = () => loadAlbums(offset);
-    }
-  };
-
-  const sync = document.querySelector('[data-avatar-sync]');
-  sync?.addEventListener('change', () => {
-    document.querySelector('[data-sync-options]').hidden = !sync.checked;
-    if (sync.checked) loadAlbums();
-  });
-
   const accountPanel = document.getElementById('synology');
   if (accountPanel) {
     const status = accountPanel.querySelector('[data-account-status]');
@@ -95,7 +59,8 @@
         forgetToken = data.forgetToken;
         forget.hidden = !data.account || !forgetToken;
         impact.hidden = !data.account;
-        impact.textContent = '此绑定关联 ' + data.photoCount + ' 张照片，涉及 ' + data.momentCount + ' 篇日记。';
+        impact.textContent = '此绑定关联 ' + data.photoCount + ' 张照片，涉及 ' + data.momentCount + ' 篇日记。'
+          + (data.videoCount ? '另有 ' + data.videoCount + ' 个故事集短视频引用。' : '');
         forget.dataset.confirm = impact.textContent + prompt;
         account.value = data.account || '';
         account.readOnly = !!data.account;
@@ -162,7 +127,13 @@
   const controls = upload?.querySelector('[data-transfer-controls]');
   const pause = controls?.querySelector('[data-transfer-pause]');
   const stop = controls?.querySelector('[data-transfer-stop]');
-  const targetAlbum = upload?.querySelector('select');
+  const albumField = document.querySelector('[data-upload-album]');
+  const targetAlbum = albumField.querySelector('select');
+  const albumMore = albumField.querySelector('[data-album-more]');
+  const albumRefresh = albumField.querySelector('[data-album-refresh]');
+  const albumSave = albumField.querySelector('[data-album-save]');
+  const albumHint = albumField.querySelector('small');
+  let albumRequest, defaultAlbum, albumBusy = false;
   const count = dialog.querySelector('[data-selection-count]');
   const limit = editor ? 30 : 1;
   const selected = new Map();
@@ -286,11 +257,12 @@
       const available = limit - selected.size;
       const valid = pending.length > 0 && pending.length <= available;
       const size = pending.reduce((sum, job) => sum + job.file.size, 0) / 1048576;
-      const destination = targetAlbum.selectedOptions[0]?.textContent || '个人图库';
+      const destination = targetAlbum.selectedOptions[0]?.textContent || '请选择目标相册';
       upload.querySelector('[data-upload-target]').textContent = !pending.length ? ''
         : account + ' · ' + destination + ' · ' + pending.length + ' 张，共 ' + size.toFixed(2) + ' MB';
       upload.querySelector('.synology-file span').textContent = pending.length ? '继续添加本地照片' : '选择本地照片';
-      confirmUpload.disabled = !verified || uploading || !valid || !!waiting().length;
+      confirmUpload.disabled = !verified || uploading || !valid || !!waiting().length ||
+        albumBusy || !albumRequest || targetAlbum.selectedIndex < 0;
       confirmUpload.querySelector('span').textContent = pending.length
         ? '确认上传 ' + pending.length + ' 张原图' : '确认上传原图';
       if (pending.length > available) uploadStatus.textContent = '还能选择 ' + available + ' 张，请先减少待传或已选照片。';
@@ -301,7 +273,6 @@
     }
     publishProgress();
   }
-  targetAlbum?.addEventListener('change', refresh);
 
   const deselect = id => {
     selected.delete(id);
@@ -570,6 +541,8 @@
   const resetSelection = () => {
     albumRequest?.abort();
     albumRequest = null;
+    defaultAlbum = undefined;
+    albumBusy = false;
     sources.clear();
     albumPositions.clear();
     if (upload) {
@@ -577,6 +550,9 @@
       queue.replaceChildren();
       uploadStatus.textContent = '';
       targetAlbum.length = 1;
+      targetAlbum.selectedIndex = 0;
+      albumHint.textContent = '';
+      albumMore.hidden = albumSave.hidden = true;
       jobs.length = 0;
     }
     selected.clear();
@@ -613,7 +589,7 @@
     viewKey = null;
     if (!editor) resetSelection();
     if (editor && (selected.size || remaining().length)) {
-      composer.querySelector('[data-markdown-status]').textContent = '还有照片未处理。重新打开可继续，未插入部分仅保留在本页。';
+      composer.querySelector('[data-markdown-status]').textContent = '还有照片未处理。未插入的选择仅留在本页，已上传的原图留在群晖个人空间。';
     }
   };
   dialog.querySelector('[data-picker-close]').addEventListener('click', close);
@@ -643,6 +619,106 @@
     body.append('__RequestVerificationToken', editor.form.elements.namedItem('__RequestVerificationToken').value);
     return body;
   };
+
+  // 日记默认只负责预选，每次提交的仍是用户在本批确认的实际目的地。头像始终单独选择。
+  const albumSelection = () => {
+    if (albumSave) {
+      albumSave.hidden = defaultAlbum === undefined || targetAlbum.selectedIndex < 0 || targetAlbum.value === defaultAlbum;
+      albumSave.textContent = targetAlbum.value ? '设为日记默认' : '清除日记默认';
+    }
+    if (targetAlbum.selectedIndex < 0) {
+      albumHint.textContent = '原相册已不可用，请重新选择目标相册或仅存入个人图库。';
+    } else if (defaultAlbum && targetAlbum.value === defaultAlbum) {
+      albumHint.textContent = '已设为我的日记默认相册，所有设备生效。';
+    } else {
+      albumHint.textContent = '只列出自己未共享的手动相册。在群晖新建后可点「刷新相册」。';
+    }
+    if (upload) refresh();
+  };
+  const setAlbumBusy = busy => {
+    albumBusy = busy;
+    for (const node of albumField.querySelectorAll('button, select')) node.disabled = busy;
+    if (upload) refresh();
+  };
+  const loadAlbums = async (offset = 0, previous) => {
+    albumRequest?.abort();
+    albumRequest = new AbortController();
+    const signal = albumRequest.signal;
+    setAlbumBusy(true);
+    albumMore.hidden = true;
+    albumHint.textContent = '正在查找未共享的手动相册…';
+    if (!offset) {
+      targetAlbum.length = 1;
+      defaultAlbum = undefined;
+      if (albumSave) albumSave.hidden = true;
+    }
+    try {
+      const page = await request('UploadAlbums', { offset, diary: !!upload }, null, signal);
+      if (signal.aborted) return;
+      if (upload && page.scope !== scope) throw new Error('群晖绑定已变更，请重新打开选图窗口。');
+      // 默认相册可能被提前放到第一页，后续分页按编号去重。
+      const selection = targetAlbum.selectedIndex;
+      const seen = new Set([...targetAlbum.options].map(option => option.value));
+      for (const item of page.items) {
+        const id = String(item.id);
+        if (seen.has(id)) continue;
+        seen.add(id);
+        targetAlbum.add(new Option(item.name, id));
+      }
+      if (!offset) {
+        defaultAlbum = String(page.defaultAlbumId ?? '');
+        targetAlbum.value = previous ?? defaultAlbum;
+      } else {
+        // 追加选项时浏览器会自动选中首项。失效后仍须用户主动重选。
+        targetAlbum.selectedIndex = selection;
+      }
+      albumMore.hidden = !page.hasMore;
+      albumMore.textContent = '加载更多相册';
+      albumMore.onclick = () => loadAlbums(page.nextOffset);
+      albumSelection();
+    } catch (error) {
+      if (signal.aborted) return;
+      if (!offset && (upload || previous)) targetAlbum.selectedIndex = -1;
+      albumHint.textContent = messageFor(error) + (offset ? '' : ' 可刷新相册或手动选择仅存入个人图库。');
+      if (offset) {
+        albumMore.hidden = false;
+        albumMore.textContent = '重新加载本页';
+        albumMore.onclick = () => loadAlbums(offset);
+      }
+    } finally {
+      if (!signal.aborted) setAlbumBusy(false);
+    }
+  };
+  targetAlbum.addEventListener('change', albumSelection);
+  albumRefresh.addEventListener('click', () => {
+    const previous = targetAlbum.selectedIndex < 0 || targetAlbum.value === defaultAlbum ? undefined : targetAlbum.value;
+    loadAlbums(0, previous);
+  });
+  albumSave?.addEventListener('click', async () => {
+    if (!verified || albumBusy || targetAlbum.selectedIndex < 0) return;
+    const body = postBody();
+    body.set('scope', scope);
+    body.set('albumId', targetAlbum.value);
+    const signal = albumRequest.signal;
+    setAlbumBusy(true);
+    albumHint.textContent = '正在保存日记默认设置…';
+    try {
+      const result = await request('DefaultAlbum', {}, body, signal);
+      if (signal.aborted) return;
+      defaultAlbum = String(result.defaultAlbumId ?? '');
+      albumSelection();
+      if (!defaultAlbum) albumHint.textContent = '已清除默认相册，日记原图默认仅存入个人图库。';
+    } catch (error) {
+      if (!signal.aborted) report(albumHint, error);
+    } finally {
+      if (!signal.aborted) setAlbumBusy(false);
+    }
+  });
+  const sync = document.querySelector('[data-avatar-sync]');
+  sync?.addEventListener('change', () => {
+    document.querySelector('[data-sync-options]').hidden = !sync.checked;
+    if (sync.checked) loadAlbums();
+  });
 
   // 进度只表示原图到了本站，必须等群晖回执才能标为入库。
   const sendOriginal = job => new Promise((resolve, reject) => {
@@ -682,6 +758,7 @@
       job.file = null;
       job.note.textContent = message || (duplicate ? '群晖已有此照片，已跳过。'
         : partial ? '原图已上传，未确认加入相册。' : '原图已上传。');
+      if (editor && !duplicate) job.note.textContent += ' 已传到我的群晖个人空间。插入日记并发布后，对方才能在这里看到。';
       sources.clear();
       if (item) {
         job.item = item;

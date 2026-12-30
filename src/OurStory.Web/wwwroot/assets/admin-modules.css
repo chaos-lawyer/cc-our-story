@@ -64,3 +64,16 @@
         position: sticky; bottom: env(safe-area-inset-bottom, 0px); z-index: 5; box-shadow: var(--shadow-sm)
     }
 }
+
+.guest-preview { max-width:100%; line-height:1.65; margin:14px 0; overflow-wrap:anywhere }
+.guest-preview[open] { max-height:55vh; overflow:auto; overscroll-behavior:contain }
+.guest-preview summary { cursor:pointer; min-height:44px; padding-block:10px; font-weight:600 }
+.guest-preview div { display:flex; align-items:center; padding-block:10px; gap:12px; border-bottom:1px solid var(--line) }
+.guest-preview img { object-fit:cover; border-radius:12px }
+.guest-preview small { display:block; font-size:14px }
+
+[data-shop-form] .gift-choices { margin: 8px 0 16px; padding: 6px 12px; border-radius: 15px; background: var(--surface-muted) }
+[data-shop-form] .gift-choices > div { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,146px),1fr)); gap: 8px; margin-bottom: 10px }
+[data-shop-form] .gift-choices :is(summary,a) { cursor: pointer; display: flex; align-items: center; gap: 6px; min-height: 44px; font-size: 14px; color: var(--ink) }
+[data-shop-form] .gift-choices a { background: var(--surface); padding-inline: 10px; border-radius: 12px }
+[data-shop-form] .gift-choices :is(a[aria-current],a:hover) { background: var(--pink-soft); color: var(--pink-dark) }

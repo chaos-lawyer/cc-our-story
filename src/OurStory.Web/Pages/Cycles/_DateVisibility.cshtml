@@ -1,0 +1,12 @@
+@model (string SharedWith, CycleVisibility Visibility)
+<label class="cycle-field is-wide cycle-visibility">
+    <span>日期和备注</span>
+    <span class="cycle-select">
+        <select name="visibility" required>
+            <option value="Private" selected="@(Model.Visibility == CycleVisibility.Private)">仅自己可见</option>
+            <option value="Shared" selected="@(Model.Visibility == CycleVisibility.Shared)">@(Model.SharedWith)可见</option>
+        </select>
+        @Icon("chevron-down")
+    </span>
+    <small>每日补充和照顾请求可以另选可见范围。</small>
+</label>

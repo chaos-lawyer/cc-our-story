@@ -103,7 +103,7 @@
                 </span>
             </label>
             <div data-sync-options hidden>
-                <partial name="_SynologyUploadAlbum" />
+                <partial name="_SynologyUploadAlbum" model="@(false)" />
             </div>
         }
         <p data-crop-status role="status">保存后，圆形区域里的内容将作为站内头像。</p>
@@ -176,15 +176,15 @@
             <button class="btn" type="submit">@Icon("link")<span data-bind-label>绑定账号</span></button>
         </form>
         <form method="post" asp-page="/SynologyApi" asp-page-handler="Unbind" class="form-actions" data-synology-unbind hidden
-              data-confirm-title="暂停群晖访问？" data-confirm="你和对方都将暂时看不到此账号的日记照片。照片引用会保留，使用同一群晖账号重新登录即可恢复。" data-confirm-ok="暂停访问">
-            <p>暂停后照片引用仍保留，重新登录同一个群晖账号即可恢复。</p>
+              data-confirm-title="暂停群晖访问？" data-confirm="你和对方都将暂时看不到此账号的日记照片和故事集短视频。引用会保留，使用同一群晖账号重新登录即可恢复。" data-confirm-ok="暂停访问">
+            <p>暂停后照片和短视频引用仍保留，重新登录同一个群晖账号即可恢复。</p>
             <button class="btn btn-ghost" type="submit">暂停访问</button>
         </form>
         <form method="post" asp-page="/SynologyApi" asp-page-handler="Forget" class="form-actions" data-synology-forget hidden
-              data-confirm-title="彻底删除群晖绑定？" data-confirm="日记和草稿中的照片引用将永久失效，重新绑定后需要重新选择照片。群晖原图和共享设置不会改变。临时停用请选择暂停访问。" data-confirm-ok="永久删除绑定">
+              data-confirm-title="彻底删除群晖绑定？" data-confirm="日记、草稿中的照片和故事集短视频引用将永久失效，重新绑定后需要重新选择。群晖原件和共享设置不会改变。临时停用请选择暂停访问。" data-confirm-ok="永久删除绑定">
             <details>
                 <summary>永久删除绑定</summary>
-                <p>日记和草稿中的旧引用会永久失效。再次绑定后，需要重新选择相关照片。群晖原图仍会保留。</p>
+                <p>日记、草稿和故事集中的旧引用会永久失效。再次绑定后，需要重新选择相关照片和短视频。群晖原件仍会保留。</p>
                 <button class="btn btn-danger" type="submit">彻底删除绑定</button>
             </details>
         </form>

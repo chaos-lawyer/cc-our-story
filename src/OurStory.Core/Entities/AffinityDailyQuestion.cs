@@ -7,6 +7,12 @@ namespace OurStory.Core.Entities;
 /// 获取某一天采用的题目。题干与选项均为快照
 /// </summary>
 public class AffinityDailyQuestion {
+    /// <summary>指定日期的话题与每日一题独立。</summary>
+    public bool IsInvitation { get; set; }
+
+    /// <summary>双方都没答过且已主动跳过的快照不能再作答。</summary>
+    public bool IsDeferred { get; set; }
+
     /// <summary>
     /// 获取或设置题目记录唯一标识
     /// </summary>

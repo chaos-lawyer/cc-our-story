@@ -32,8 +32,15 @@ public class MomentConfiguration : IEntityTypeConfiguration<Moment> {
         _ = builder.Property(moment => moment.Summary).HasMaxLength(400);
         _ = builder.Property(moment => moment.CoverUrl).HasMaxLength(500).IsConcurrencyToken();
         _ = builder.Property(moment => moment.Mood).HasMaxLength(32);
+        _ = builder.Property(moment => moment.Weather).HasMaxLength(16);
+        _ = builder.Property(moment => moment.Tags).HasMaxLength(256);
         _ = builder.Property(moment => moment.Location).HasMaxLength(120);
         _ = builder.Property(moment => moment.Password).HasMaxLength(128);
+
+        // 配对独立于正文版本，不让另一人的配对动作打断正在写作的作者。
+        _ = builder.Property(m => m.PairedMomentId).IsConcurrencyToken();
+        _ = builder.HasOne<Moment>().WithMany().HasForeignKey(m => m.PairedMomentId).OnDelete(DeleteBehavior.SetNull);
+        _ = builder.HasIndex(m => m.PairedMomentId).IsUnique();
 
         _ = builder.HasIndex(moment => moment.Slug).IsUnique();
 

@@ -15,6 +15,7 @@
     var circumference = 2 * Math.PI * radius;
     var dash = circumference * (1 - current.Progress);
 
+    string Audience(CycleVisibility value) => value == CycleVisibility.Private ? "仅自己可见" : dashboard.SharedWith + "可见";
     string Stamp(DateOnly date) => date.ToString("yyyy-MM-dd");
     string Short(DateOnly date) => date.ToString("M 月 d 日");
 }
@@ -23,7 +24,7 @@
     <header class="page-heading cycle-heading">
         <p>FLOWER LETTER</p>
         <h1>花信如期</h1>
-        <span>花信有时，关心有迹，记录每一次如期而至。</span>
+        <span>@(dashboard.SubjectName)的周期 · 每条记录都可以自己选谁能看</span>
 
         <div class="cycle-heading-tags">
             <span class="cycle-phase phase-@current.Phase.ToString().ToLowerInvariant()">@current.Phase.Name()</span>
@@ -66,6 +67,14 @@
             }
             <button class="cycle-action" type="button" data-cycle-open="create-record">@Icon("calendar-heart")补记一次</button>
         </div>
+        <div class="cycle-privacy">
+            <form method="post" asp-page-handler="Home">
+                <button type="submit" name="show" value="@(dashboard.ShowHomeStatus ? "false" : "true")">
+                    @(dashboard.ShowHomeStatus ? "收起我的首页状态" : "在首页常用里显示状态")
+                </button>
+            </form>
+            <a href="/admin/cycles#cycle-consent">模型与我的同意</a>
+        </div>
     </header>
 
     <div class="cycle-shell">
@@ -83,12 +92,13 @@
                 <span>@Icon("circle-alert")</span>
                 <div>
                     <h2 id="cycle-warning-title">请确认这次登记</h2>
-                    <p>@Model.Warning 请双方核对日期；确认无误后仍可继续保存。</p>
+                    <p>@Model.Warning 请核对日期。保存后@(Audience(Model.PendingRecord!.Visibility))。</p>
                     <div class="cycle-warning-actions">
                         @if (Model.PendingAction == "start")
                         {
                             <form method="post" asp-page-handler="Start">
                                 <input type="hidden" name="requestKey" value="@Model.PendingRequestKey">
+                                <input type="hidden" name="visibility" value="@(Model.PendingRecord!.Visibility)">
                                 <input type="hidden" name="confirmSuspicious" value="true">
                                 <button class="cycle-action is-primary" type="submit">确认今天开始</button>
                             </form>
@@ -102,6 +112,9 @@
                                     <input type="hidden" name="endDate" value="@Stamp(pendingEnd)">
                                 }
                                 <input type="hidden" name="note" value="@pending.Note">
+                                <input type="hidden" name="visibility" value="@pending.Visibility">
+                                <input type="hidden" name="editId" value="@pending.EditId">
+                                <input type="hidden" name="revision" value="@pending.Revision">
                                 <input type="hidden" name="requestKey" value="@pending.RequestKey">
                                 <input type="hidden" name="confirmSuspicious" value="true">
                                 <button class="cycle-action is-primary" type="submit">确认并保存</button>
@@ -110,6 +123,59 @@
                         <a class="cycle-action" href="/cycles">返回核对</a>
                     </div>
                 </div>
+            </section>
+        }
+
+        @if (dashboard.Requests.Count > 0)
+        {
+            <section class="cycle-care" id="care" aria-label="最近的照顾请求">
+                <h2>想让你知道</h2>
+                @foreach (var care in dashboard.Requests)
+                {
+                    <article>
+                        <div>
+                            <small>@(care.Mine ? "我想要的照顾" : "对方想要的照顾")</small>
+                            <p>@care.Request</p>
+                            @if (care.Reply.Length > 0)
+                            {
+                                <strong>@(care.Mine ? "对方说" : "我说")「@care.Reply」</strong>
+                            }
+                        </div>
+                        @if (!care.Mine)
+                        {
+                            @if (care.Reply.Length > 0)
+                            {
+                                <form method="post" asp-page-handler="Reply">
+                                    <input type="hidden" name="id" value="@care.Id">
+                                    <input type="hidden" name="revision" value="@care.Revision">
+                                    <button type="submit" class="cycle-action" name="withdraw" value="true">收回回应</button>
+                                </form>
+                            }
+                            else
+                            {
+                                <div class="cycle-care-response">
+                                    <form method="post" asp-page-handler="Reply" class="cycle-care-choices">
+                                        <input type="hidden" name="id" value="@care.Id">
+                                        <input type="hidden" name="revision" value="@care.Revision">
+                                        @foreach (var reply in new[] { "我在", "回来抱抱你", "好，今晚我来", "想听你慢慢说" })
+                                        {
+                                            <button type="submit" class="cycle-action" name="reply" value="@reply">@reply</button>
+                                        }
+                                    </form>
+                                    <details>
+                                        <summary>自己写一句</summary>
+                                        <form method="post" asp-page-handler="Reply" autocomplete="off">
+                                            <input type="hidden" name="id" value="@care.Id">
+                                            <input type="hidden" name="revision" value="@care.Revision">
+                                            <label class="cycle-field">想对你说<textarea name="reply" required maxlength="120" rows="3"></textarea></label>
+                                            <button type="submit" class="cycle-action is-primary">送出回应</button>
+                                        </form>
+                                    </details>
+                                </div>
+                            }
+                        }
+                    </article>
+                }
             </section>
         }
 
@@ -185,7 +251,7 @@
                 <span>@Icon("calendar-heart")下次参考</span>
                 <strong>@(predicted?.ExpectedStart.ToString("M月d日") ?? "—")</strong>
                 <p>@(predicted is null
-                        ? "继续共同记录后即可生成"
+                        ? "继续记录后即可生成"
                         : predicted.WindowDays <= 1
                             ? $"规律稳定，参考窗口为 {predicted.WindowDays} 天"
                             : $"窗口 {predicted.WindowDays} 天 · 可信度 {predicted.Confidence}%")</p>
@@ -195,12 +261,13 @@
                 <strong>@(predicted?.Ovulation?.ToString("M月d日") ?? "—")</strong>
                 <p>@(predicted?.FertileStart is { } fertileStart && predicted.FertileEnd is { } fertileEnd
                         ? $"易孕期 {Short(fertileStart)} – {Short(fertileEnd)}"
-                        : "积累更多共同记录后可推算")</p>
+                        : "积累更多记录后可推算")</p>
             </article>
         </section>
 
-        <section class="cycle-calendar calendar-shell"
+        <section id="calendar" class="cycle-calendar calendar-shell"
                  data-cycle-calendar
+                 data-shared-with="@dashboard.SharedWith"
                  data-today="@Stamp(today)"
                  data-calendar-url="@Url.Page(null, "Calendar")"
                  data-month="@dashboard.Calendar.Month"
@@ -293,6 +360,12 @@
 
                 <form method="post" asp-page-handler="Day" autocomplete="off" class="cycle-form cycle-day-editor-form">
                     <input type="hidden" name="date" data-day-date value="">
+                    <input type="hidden" name="editId" value="0">
+                    <input type="hidden" name="revision" value="0">
+                    <label class="cycle-field is-wide" data-correction-date hidden>
+                        <span>更正记录日期</span>
+                        <input type="date" min="1900-01-01" max="@Stamp(today)" disabled>
+                    </label>
 
                     <section class="cycle-log-module is-wide is-period" data-log-module aria-labelledby="day-editor-period-title">
                         <header class="cycle-log-module-head">
@@ -301,7 +374,7 @@
                                 <small>经量、不适程度与身体状况</small>
                             </div>
                             <label class="cycle-module-toggle">
-                                <input type="checkbox" data-module-toggle aria-controls="day-editor-period" aria-expanded="false">
+                                <input type="checkbox" data-module-toggle aria-labelledby="day-editor-period-title" aria-controls="day-editor-period" aria-expanded="false">
                                 <span aria-hidden="true"><i></i></span><em>填写</em>
                             </label>
                         </header>
@@ -366,7 +439,7 @@
                                 <small>记录当天心情或写下一段描述</small>
                             </div>
                             <label class="cycle-module-toggle">
-                                <input type="checkbox" data-module-toggle aria-controls="day-editor-daily" aria-expanded="false">
+                                <input type="checkbox" data-module-toggle aria-labelledby="day-editor-daily-title" aria-controls="day-editor-daily" aria-expanded="false">
                                 <span aria-hidden="true"><i></i></span><em>填写</em>
                             </label>
                         </header>
@@ -395,10 +468,10 @@
                         <header class="cycle-log-module-head">
                             <div>
                                 <h4 id="day-editor-intimacy-title">亲密记录</h4>
-                                <small>单独保存亲密互动与安全信息</small>
+                                <small>选择分享详情时，对方也会看到这些信息</small>
                             </div>
                             <label class="cycle-module-toggle is-heart">
-                                <input type="checkbox" name="isIntimate" value="true" data-module-toggle aria-controls="day-editor-intimacy" aria-expanded="false">
+                                <input type="checkbox" name="isIntimate" value="true" data-module-toggle aria-labelledby="day-editor-intimacy-title" aria-controls="day-editor-intimacy" aria-expanded="false">
                                 <span aria-hidden="true"><i></i></span><em>@Icon("heart")记录</em>
                             </label>
                         </header>
@@ -439,6 +512,22 @@
                         </div>
                     </section>
 
+                    <label class="cycle-field is-wide cycle-care-input">
+                        <span>今天想要的照顾 <small>选填</small></span>
+                        <textarea name="careRequest" maxlength="120" rows="2" placeholder="今晚的碗可以交给你吗？"></textarea>
+                    </label>
+                    <label class="cycle-field is-wide cycle-visibility">
+                        <span>这条补充谁能看</span>
+                        <span class="cycle-select">
+                            <select name="visibility" required>
+                                <option value="1" selected>仅自己</option>
+                                <option value="2">只分享需要的照顾</option>
+                                <option value="0">分享详情</option>
+                            </select>
+                            @Icon("chevron-down")
+                        </span>
+                        <small data-audience aria-live="polite">仅自己可见，照顾请求也不会发给对方。</small>
+                    </label>
                     <div class="is-wide cycle-day-feedback" role="status" data-day-status></div>
                     <div class="cycle-day-editor-actions is-wide">
                         <button class="cycle-action" type="button" data-day-editor-cancel>取消</button>
@@ -446,6 +535,11 @@
                     </div>
                 </form>
             </section>
+            <form method="post" asp-page-handler="Withdraw" data-withdraw-day hidden>
+                <input type="hidden" name="day" value="true">
+                <input type="hidden" name="id">
+                <input type="hidden" name="revision">
+            </form>
         </section>
 
         <aside class="cycle-disclaimer">
@@ -469,7 +563,7 @@
                 <div class="cycle-history-empty">
                     @Icon("calendar-heart")
                     <strong>等待第一封花信</strong>
-                    <span>可以从今天开始，也可以一起补记一段过往记录。</span>
+                    <span>可以从今天开始，也可以补记一段过往记录。</span>
                 </div>
             }
             else
@@ -524,13 +618,43 @@
 
                                 <footer>
                                     <small>
-                                        @item.CreatedByName 记录
+                                        记录人 @(item.CreatedByName)@(item.CreatedByUserId == User.UserId() ? "（我）" : "") · @Audience(item.Visibility)
                                         @if (item.Summary.FromModel)
                                         {
                                             <text> · 小结由模型生成</text>
                                         }
                                     </small>
                                 </footer>
+                                @if (item.CreatedByUserId == User.UserId())
+                                {
+                                    <details class="cycle-correction">
+                                        <summary>更正或撤回</summary>
+                                        <form method="post" asp-page-handler="Create" class="cycle-form">
+                                            <input type="hidden" name="editId" value="@item.Id">
+                                            <input type="hidden" name="revision" value="@item.Revision">
+                                            <input type="hidden" name="requestKey" value="@Guid.NewGuid()">
+                                            <label class="cycle-field">开始日期
+                                                <input type="date" name="startDate" value="@Stamp(item.StartDate)" min="1900-01-01" max="@Stamp(today)" required>
+                                            </label>
+                                            <label class="cycle-field">结束日期（可留空）
+                                                <input type="date" name="endDate" value="@(item.EndDate is { } endDate ? Stamp(endDate) : "")" max="@Stamp(today)">
+                                            </label>
+                                            <label class="cycle-field is-wide">备注<textarea name="note" rows="2" maxlength="500">@item.Note</textarea></label>
+                                            <partial name="_DateVisibility" model="@((dashboard.SharedWith, item.Visibility))" />
+                                            <button type="submit" class="cycle-action is-primary is-wide">保存更正</button>
+                                        </form>
+                                        <details>
+                                            <summary>撤回这次日期和备注</summary>
+                                            <form method="post" asp-page-handler="Withdraw">
+                                                <input type="hidden" name="id" value="@item.Id">
+                                                <input type="hidden" name="revision" value="@item.Revision">
+                                                <input type="hidden" name="day" value="false">
+                                                <p>撤回后无法恢复，每日补充仍单独保留。</p>
+                                                <button type="submit" class="cycle-action">确认撤回</button>
+                                            </form>
+                                        </details>
+                                    </details>
+                                }
                             </article>
                         </li>
                     }
@@ -628,8 +752,8 @@
 
                 <article data-cycle-help-panel="joint" hidden>
                     <header><i class="has-joint"></i><div><small>日历标记</small><h3>共同记录</h3></div></header>
-                    <p>共同记录表示这条经期信息由双方共同维护，而不是只属于其中一方的个人记录。</p>
-                    <span>相关的开始、结束和历史记录会在双方之间同步。</span>
+                    <p>共同记录表示你和对方在这一天都留下了你可见的补充。</p>
+                    <span>日期和补充各自选择可见范围，私密内容只对记录人显示。</span>
                 </article>
 
                 <article data-cycle-help-panel="intimacy" hidden>
@@ -650,8 +774,9 @@
                 <span class="cycle-dialog-icon">@Icon("calendar-heart")</span>
                 <p>START TODAY</p>
                 <h2 id="start-record-title">确认今天开始？</h2>
-                <span class="cycle-dialog-message">开始日期将记录为今天，并进入双方共同的历史时间轴。</span>
-                <form method="post" asp-page-handler="Start" class="cycle-dialog-actions">
+                <span class="cycle-dialog-message">开始日期记为今天。你可以随时在历史记录里更改可见范围。</span>
+                <form method="post" asp-page-handler="Start" class="cycle-form">
+                    <partial name="_DateVisibility" model="@((dashboard.SharedWith, CycleVisibility.Private))" />
                     <input type="hidden" name="requestKey" value="@Model.NewRequestKey">
                     <button class="cycle-action" type="button" data-cycle-close>取消</button>
                     <button class="cycle-action is-primary" type="submit">确认开始</button>
@@ -669,8 +794,10 @@
                 <span class="cycle-dialog-icon">@Icon("circle-check")</span>
                 <p>FINISH RECORD</p>
                 <h2 id="end-record-title">确认今天结束？</h2>
-                <span class="cycle-dialog-message">结束日期将记录为今天，并作为双方共同的历史时间轴内容保留。</span>
+                <span class="cycle-dialog-message">结束日期记为今天，@(Audience(current.Visibility))。</span>
                 <form method="post" asp-page-handler="End" class="cycle-dialog-actions">
+                    <input type="hidden" name="id" value="@current.ActiveRecordId">
+                    <input type="hidden" name="revision" value="@current.Revision">
                     <button class="cycle-action" type="button" data-cycle-close>取消</button>
                     <button class="cycle-action is-primary" type="submit">确认结束</button>
                 </form>
@@ -693,6 +820,7 @@
                     <span>备注 <small>选填</small></span>
                     <textarea name="note" maxlength="500" rows="3" placeholder="例如：本次状态，或想和对方一起留意的变化"></textarea>
                 </label>
+                <partial name="_DateVisibility" model="@((dashboard.SharedWith, CycleVisibility.Private))" />
                 <div class="cycle-dialog-actions is-wide">
                     <button class="cycle-action" type="button" data-cycle-close>取消</button>
                     <button class="cycle-action is-primary" type="submit">保存记录</button>

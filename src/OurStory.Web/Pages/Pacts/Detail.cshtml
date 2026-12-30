@@ -1,0 +1,125 @@
+@page "/pacts/detail"
+@model OurStory.Web.Pages.Pacts.DetailModel
+@inject OurStory.Core.Time.SiteClock Clock
+@{
+    ViewData["Title"] = "公约详情";
+    ViewData["Bundle"] = "pacts";
+    ViewData["ActiveNav"] = "pacts";
+    var pact = Model.Pact;
+    var current = pact.Current;
+    var pending = pact.Pending;
+    var archived = pact.ArchivedAt != null;
+    var history = pact.Revisions.Where(r => r.CoSignedAt.HasValue && r.Id != current?.Id).OrderByDescending(r => r.Number).ToArray();
+    void VersionFields() {
+        <input type="hidden" name="id" value="@pact.Id">
+        <input type="hidden" name="version" value="@pact.Version">
+    }
+}
+<main class="pc-page" id="main">
+    <header class="pc-path">
+        <a href="/pacts">@Icon("arrow-left") 恋爱公约</a>
+        <span>@Icon("lock") 仅两人可见</span>
+    </header>
+    <h1 class="pc-detail-title">@OurStory.Web.Pages.Pacts.PactDisplay.Status(pact, Model.Me)</h1>
+    @if (TempData["PactNotice"] is string notice) { <p class="pc-status" role="status">@notice</p> }
+    @if (Model.Unsent != null) { <details class="pc-idea"><summary>未送出的留言</summary><p class="pc-text">@Model.Unsent</p></details> }
+    @if (pending != null) {
+        @if (current != null) {
+            <p class="pc-hint">@(pact.Active ? "下面是新提案。两人签好前，原版仍然生效。" : "公约仍在暂停中。两人签好这版才恢复。") <a href="#current">对照原版 ↓</a></p>
+        }
+        <section class="pc-paper" data-pact-draft>
+            <partial name="_Revision" model="pending" />
+            <form method="post" class="pc-actions">
+                @{ VersionFields(); }
+                @if (pending.ShelvedAt == null && pending.PartnerId == Model.Me) {
+                    <button class="pc-primary" name="action" value="sign">@Icon("pen-line") 我答应你</button>
+                }
+                <a href="/pacts/write?id=@pact.Id" class="pc-soft">@(pending.ShelvedAt != null ? "重新提议" : "提出修改")</a>
+                @if (pending.ShelvedAt == null) {
+                    <button name="action" value="shelve">先放一放</button>
+                }
+            </form>
+            <details class="pc-fold" open="@(pending.Comments.Count > 0)">
+                <summary>@Icon("message-circle-heart") 我们再商量一下 @Icon("chevron-down")</summary>
+                @foreach (var comment in pending.Comments) {
+                    <div class="pc-comment">
+                        <small>@(comment.AuthorId == Model.Me ? "我" : "对方") · @Clock.ToLocal(comment.SentAt).ToString("M 月 d 日 HH:mm")</small>
+                        <p class="pc-text">@comment.Body</p>
+                    </div>
+                }
+                <form method="post" class="pc-form">
+                    @{ VersionFields(); }
+                    <label>写下你的想法<textarea name="note" rows="3" maxlength="500" required placeholder="我有一点不同的想法……"></textarea></label>
+                    <small>双方签好或撤回提案后，这里的讨论会清空。</small>
+                    <button class="pc-soft" name="action" value="comment">送出留言</button>
+                </form>
+            </details>
+            @if (pending.ProposerId == Model.Me || pending.ShelvedAt != null) {
+                <details class="pc-fold">
+                    <summary>撤回提案 @Icon("chevron-down")</summary>
+                    <p>这份待签稿和留言会被移除。过去双方签过的版本不受影响。</p>
+                    <form method="post">
+                        @{ VersionFields(); }
+                        <button name="action" value="withdraw">确认撤回这一稿</button>
+                    </form>
+                </details>
+            }
+        </section>
+    }
+    @if (current != null) {
+        <section class="pc-paper" id="current" data-pact-signed>
+            @if (archived) {
+                <p class="pc-status">@Clock.ToLocal(pact.ArchivedAt!.Value).ToString("yyyy 年 M 月 d 日") 一起珍藏，已不再生效。</p>
+            } else if (pact.PausedAt.HasValue) {
+                <p class="pc-status">已暂停。可以先照顾自己的感受，想好了再一起商量。</p>
+            } else if (pending != null) {
+                <p class="pc-status">正在生效的原版</p>
+            }
+            <div id="signed-@current.Id"><partial name="_Revision" model="current" /></div>
+            @if (!archived) {
+                <div class="pc-actions">
+                    @if (pact.Active) {
+                        <a class="pc-primary" href="/pacts/care?id=@pact.Id">@Icon("message-circle-heart") @(current.Treat.Length > 0 ? "提醒与心意" : "温柔提醒")</a>
+                    }
+                    @if (pending == null && pact.ArchiveRequestedBy == null) {
+                        @if (pact.PausedAt.HasValue) {
+                            <form method="post">@{ VersionFields(); }<button class="pc-primary" name="action" value="resume">签署原文，邀请恢复</button></form>
+                        }
+                        <a href="/pacts/write?id=@pact.Id" class="pc-soft">商量新版本</a>
+                    }
+                </div>
+                @if (pact.Active) {
+                    <details class="pc-fold">
+                        <summary>暂停这条公约 @Icon("chevron-down")</summary>
+                        <p>任何一方都可以立即暂停。待签稿、未完成的心意和珍藏邀请会一并取消。恢复需要重新签署。</p>
+                        <form method="post">@{ VersionFields(); }<button name="action" value="pause">立即暂停</button></form>
+                    </details>
+                }
+                @if (pending == null) {
+                    <details class="pc-fold" open="@pact.ArchiveRequestedBy.HasValue">
+                        <summary>@(pact.ArchiveRequestedBy == null ? "放进时光珍藏" : "一起珍藏这份公约？") @Icon("chevron-down")</summary>
+                        <p>双方确认后，公约不再生效，未完成的心意会关闭。签名和历次正文会保留下来。</p>
+                        <form class="pc-actions" method="post">
+                            @{ VersionFields(); }
+                            @if (pact.ArchiveRequestedBy != Model.Me) {
+                                <button name="action" value="archive" class="pc-soft">@(pact.ArchiveRequestedBy == null ? "邀请对方珍藏" : "同意珍藏")</button>
+                            }
+                            @if (pact.ArchiveRequestedBy != null) {
+                                <button name="action" value="cancelArchive">@(pact.ArchiveRequestedBy == Model.Me ? "撤销邀请" : "先不珍藏")</button>
+                            }
+                        </form>
+                    </details>
+                }
+            }
+        </section>
+    }
+    @if (history.Length > 0) {
+        <h2 class="pc-subtitle">@Icon("history") 过去签过的版本</h2>
+        @foreach (var r in history) {
+            <details class="pc-paper pc-history" id="signed-@r.Id" open="@(Model.ReadVersion == r.Id)">
+                <summary>第 @r.Number 版 · @r.Title @Icon("chevron-down")</summary>
+                <partial name="_Revision" model="r" />
+            </details>
+        }
+    }
+</main>

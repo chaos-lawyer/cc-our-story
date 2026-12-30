@@ -68,13 +68,31 @@ internal sealed class NotificationScheduler(
 
         var anniversaries = await provider.GetRequiredService<IAnniversaryService>().GetAllAsync(cancellationToken);
         var message = Upcoming(anniversaries);
+        var nextWeek = clock.Today.AddDays(7);
+        var together = provider.GetRequiredService<TogetherService>();
         var queue = provider.GetRequiredService<INotificationQueue>();
+        var reviews = provider.GetRequiredService<PactReviews>();
+        var notices = provider.GetRequiredService<PactNotices>();
 
         foreach (var setting in due) {
             setting.LastAnniversaryOn = today;
+            if ((await reviews.NextAsync(setting.UserId, cancellationToken))?.Date == clock.Today)
+                notices.Review(setting.UserId, true);
 
-            if (message is not null) {
-                _ = queue.Enqueue(NotificationRequest.ToUser(NotificationTopic.Anniversary, setting.UserId, message));
+            var reminder = message;
+            if (await together.PairAsync(setting.UserId, cancellationToken) is { } pair) {
+                var next = await PlanBook.ActiveItems(db, pair)
+                    .Where(p => p.Due == nextWeek && p.RemindWeek && !p.Done)
+                    .OrderBy(p => p.Id).Select(p => new { p.SharedPlanId, p.Id }).Take(2).ToListAsync(cancellationToken);
+                if (next.Count > 0) {
+                    var url = next.Count == 1 ? PlanBook.Link(next[0].SharedPlanId, next[0].Id) : "/plans";
+                    reminder = message is null
+                        ? new PushMessage("还有一周", "计划里有事等我们一起准备。", url, "plan-week")
+                        : new PushMessage(message.Title, message.Body + "。还有一周的计划也等你来看看。", url, message.Tag);
+                }
+            }
+            if (reminder is not null) {
+                _ = queue.Enqueue(NotificationRequest.ToUser(NotificationTopic.Anniversary, setting.UserId, reminder));
             }
         }
 

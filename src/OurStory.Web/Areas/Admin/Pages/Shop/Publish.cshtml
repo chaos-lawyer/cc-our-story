@@ -3,7 +3,7 @@
 @{
     ViewData["ActiveMenu"] = "shop";
     ViewData["Eyebrow"] = "NEW WISH";
-    ViewData["Title"] = "发布心愿";
+    ViewData["Title"] = Model.Input.Gift ? "送你一次" : "发布心愿";
     ViewData["BackUrl"] = "/admin/shop";
 }
 
@@ -21,9 +21,36 @@
                 <h2>@Icon("store")心愿内容</h2>
 
                 <p class="admin-panel-hint">
-                    心愿发布后不可修改、删除或主动下架。
-                    请确认内容无误后再发布，未被兑换的心愿会在上架期限结束后自动下架。
+                    约会时间可以一起商量。未兑换的心愿和还没约好时间的礼物都可以收回。
                 </p>
+                <fieldset class="choice-group">
+                    <legend>怎么送？</legend>
+                    <label class="visibility-choice">
+                        <input asp-for="Input.Gift" type="radio" value="false">
+                        <span>@Icon("coins")<strong>用心意兑换</strong><small>给对方留一个可以自己挑选的小心愿</small></span>
+                    </label>
+                    <label class="visibility-choice">
+                        <input asp-for="Input.Gift" type="radio" value="true">
+                        <span>@Icon("gift")<strong>送你一次</strong><small>直接送给对方，不扣心意，没有期限，仅双方可见</small></span>
+                    </label>
+                </fieldset>
+                <div data-gift-date>
+                    <details class="gift-choices">
+                        <summary>@Icon("ticket") 从八张情侣券中挑一张</summary>
+                        <p class="admin-panel-hint">选好后会填入名称和寄语。也可以自己写一份。</p>
+                        <div>
+                            @foreach (var coupon in CoupleCoupon.All)
+                            {
+                                <a href="@coupon.Url" aria-current="@(Model.Input.Title == coupon.Title ? "page" : null)">@Icon(coupon.Icon) @coupon.Title</a>
+                            }
+                        </div>
+                    </details>
+                    <label class="field">
+                        <span>想约哪一天？</span>
+                        <input asp-for="Input.OfferedDate" type="date" min="@Model.Today.ToString("yyyy-MM-dd")">
+                        <small>可以先空着，等两个人都方便时再约。</small>
+                    </label>
+                </div>
 
                 <label class="field">
                     <span>选择预设</span>
@@ -44,7 +71,7 @@
                     </select>
 
                     <small>
-                        选择后会自动填入名称、描述、封面和使用方式，其他设置仍可自行调整。
+                        选好后会帮你填上名称、描述和封面，你还可以改。
                         @if (Model.Presets.Count == 0)
                         {
                             <text>
@@ -91,134 +118,140 @@
 
         <div class="editor-side">
             <div class="admin-panel">
-                <h2>@Icon("coins")兑换设置</h2>
-
-                @* 使用滑块快速设置价格和期限，当前值显示在标题右侧。 *@
-                <div class="field slider-field" data-slider-field>
-                    <span class="slider-head">
-                        兑换价格
-                        <b data-slider-value>@Model.Input.Price</b>
-                    </span>
-
-                    <input asp-for="Input.Price"
-                           type="range"
-                           min="@Model.Site.ShopPriceMin"
-                           max="@Model.Site.ShopPriceMax"
-                           step="1"
-                           data-slider>
-
-                    <span class="slider-scale">
-                        <i>@Model.Site.ShopPriceMin</i>
-                        <i>@Model.Site.ShopPriceMax</i>
-                    </span>
+                <div data-gift-note>
+                    <h2>@Icon("gift")一份小惊喜</h2>
+                    <p class="admin-panel-hint">对方可以回应，也可以另约时间。收礼的人标记完成后，你们都能把它记进日记。</p>
                 </div>
+                <div data-paid-wish>
+                    <h2>@Icon("coins")兑换设置</h2>
 
-                <div class="field slider-field" data-slider-field>
-                    <span class="slider-head">
-                        上架期限
-                        <b data-slider-value data-slider-unit=" 天">
-                            @Model.Input.ListingDays 天
-                        </b>
-                    </span>
+                    @* 使用滑块快速设置价格和期限，当前值显示在标题右侧。 *@
+                    <div class="field slider-field" data-slider-field>
+                        <span class="slider-head">
+                            兑换价格
+                            <b data-slider-value data-slider-unit=" 心意">@Model.Input.Price 心意</b>
+                        </span>
 
-                    <input asp-for="Input.ListingDays"
-                           type="range"
-                           min="1"
-                           max="180"
-                           step="1"
-                           data-slider>
+                        <input asp-for="Input.Price" aria-label="兑换价格，心意"
+                               type="range"
+                               min="@Model.Site.ShopPriceMin"
+                               max="@Model.Site.ShopPriceMax"
+                               step="1"
+                               data-slider>
 
-                    <span class="slider-scale">
-                        <i>1 天</i>
-                        <i>180 天</i>
-                    </span>
+                        <span class="slider-scale">
+                            <i>@Model.Site.ShopPriceMin</i>
+                            <i>@Model.Site.ShopPriceMax</i>
+                        </span>
+                    </div>
 
-                    <small>
-                        未被兑换的心愿将在期限结束后自动下架。
-                    </small>
+                    <div class="field slider-field" data-slider-field>
+                        <span class="slider-head">
+                            上架期限
+                            <b data-slider-value data-slider-unit=" 天">
+                                @Model.Input.ListingDays 天
+                            </b>
+                        </span>
+
+                        <input asp-for="Input.ListingDays" aria-label="上架期限，天"
+                               type="range"
+                               min="1"
+                               max="180"
+                               step="1"
+                               data-slider>
+
+                        <span class="slider-scale">
+                            <i>1 天</i>
+                            <i>180 天</i>
+                        </span>
+
+                        <small>
+                            未被兑换的心愿将在期限结束后自动下架。
+                        </small>
+                    </div>
+
+                    <div class="field slider-field" data-slider-field>
+                        <span class="slider-head">
+                            使用期限
+                            <b data-slider-value data-slider-unit=" 天">
+                                @Model.Input.ValidDays 天
+                            </b>
+                        </span>
+
+                        <input asp-for="Input.ValidDays" aria-label="使用期限，天"
+                               type="range"
+                               min="1"
+                               max="180"
+                               step="1"
+                               data-slider>
+
+                        <span class="slider-scale">
+                            <i>1 天</i>
+                            <i>180 天</i>
+                        </span>
+
+                        <small>
+                            从兑换成功时开始计算，过期后将无法继续使用。
+                        </small>
+                    </div>
+
+                    <fieldset class="choice-group">
+                        <legend>使用方式</legend>
+
+                        <label class="visibility-choice">
+                            <input asp-for="Input.RedeemMode"
+                                   type="radio"
+                                   value="@ShopRedeemMode.MutualConfirm">
+
+                            <span>
+                                @Icon("hand-heart")
+                                <strong>双方确认</strong>
+                                <small>@ShopDisplay.RedeemHint(ShopRedeemMode.MutualConfirm)</small>
+                            </span>
+                        </label>
+
+                        <label class="visibility-choice">
+                            <input asp-for="Input.RedeemMode"
+                                   type="radio"
+                                   value="@ShopRedeemMode.Instant">
+
+                            <span>
+                                @Icon("circle-check")
+                                <strong>直接使用</strong>
+                                <small>@ShopDisplay.RedeemHint(ShopRedeemMode.Instant)</small>
+                            </span>
+                        </label>
+                    </fieldset>
+
+                    <fieldset class="choice-group">
+                        <legend>可见范围</legend>
+
+                        <label class="visibility-choice">
+                            <input asp-for="Input.IsPrivate"
+                                   type="radio"
+                                   value="false">
+
+                            <span>
+                                @Icon("eye")
+                                <strong>公开</strong>
+                                <small>所有访客都能看到，只有你们可以兑换</small>
+                            </span>
+                        </label>
+
+                        <label class="visibility-choice">
+                            <input asp-for="Input.IsPrivate"
+                                   type="radio"
+                                   value="true">
+
+                            <span>
+                                @Icon("lock")
+                                <strong>仅双方</strong>
+                                <small>只有你们两个人可以看到</small>
+                            </span>
+                        </label>
+                    </fieldset>
+
                 </div>
-
-                <div class="field slider-field" data-slider-field>
-                    <span class="slider-head">
-                        使用期限
-                        <b data-slider-value data-slider-unit=" 天">
-                            @Model.Input.ValidDays 天
-                        </b>
-                    </span>
-
-                    <input asp-for="Input.ValidDays"
-                           type="range"
-                           min="1"
-                           max="180"
-                           step="1"
-                           data-slider>
-
-                    <span class="slider-scale">
-                        <i>1 天</i>
-                        <i>180 天</i>
-                    </span>
-
-                    <small>
-                        从兑换成功时开始计算，过期后将无法继续使用。
-                    </small>
-                </div>
-
-                <fieldset class="choice-group">
-                    <legend>使用方式</legend>
-
-                    <label class="visibility-choice">
-                        <input asp-for="Input.RedeemMode"
-                               type="radio"
-                               value="@ShopRedeemMode.MutualConfirm">
-
-                        <span>
-                            @Icon("hand-heart")
-                            <strong>双方确认</strong>
-                            <small>@ShopDisplay.RedeemHint(ShopRedeemMode.MutualConfirm)</small>
-                        </span>
-                    </label>
-
-                    <label class="visibility-choice">
-                        <input asp-for="Input.RedeemMode"
-                               type="radio"
-                               value="@ShopRedeemMode.Instant">
-
-                        <span>
-                            @Icon("circle-check")
-                            <strong>直接使用</strong>
-                            <small>@ShopDisplay.RedeemHint(ShopRedeemMode.Instant)</small>
-                        </span>
-                    </label>
-                </fieldset>
-
-                <fieldset class="choice-group">
-                    <legend>可见范围</legend>
-
-                    <label class="visibility-choice">
-                        <input asp-for="Input.IsPrivate"
-                               type="radio"
-                               value="false">
-
-                        <span>
-                            @Icon("eye")
-                            <strong>公开</strong>
-                            <small>所有访客都能看到，只有你们可以兑换</small>
-                        </span>
-                    </label>
-
-                    <label class="visibility-choice">
-                        <input asp-for="Input.IsPrivate"
-                               type="radio"
-                               value="true">
-
-                        <span>
-                            @Icon("lock")
-                            <strong>仅双方</strong>
-                            <small>只有你们两个人可以看到</small>
-                        </span>
-                    </label>
-                </fieldset>
-
                 <div class="form-actions">
                     <button class="btn" type="submit">
                         @Icon("store")发布心愿

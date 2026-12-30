@@ -22,12 +22,12 @@
     </div>
 
     <p class="admin-panel-hint">
-        周期小结默认由站内规则实时生成，无需配置模型即可使用。启用兼容 Responses 协议的模型服务后，系统将优先使用模型生成；
+        周期小结默认由站内规则实时生成，无需配置模型即可使用。启用模型、两人分别同意后，后台才会调用已保存的服务。
         调用失败、返回空内容或关闭此功能时，将自动回退到站内规则
     </p>
 
     <p class="atmosphere-notice">
-        @Icon("circle-alert")经期记录属于两个人的私密数据。生成一条小结时，会把该次周期及其之前最多 12 个周期的日期、备注与身体状况一并发送至所配置的模型服务；启用前，请确认双方均已同意
+        @Icon("circle-alert")模型会收到本次及之前最多 12 次共享周期的日期、备注、心情和身体状况。仅自己可见、只分享照顾请求的记录、照顾与回复文字及亲密选项均不发送。请留意写在共享备注里的内容。
     </p>
 
     <div data-lock="cycle-insight">
@@ -78,11 +78,33 @@
     </div>
 </form>
 
+@if (Model.Consent is { } consent)
+{
+    <form method="post" asp-page-handler="Consent" class="admin-panel" id="cycle-consent">
+        <h2>@Icon("heart")是否把共享记录交给模型</h2>
+        @if (Model.IsConfigured || consent.Mine)
+        {
+            <p class="admin-panel-hint">已保存的服务为 @Model.Input.BaseUrl ，模型为 @Model.Input.Model 。更换服务、模型或密钥后，需要两个人重新同意。</p>
+            <p>我@(consent.Mine ? "已同意" : "未同意") · 对方@(consent.Partner ? "已同意" : "未同意")</p>
+            <p class="admin-panel-hint">任一人暂停后，立即停止后续外发并移除站内模型小结。已经发给服务商的内容无法从这里撤回。</p>
+            <input type="hidden" name="scope" value="@consent.Scope">
+            <div class="form-actions">
+                <button class="btn" type="submit" name="granted" value="@(consent.Mine ? "false" : "true")">
+                    @(consent.Mine ? "暂停外发，撤回我的同意" : "我同意发送上述共享资料")
+                </button>
+            </div>
+        }
+        else
+        {
+            <p class="admin-panel-hint">当前未启用模型服务。保存并启用后，双方可分别在这里决定是否同意。</p>
+        }
+    </form>
+}
+
 <div class="admin-panel" data-cycle-insight-actions data-test-url="/api/cycle-insight/test">
     <h2>@Icon("sparkles")模型操作</h2>
     <p class="admin-panel-hint">
-        测试使用已保存的配置，并按最新一次花信记录试写一段小结，结果不会写入站点。修改配置后，请先保存再测试。
-        正式的小结由后台任务按上面的间隔自动补写
+        测试只用虚构记录和已保存的配置，结果不会写入小窝。修改配置后，请先保存再测试。
     </p>
 
     <div class="form-actions cycle-insight-actions">

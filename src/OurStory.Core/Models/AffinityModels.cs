@@ -35,6 +35,8 @@ public sealed record AffinityToday(
     AffinityAnswerValue? PartnerAnswer,
     DateTime? PartnerAnsweredAt,
     bool HasSameAnswer) {
+    public bool CanDefer { get; init; }
+
 
     /// <summary>
     /// 获取是否已完成答题
@@ -94,7 +96,13 @@ public sealed record AffinityAnsweredQuestionCard(
 public sealed record AffinityDashboard(
     AffinityToday? Today,
     AffinityStats Stats,
-    PagedList<AffinityHistoryItem> History);
+    PagedList<AffinityHistoryItem> History) {
+    public IReadOnlyList<AffinityTalk> Invitations { get; init; } = [];
+    public int TalkId { get; init; }
+}
+
+/// <summary>只露出已到日期的话题入口，题干只在专属答题页加载。</summary>
+public sealed record AffinityTalk(int Id, DateOnly OpenOn, bool Revealed);
 
 /// <summary>
 /// 后台可见的封存题目元数据。不包含题干与选项文本
@@ -109,12 +117,15 @@ public sealed record AffinityQuestionCard(
     int UsedCount,
     int RewardPoints,
     string CreatorName,
-    DateTime CreatedAt);
+    DateTime CreatedAt,
+    DateOnly? OpenOn = null);
 
 /// <summary>
 /// 创建后即封存的题目输入
 /// </summary>
 public sealed class AffinityQuestionCreateModel {
+    public DateOnly? OpenOn { get; set; }
+
     /// <summary>
     /// 获取或设置题目内容
     /// </summary>

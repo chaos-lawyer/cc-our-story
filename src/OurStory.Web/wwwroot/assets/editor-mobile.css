@@ -17,7 +17,33 @@
 .write-notice .btn { margin: 8px 6px 0 0 }
 .write-notice p, [data-review-error] { color: var(--danger-strong); overflow-wrap: anywhere }
 .write-caption { font-size: 13px; margin-bottom: 12px; color: var(--muted) }
+.write-link-check { display:flex; gap:8px; align-items:center; min-height:44px; color:var(--ink) }
+.write-link-check input { width:18px; height:18px; flex:none; accent-color:var(--pink-dark) }
 .write-caption a { display: inline-flex; align-items: center; margin-inline-start: 5px; color: var(--pink-dark) }
+.write-modes {
+    display: flex; align-self: flex-start; margin-bottom: 12px; padding: 3px; gap: 3px;
+    background: var(--surface-muted); border-radius: 15px; max-width: 100%;
+}
+.write-modes button {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 6px 14px;
+    border: none; border-radius: 12px; background: none; font: 14px var(--sans); color: var(--muted); cursor: pointer;
+}
+.write-modes [aria-pressed="true"] { background: var(--surface); color: var(--pink-dark); font-weight: 600; box-shadow: var(--shadow-sm) }
+.write-scene { display: grid; grid-template-columns: 110px minmax(0, 1fr); column-gap: 12px; align-items: end; margin-top: 14px }
+.write-scene .field { min-width: 0; margin: 0 }
+.write-scene .field :is(select, input[type=text]) { min-width: 0; height: 46px; font-size: 16px }
+.write-scene small { grid-column: 1 / -1; margin-top: 7px; color: var(--muted); font-size: 12px; line-height: 1.55 }
+[data-moment-editor][data-quick="1"] .editor-body > .admin-panel { height: auto; min-height: 0 }
+[data-moment-editor][data-quick="1"] .markdown-editor-pane { flex: none; min-height: 120px; height: clamp(120px, 19dvh, 210px) }
+[data-moment-editor][data-quick="1"] .markdown-editor-pane textarea { font-family: var(--sans) }
+[data-moment-editor][data-quick="1"] .markdown-preview-pane { flex: auto; height: auto }
+[data-moment-editor][data-quick="1"] .markdown-hint,
+.write-ready[data-quick="1"] .write-cover:has([data-cover-image][hidden]):has([data-cover-auto][hidden]) { display: none }
+@media(max-width: 380px) {
+    .write-scene { column-gap: 8px; grid-template-columns: 98px minmax(0, 1fr) }
+    .write-scene .field select { padding-inline: 8px 27px; background-position: right 8px center }
+    .write-modes button { padding-inline: 10px }
+}
 [data-moment-editor] summary, .copy-options summary { cursor: pointer; line-height: 44px }
 .write-more summary span { color: var(--muted); font-size: 13px; line-height: 1.6; display: block; overflow-wrap: anywhere }
 .write-more summary { margin-bottom: 12px }
@@ -89,7 +115,7 @@
     .write-tools button:first-child, .write-tools button:last-child { color: var(--pink-dark) }
     .write-tools button .icon { font-size: 19px }
     .write-ready[data-mobile="1"] .editor-body > .admin-panel { padding: 16px 13px; min-height: 0; height: auto }
-    .write-ready[data-mobile="1"] .markdown-editor-pane { flex: auto; min-height: 180px; height: clamp(200px, 36dvh, 440px) }
+    .write-ready[data-mobile="1"][data-quick="0"] .markdown-editor-pane { flex: auto; min-height: 180px; height: clamp(200px, 36dvh, 440px) }
     .write-ready[data-mobile="1"] .markdown-editor-pane textarea { font-family: var(--sans); padding: 12px }
     .write-ready[data-mobile="1"] .markdown-preview-pane { flex: auto; max-height: none; padding: 14px }
     .write-ready[data-mobile="1"] .markdown-composer-head { align-items: center; flex-direction: row; justify-content: space-between }
@@ -104,4 +130,13 @@
 @media(max-width: 760px) {
     .write-ready.write-keyboard[data-mobile="1"] .write-tools { bottom: var(--write-keyboard); padding-block: 1px }
     .write-keyboard .write-tools button .icon { display: none }
+}
+
+.write-compare:not([hidden]) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 14px }
+.write-compare section { padding: 12px; border-radius: 12px; background: var(--surface) }
+.write-compare h3 { margin: 0; font-size: 15px }
+.write-compare pre { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; max-height: 45vh; overflow-y: auto }
+@media (max-width: 480px) {
+    .write-compare:not([hidden]) { gap: 6px }
+    .write-compare section { padding: 6px }
 }

@@ -142,6 +142,62 @@
     const hex = Array.from(bytes, v => v.toString(16).padStart(2, '0')).join('');
     return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join('-');
   }
+  const compare = form.querySelector('[data-compare]');
+  const fork = form.querySelector('[data-fork]');
+  const note = form.querySelector('[data-fork-note]');
+  const openFork = form.querySelector('[data-fork-link]');
+  const compared = form.querySelector('[data-comparison]');
+  const localText = () => field('Input.Title').value + '\n\n' + field('Input.Content').value;
+  let forkId;
+  compare?.addEventListener('click', async () => {
+    compare.disabled = true;
+    try {
+      const latest = await request({
+        handler: 'Compare', owner, draft: field('DraftId').value, source: field('SourceVersion').value
+      });
+      if (!latest) return;
+      form.querySelector('[data-local-text]').textContent = localText();
+      form.querySelector('[data-latest-label]').textContent = latest.label;
+      form.querySelector('[data-latest-text]').textContent = (latest.title || '') + '\n\n' + (latest.content || '');
+      compared.hidden = false;
+      compare.textContent = '重新对照';
+    } catch {
+      note.textContent = '暂时无法读取最新文字，请保留本页，稍后再试。';
+    } finally {
+      compare.disabled = false;
+    }
+  });
+  form.addEventListener('input', event => {
+    if (!conflict || !compared || !event.target.name?.startsWith('Input.')) return;
+    if (!compared.hidden) form.querySelector('[data-local-text]').textContent = localText();
+    forkId = null;
+    openFork.hidden = true;
+    note.textContent = '';
+  });
+  fork?.addEventListener('click', async () => {
+    if (!conflict || !own) return;
+    const id = forkId ||= writeId();
+    const data = new FormData();
+    for (const name of ['__RequestVerificationToken', 'DraftId', 'EditorId', 'Input.Title', 'Input.Content', 'Input.MomentDate'])
+      data.set(name, field(name).value);
+    data.set('fork', id);
+    fork.disabled = true;
+    note.textContent = '正在另存文字…';
+    try {
+      const result = await request({ handler: 'Fork' }, data);
+      if (!result?.path) {
+        note.textContent = '未能另存，请核对登录和表单信息。';
+        return;
+      }
+      openFork.href = result.path;
+      openFork.hidden = false;
+      note.textContent = forkId === id ? '已另存到我的草稿，原文不变。' : '点击时的文字已另存，此后修改还未保存。';
+    } catch {
+      note.textContent = '还未收到另存回执，请保留本页，稍后重试。';
+    } finally {
+      fork.disabled = false;
+    }
+  });
   async function write() {
     if (!navigator.onLine) { warn(offlineText, true); return false; }
     if ((unsynced || verifying || checking) && !await verify()) return false;

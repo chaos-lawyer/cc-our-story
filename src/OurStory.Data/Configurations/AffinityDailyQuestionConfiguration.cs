@@ -15,7 +15,9 @@ public class AffinityDailyQuestionConfiguration : IEntityTypeConfiguration<Affin
         _ = builder.Property(item => item.QuestionText).HasMaxLength(300).IsRequired();
         _ = builder.Property(item => item.Category).HasMaxLength(30).IsRequired();
         _ = builder.Property(item => item.OptionsJson).IsRequired();
-        _ = builder.HasIndex(item => item.Day).IsUnique();
+        _ = builder.HasIndex(item => item.Day).IsUnique()
+            .HasFilter("\"IsInvitation\" = 0 AND \"IsDeferred\" = 0");
+        _ = builder.HasIndex(item => item.QuestionId).IsUnique().HasFilter("\"IsInvitation\" = 1");
         _ = builder.HasOne(item => item.Question).WithMany(item => item.DailyQuestions)
             .HasForeignKey(item => item.QuestionId).OnDelete(DeleteBehavior.SetNull);
     }

@@ -60,7 +60,8 @@ public class SiteSettings {
     /// <summary>
     /// 获取或设置 HomeSentence
     /// </summary>
-    public string HomeSentence { get; set; } = "日子慢慢过，故事慢慢写。这里珍藏着只属于我们的每一份心动。";
+    public string HomeSentence { get; set; } = DefaultHomeSentence;
+    public const string DefaultHomeSentence = "日子慢慢过，故事慢慢写。这里珍藏着只属于我们的每一份心动。";
 
     /// <summary>
     /// 获取或设置 DailyNote

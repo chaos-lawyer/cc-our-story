@@ -9,6 +9,8 @@ public sealed class SynologyBinding {
     public string Account { get; set; } = string.Empty;
     public string? NasUserId { get; set; }
     public string ProtectedSession { get; set; } = string.Empty;
+    /// <summary>日记上传时预选的私人手动相册。只保存编号，上传前重新确认归属和共享状态。</summary>
+    public long? DefaultUploadAlbumId { get; set; }
 }
 
 /// <summary>选中时创建，保存时关联一篇日记。浏览器只持有随机编号。</summary>

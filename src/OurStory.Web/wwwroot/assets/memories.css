@@ -39,6 +39,24 @@
 .mem-tools, .mem-blurb, .mem-filter { flex-wrap: wrap; justify-content: space-between }
 .mem-tools { margin-bottom: 15px }
 .mem-tools h2 { font-size: 28px }
+.mem-keepsakes { display: flex; align-items: center; flex-wrap: wrap; gap: 0 20px }
+.mem-keepsakes .mem-link { min-height: 44px }
+.mem-tools:has(.mem-scope) { display: grid; grid-template-columns: minmax(0,1fr); align-items: start }
+.mem-tools:has(.mem-scope) h2 { grid-area: 1/1; line-height: 44px; justify-self: start }
+.mem-scope { grid-area: 1/1; font-size: 14px }
+.mem-scope summary { width: fit-content; margin-left: auto; line-height: 44px; color: var(--pink-dark); cursor: pointer }
+.mem-scope section { padding-block: 14px; border-top: 1px solid var(--line) }
+.mem-scope h3 { margin-bottom: 8px; font: 600 14px/1.6 var(--sans); color: var(--muted) }
+.mem-scope section > div { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 4px }
+.mem-scope a { display: flex; gap: 9px; align-items: center; padding: 6px; min-height: 52px; border-radius: 12px }
+.mem-scope a:hover, .mem-scope a:focus-visible { background: var(--surface-muted) }
+.mem-scope .icon { flex: none; color: var(--pink-dark); font-size: 18px }
+.mem-scope small { display: block; margin-top: 2px; color: var(--muted); font-size: 13px }
+@media (max-width: 800px) {
+    .mem-scope section > div { grid-template-columns: repeat(2,minmax(0,1fr)) }
+    .mem-scope a { gap: 6px; padding-inline: 2px }
+    .mem-scope small { font-size: 12px }
+}
 .mem-tools > span { color: var(--pink-dark); font: 500 22px var(--serif) }
 .mem-filter select { font: inherit; font-size: 14px; background: var(--surface); color: var(--ink); border: 1px solid var(--line-strong); border-radius: 14px; height: 40px; padding: 0 10px }
 .mem-blurb, .mem-empty, .mem-year-block > p { font-size: 14px; line-height: 1.8; color: var(--muted) }
@@ -155,8 +173,9 @@ a.mem-day { background: var(--pink-soft); color: var(--pink-dark) }
 #mem-view-choice::backdrop { background: var(--scrim) }
 #mem-view-choice header { display: flex; align-items: center; justify-content: space-between }
 #mem-view-choice button { width: 44px; height: 44px }
-#mem-view-choice a { display: flex; padding: 14px 8px; font-size: 16px }
-#mem-view-choice a[aria-current] { font-weight: 700; text-decoration: underline }
+#mem-view-choice a { display: flex; padding: 9px 12px; gap: 12px; font-size: 16px; border-radius: 14px }
+#mem-view-choice a[aria-current] { font-weight: 700; background: var(--pink-softer) }
+#mem-view-choice small { display: block; font: 400 13px/1.6 var(--sans); color: var(--muted) }
 .mem-card { min-width: 0 }
 .mem-card a, .mem-card summary { min-height: 44px; padding-block: 8px }
 .mem-day-list, .mem-year-block { scroll-margin-top: calc(var(--mobile-top, 74px) + 88px) }
@@ -165,11 +184,13 @@ a.mem-day { background: var(--pink-soft); color: var(--pink-dark) }
     .mem-intro > p:first-child { display: none }
     .mem-intro { margin-bottom: 15px }
     .mem-intro h1 { font-size: 27px; margin-block: 0 }
-    .memory-page.views-ready .mem-nav { grid-template-columns: repeat(4, minmax(0,1fr)); margin-bottom: 16px }
-    .views-ready .mem-nav .mem-secondary, .views-ready .mem-long { display: none }
+    .memory-page.views-ready .mem-nav { grid-template-columns: repeat(3, minmax(0,1fr)) minmax(104px,1.4fr); margin-bottom: 16px }
+    .views-ready .mem-nav .mem-secondary, .views-ready .mem-long, .views-ready .mem-keepsakes { display: none }
     .views-ready .mem-short { display: flex }
     .views-ready .mem-nav a, .views-ready .mem-nav button { flex-direction: column; align-items: center; justify-content: center; font-size: 13px; min-height: 54px; padding: 5px 0; gap: 4px; border-radius: 13px }
     .mem-nav .mem-more { color: var(--muted) }
+    .mem-more span { display: flex; align-items: center; gap: 3px }
+    .mem-more small { font-size: 12px; font-weight: 400 }
     .mem-nav .mem-more.is-current { color: var(--pink-dark); font-weight: 700; background: var(--pink-soft) }
     .mem-link, .mem-action { min-height: 44px }
     .mem-filter select { height: 44px; font-size: 16px }
@@ -192,3 +213,91 @@ a.mem-day { background: var(--pink-soft); color: var(--pink-dark) }
 @media (max-height: 450px) { .mem-sticky { position: static } }
 .mem-data { display: flex; align-items: center; gap: 6px; min-height: 44px; cursor: pointer }
 .mem-data input { width: 18px; height: 18px; accent-color: var(--pink-dark) }
+
+/* 有日记但没有照片时，先从最近有记录的那天读起。 */
+.mem-latest { margin: 0 0 22px; padding: clamp(14px,3vw,26px); border-radius: 22px; background: var(--hero-bg) }
+.mem-latest h3 { font-size: 20px; margin-bottom: 16px }
+.mem-latest .mem-link { margin: 12px 14px 0 0 }
+.mem-shortcuts { display: flex; flex-wrap: wrap; gap: 0 18px; align-items: center; justify-content: space-between }
+.mem-shortcuts .mem-link, .mem-sign summary, .mem-sign fieldset > label { min-height: 44px }
+.mem-card, #pictures { scroll-margin-top: calc(var(--mobile-top, 74px) + 16px) }
+.mem-note { font-size: 14px; line-height: 1.7; white-space: pre-line }
+.mem-note strong, .mem-confirm { color: var(--pink-dark); font-weight: 500 }
+.mem-confirm { margin: 8px 0; line-height: 1.65; font-size: 14px }
+.mem-note-editor form, .mem-sign form { display: grid; min-width: 0; gap: 10px }
+.mem-note-editor textarea, .mem-sign textarea {
+    display: block; width: 100%; min-width: 0; resize: vertical; padding: 10px;
+    border: 1px solid var(--line-strong); border-radius: 12px;
+    font: 16px/1.6 var(--sans); color: var(--ink); background: var(--surface);
+}
+.mem-note-editor .mem-action { min-height: 44px; padding-inline: 8px }
+.mem-front { margin: 0 0 24px }
+.mem-front .mem-tools h3 { margin-bottom: 0 }
+.mem-signatures { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 14px; margin: 0 auto 14px }
+.mem-signatures article { border-radius: 18px; padding: clamp(14px,2vw,24px); background: var(--hero-bg) }
+.mem-signatures img { width: 100%; max-height: 320px; object-fit: contain; border-radius: 12px; margin-bottom: 16px }
+.mem-signatures h3, .mem-reading small { font: 500 15px/1.6 var(--sans); color: var(--pink-dark); margin: 0 0 8px }
+.mem-signatures p, .mem-reading p { white-space: pre-line; font: 400 17px/1.95 var(--serif) }
+.mem-signatures .mem-pending { color: var(--muted); font-size: 15px }
+.mem-sign summary, .mem-sign fieldset > label { display: flex; align-items: center; gap: 8px; cursor: pointer; color: var(--pink-dark) }
+.mem-sign form { font-size: 15px; line-height: 1.75; padding-top: 16px }
+.mem-sign form small { color: var(--muted) }
+.mem-sign input { accent-color: var(--pink-dark); height: 18px; width: 18px; vertical-align: middle }
+.mem-sign fieldset { padding: 0; min-width: 0; border: none }
+.mem-sign label, .mem-sign .mem-action { min-width: 0; cursor: pointer }
+.mem-choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%,140px),1fr)); gap: 12px; max-height: 45vh; overflow-y: auto }
+.mem-choices label { padding: 6px; border-radius: 14px; border: 2px solid transparent; font-size: 13px }
+.mem-choices label:has(:checked) { border-color: var(--pink-dark); background: var(--pink-soft) }
+.mem-choices img { display: block; width: 100%; aspect-ratio: 4/3; object-fit: cover; margin-bottom: 8px; border-radius: 10px }
+.mem-book { max-width: 900px }
+.mem-book [hidden] { display: none }
+.mem-chapter { margin: 38px auto 0; border-top: 1px solid var(--line-strong); padding: 20px 0 8px }
+.mem-chapter h2 { margin-bottom: 24px }
+.mem-reading { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,340px),1fr)); gap: 22px }
+.mem-reading + .mem-reading { margin-top: 28px }
+.mem-reading h3 { margin: 8px 0 12px; font-size: 22px }
+.mem-reading h3 a:hover { color: var(--pink-dark) }
+@media (max-width: 540px) {
+    .mem-signatures { grid-template-columns: minmax(0,1fr) }
+    .mem-choices { grid-template-columns: repeat(2, minmax(0,1fr)) }
+    .mem-book .mem-intro p.mem-book-tip { font-size: 13px }
+}
+@media print {
+    body:has(.mem-book) > :not(.mem-book), .mem-book :is(.mem-tools,.mem-book-tip,.mem-pending) { display: none !important }
+    body:has(.mem-book), body .memory-page.mem-book {
+        color: black !important; background: white !important; width: 100%; padding: 0 !important; margin: 0 auto;
+    }
+    .mem-book .mem-signatures { grid-template-columns: repeat(2,minmax(0,1fr)); break-inside: avoid }
+    .mem-book .mem-reading { display: block }
+    .mem-book .mem-reading article + article { margin-top: 20px }
+    .mem-book :is(h1,h2,h3,small) { break-after: avoid }
+    .mem-book .mem-reading p { widows: 3; orphans: 3; font-size: 12pt; line-height: 1.6 }
+}
+
+/* 双人日历：有日记保留封面，有约定保留一个独立标记，日期始终可以补写。 */
+.mem-month-summary, .mem-day-heading {
+    display: flex; gap: 6px 14px; align-items: center; flex-wrap: wrap;
+}
+.mem-month-summary { margin: 12px 6px 0; font-size: 13px; color: var(--muted) }
+.mem-month-summary .mem-link { margin-left: auto; min-height: 40px }
+.mem-month-summary span { display: inline-flex; align-items: center; gap: 5px }
+.mem-event-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #438571 }
+[data-theme=dark] .mem-event-dot { background: #99ceb5 }
+.mem-day .mem-event-dot { position: absolute; bottom: 5px; left: 6px; z-index: 1 }
+.mem-day.pictured .mem-event-dot { background: #bcf5cf; box-shadow: 0 0 0 1px #17412c }
+.mem-day.mem-event-only { color: var(--ink); background: var(--card-mint) }
+.mem-day-heading { margin-bottom: 8px }
+.mem-day-heading .mem-link { min-height: 44px }
+.mem-day-heading h3 { margin: 0 }
+.mem-agenda { margin-bottom: 10px; border: 1px solid var(--line); background: var(--surface); border-radius: 16px; padding: 0 14px }
+.mem-agenda a { display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-items: center; gap: 10px; min-height: 50px; padding: 8px 0 }
+.mem-agenda a + a { border-top: 1px solid var(--line) }
+.mem-agenda a:is(:hover,:focus-visible) strong { color: var(--pink-dark) }
+.mem-agenda strong { font-size: 14px; font-weight: 500; line-height: 1.6 }
+.mem-agenda span { background: var(--card-mint); color: var(--ink); border-radius: 8px; padding: 4px 7px; font-size: 12px }
+.mem-agenda .icon { color: var(--muted) }
+@media (max-width: 480px) {
+    .mem-day .mem-event-dot { top: 5px; bottom: auto; left: 5px; width: 5px; height: 5px }
+    .mem-month-summary { font-size: 12px; gap: 2px 7px; margin-inline: 3px }
+    .mem-month-summary .mem-link { font-size: 12px; gap: 2px }
+}

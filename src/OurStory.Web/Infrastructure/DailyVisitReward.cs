@@ -5,6 +5,7 @@
 using OurStory.Core;
 using OurStory.Core.Time;
 using OurStory.Services.HeartPoints;
+using OurStory.Web.Api;
 using System.Collections.Concurrent;
 
 namespace OurStory.Web.Infrastructure;
@@ -51,7 +52,7 @@ public static class DailyVisitReward {
     }
 
     private static async Task AwardAsync(HttpContext context) {
-        if (!HttpMethods.IsGet(context.Request.Method)
+        if (!HttpMethods.IsGet(context.Request.Method) || NavigationEndpoints.IsRefresh(context.Request) || Games.GameRoom.IsRefresh(context.Request)
             || context.User.Role() is not (UserRole.Boy or UserRole.Girl)
             || context.User.UserId() is not { } userId) {
             return;

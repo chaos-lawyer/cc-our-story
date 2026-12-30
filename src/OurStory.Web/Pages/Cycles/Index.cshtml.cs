@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using OurStory.Core;
 using OurStory.Core.Models;
+using OurStory.Core.Entities;
 using OurStory.Core.Time;
 using OurStory.Services.Cycles;
 using OurStory.Web.Infrastructure;
@@ -16,6 +17,7 @@ namespace OurStory.Web.Pages.Cycles;
 /// 花信如期页面
 /// </summary>
 [Authorize]
+[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class IndexModel(ICycleService cycles, SiteClock clock) : PageModel {
     private const int PageSize = PageNumbers.CycleHistoryPageSize;
 
@@ -123,13 +125,18 @@ public sealed class IndexModel(ICycleService cycles, SiteClock clock) : PageMode
     /// <returns>页面响应</returns>
     public async Task<IActionResult> OnPostStartAsync(
         string requestKey,
+        CycleVisibility? visibility,
         bool confirmSuspicious,
         CancellationToken cancellationToken) {
         if (!IsCoupleAccount(out var userId)) {
             return Forbid();
         }
 
-        var result = await cycles.StartAsync(userId, requestKey, confirmSuspicious, cancellationToken);
+        if (!ModelState.IsValid) {
+            return RedirectWith(new CycleWriteResult(CycleWriteStatus.Invalid, "请重新选择可见范围。"));
+        }
+        PendingRecord = new CycleRecordSubmission(clock.Today, null, "", requestKey, confirmSuspicious, visibility ?? CycleVisibility.Private);
+        var result = await cycles.CreateAsync(userId, PendingRecord, cancellationToken);
         if (result.Status != CycleWriteStatus.RequiresConfirmation) {
             return RedirectWith(result);
         }
@@ -145,9 +152,9 @@ public sealed class IndexModel(ICycleService cycles, SiteClock clock) : PageMode
     /// </summary>
     /// <param name="cancellationToken">取消令牌</param>
     /// <returns>页面响应</returns>
-    public async Task<IActionResult> OnPostEndAsync(CancellationToken cancellationToken) =>
+    public async Task<IActionResult> OnPostEndAsync(int id, int revision, CancellationToken cancellationToken) =>
         IsCoupleAccount(out var userId)
-            ? RedirectWith(await cycles.EndAsync(userId, cancellationToken))
+            ? RedirectWith(await cycles.EndAsync(userId, id, revision, cancellationToken))
             : Forbid();
 
     /// <summary>
@@ -161,10 +168,13 @@ public sealed class IndexModel(ICycleService cycles, SiteClock clock) : PageMode
     /// <param name="cancellationToken">取消令牌</param>
     /// <returns>页面响应</returns>
     public async Task<IActionResult> OnPostCreateAsync(
+        int editId,
+        int revision,
         DateOnly startDate,
         DateOnly? endDate,
         string? note,
         string requestKey,
+        CycleVisibility? visibility,
         bool confirmSuspicious,
         CancellationToken cancellationToken) {
         if (!IsCoupleAccount(out var userId)) {
@@ -174,7 +184,8 @@ public sealed class IndexModel(ICycleService cycles, SiteClock clock) : PageMode
             return RedirectWith(new CycleWriteResult(CycleWriteStatus.Invalid, "请检查补记的日期，再重新提交。"));
         }
 
-        var submission = new CycleRecordSubmission(startDate, endDate, note ?? string.Empty, requestKey, confirmSuspicious);
+        var submission = new CycleRecordSubmission(startDate, endDate, note ?? string.Empty, requestKey,
+            confirmSuspicious, visibility ?? CycleVisibility.Private, editId, revision);
         var result = await cycles.CreateAsync(userId, submission, cancellationToken);
         if (result.Status != CycleWriteStatus.RequiresConfirmation) {
             return RedirectWith(result);
@@ -212,7 +223,11 @@ public sealed class IndexModel(ICycleService cycles, SiteClock clock) : PageMode
         CycleIntimacyProtection intimacyProtection,
         CycleIntimacyOutcome intimacyOutcome,
         string? note,
-        CancellationToken cancellationToken) {
+        CancellationToken cancellationToken,
+        CycleVisibility? visibility = null,
+        string? careRequest = null,
+        int editId = 0,
+        int revision = 0) {
         if (!IsCoupleAccount(out var userId)) {
             return Forbid();
         }
@@ -227,7 +242,11 @@ public sealed class IndexModel(ICycleService cycles, SiteClock clock) : PageMode
             isIntimate,
             intimacyProtection,
             intimacyOutcome,
-            intimacyCount);
+            intimacyCount,
+            visibility ?? CycleVisibility.Private,
+            careRequest ?? "",
+            editId,
+            revision);
 
         // 未提供日期或枚举无法绑定时不能按默认值写入。
         var result = ModelState.IsValid && date != default
@@ -238,6 +257,21 @@ public sealed class IndexModel(ICycleService cycles, SiteClock clock) : PageMode
         }
         return date == default ? RedirectWith(result) : RedirectWith(result, date.Year, date.Month);
     }
+
+    public async Task<IActionResult> OnPostHomeAsync(bool show, CancellationToken cancellationToken) =>
+        IsCoupleAccount(out var userId)
+            ? RedirectWith(await cycles.SetHomeAsync(userId, show, cancellationToken))
+            : Forbid();
+
+    public async Task<IActionResult> OnPostReplyAsync(int id, int revision, bool withdraw, string? reply, CancellationToken cancellationToken) =>
+        IsCoupleAccount(out var userId) && ModelState.IsValid
+            ? RedirectWith(await cycles.ReplyAsync(userId, id, revision, withdraw, reply, cancellationToken))
+            : Forbid();
+
+    public async Task<IActionResult> OnPostWithdrawAsync(bool day, int id, int revision, CancellationToken cancellationToken) =>
+        IsCoupleAccount(out var userId) && ModelState.IsValid
+            ? RedirectWith(await cycles.WithdrawAsync(userId, day, id, revision, cancellationToken))
+            : Forbid();
 
     #region 私有方法
 

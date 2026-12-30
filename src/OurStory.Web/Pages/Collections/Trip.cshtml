@@ -1,0 +1,95 @@
+@page "/collections/trip/{id:int}"
+@model OurStory.Web.Pages.Collections.TripModel
+@inject ISettingsService Settings
+@{
+    ViewData["ActiveNav"] = "collections";
+    ViewData["Bundle"] = "collections";
+    ViewData["Title"] = "收成一本故事集";
+    var site = await Settings.GetAsync();
+    var plan = Model.Source.Plan;
+    var from = Model.Info.StartDate!.Value;
+    var to = Model.Info.EndDate!.Value;
+    var start = from.ToString("yyyy-MM-dd");
+    var end = to.ToString("yyyy-MM-dd");
+}
+<main id="main" class="sc-page">
+    <a class="sc-link" href="@PlanBook.Link(plan.Id)">@Icon("arrow-left")返回旅行计划</a>
+    <header class="sc-head">
+        <small>@(Model.Preview == null ? "收成一本故事集" : "预览 · 还没有创建")</small>
+        <h1>@plan.Title</h1>
+        @if (Model.Preview == null) {
+            <p>选好出发和回家的日子，看看这一路留下了什么。<br>确认后才收好，只有你们俩能翻阅。</p>
+        } else {
+            <p>@from.ToString("yyyy.MM.dd")@(from == to ? "" : $" — {to:yyyy.MM.dd}")　<a class="sc-link" href="?from=@start&to=@end">改日期</a></p>
+        }
+    </header>
+    <div asp-validation-summary="All" class="sc-warning" role="alert"></div>
+    @if (Model.Preview == null) {
+        <div class="sc-editor">
+            <form method="get" class="sc-fields" data-trip-range>
+                <div class="sc-period">
+                    <label>出发日<input name="from" type="date" value="@start" min="0002-01-01" max="9998-12-31" required></label>
+                    <label>回家日<input name="to" type="date" value="@end" min="0002-01-01" max="9998-12-31" required></label>
+                </div>
+                <small>先找出这几天双方已发布的日记、照片和已实现的心愿，再一起挑选。</small>
+                <button class="sc-primary" name="preview" value="true">预览这段旅程</button>
+            </form>
+        </div>
+    } else if (Model.Preview.Items.Count == 0) {
+        <div class="sc-empty">
+            <p>这几天还没有已发布的日记、照片或实现的心愿。可以换个日期，或先写下最难忘的一幕。</p>
+            <a class="sc-link" href="/admin/moments/edit?quick=true&from=plans&project=@plan.Id&date=@start">@Icon("pen-line") 写一条随手记</a>
+        </div>
+    } else {
+        <form method="post" class="sc-pick sc-trip-form">
+            <input type="hidden" name="version" value="@plan.Version">
+            <input type="hidden" name="Info.IsTrip" value="true">
+            <input type="hidden" name="Info.StartDate" value="@start">
+            <input type="hidden" name="Info.EndDate" value="@end">
+            <p class="sc-hint">这几天的回忆已勾选，可以增减。日记会带上封面和已授权的足迹，勾选的照片还会单独展示。</p>
+            @if (Model.Preview.Limited) {
+                <p class="sc-warning">这次先预览 200 项。可以缩短日期范围，或收好后再补选。</p>
+            }
+            @foreach (var (kind, label) in new[] { ("check", "实现的心愿"), ("diary", "旅途日记"), ("photo", "精选照片") }) {
+                var group = Model.Preview.Items.Where(i => i.Kind == kind).ToArray();
+                if (group.Length == 0) continue;
+                <section class="sc-trip-group">
+                    <div class="sc-top">
+                        <h2>@label <small>· @group.Length</small></h2>
+                        @if (group.Length > 1) {
+                            <button type="button" class="sc-link" data-trip-select hidden>全选</button>
+                        }
+                    </div>
+                    <div class="sc-options @(kind == "photo" ? "sc-images" : "")">
+                        @foreach (var item in group) {
+                            var linked = kind == "check" && Model.Source.Wishes.Contains(item.Source);
+                            var inRange = item.Date >= from && item.Date <= to;
+                            <label>
+                                <input type="checkbox" name="picked" checked="@(Model.Selected?.Contains(item.Key) ?? inRange)" value="@item.Key">
+                                @if (item.Picture is string picture) {
+                                    if (kind == "check") {
+                                        <img src="@picture" alt="" loading="lazy">
+                                    } else {
+                                        <partial name="_MemoryThumb" model="picture" />
+                                    }
+                                }
+                                <span>
+                                    @item.Title
+                                    <small>@(item.Date?.ToString("yyyy.MM.dd") ?? "日期未记") @(item.Diary != null ? "· " + site.RoleName(item.Diary.Author) : linked ? "· 本次计划" : "") @(!inRange ? "· 可补选" : "")</small>
+                                </span>
+                            </label>
+                        }
+                    </div>
+                </section>
+            }
+            <div class="sc-fields">
+                <label>故事集的名字<input asp-for="Info.Title" maxlength="80" required></label>
+                <label>开篇的话<textarea asp-for="Info.Description" rows="3" maxlength="600" placeholder="写给以后翻到这里的我们（选填）"></textarea></label>
+            </div>
+            <div class="sc-save">
+                <span data-pick-count aria-live="polite">请核对选中的回忆</span>
+                <button class="sc-primary" name="confirm" value="true">确认收成故事集</button>
+            </div>
+        </form>
+    }
+</main>

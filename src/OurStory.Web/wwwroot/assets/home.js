@@ -3,11 +3,102 @@
 
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-/* 相伴计时器 */
+  // 常用项跨设备更新时，只合并同地址提醒。具体信件、分工和约会保留直达链接。
+  const links = document.querySelector('.home-links');
+  if (links) {
+    const pins = links.querySelector('.home-pins');
+    const paths = () => [...pins.querySelectorAll('a')].map(a => a.getAttribute('href'));
+    function syncToday(today, shortcuts) {
+      if (!today) return;
+      const reminders = [...today.querySelectorAll('[data-order]')].sort((a, b) => a.dataset.order - b.dataset.order);
+      const now = today.querySelector('.home-now');
+      const later = today.querySelector('.home-later');
+      const overflow = today.querySelector('.home-overflow');
+      const limit = Number(today.dataset.limit);
+      let count = 0;
+      for (const row of reminders) {
+        row.hidden = shortcuts.includes(row.getAttribute('href'));
+        if (!row.hidden) (count++ < limit ? now : later).append(row);
+      }
+      overflow.hidden = count <= limit;
+      if (overflow.hidden) overflow.open = false;
+      overflow.querySelector('summary span').textContent = Math.max(0, count - limit);
+      today.hidden = count === 0;
+    }
+    const current = () => links.querySelector('.home-actions');
+    syncToday(current(), paths());
+    document.addEventListener('home-pins-change', event => syncToday(current(), event.detail.paths));
+
+    // 保留页面焦点、已展开的分工和本地尚未同步的常用项，后台或断网时沿用原内容。
+    let refreshing = false;
+    async function refreshToday() {
+      if (document.hidden || refreshing || !navigator.onLine) return;
+      refreshing = true;
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 10000);
+      try {
+        const response = await fetch('/?handler=Today', {
+          cache:'no-store', redirect:'error', credentials:'same-origin', signal:controller.signal
+        });
+        if (!response.ok || response.headers.get('X-Viewer-Id') !== document.body.dataset.viewer) return;
+        const fresh = new DOMParser().parseFromString(await response.text(), 'text/html').querySelector('.home-links');
+        if (!fresh || document.hidden) return;
+        const status = fresh.querySelector('.home-pins').dataset.status;
+        if (status !== pins.dataset.status) {
+          pins.dataset.status = status;
+          document.dispatchEvent(new Event('home-status-change'));
+        }
+        const old = current();
+        const next = fresh.querySelector('.home-actions');
+        if (next) {
+          syncToday(next, paths());
+          for (const key of ['.home-overflow', '.home-agenda']) {
+            const group = next.querySelector(key);
+            if (group && !group.hidden && old?.querySelector(key)?.open) group.open = true;
+          }
+          if (!old) pins.before(next);
+          else if (!old.isEqualNode(next)) {
+            const focused = old.contains(document.activeElement) ? document.activeElement : null;
+            const href = focused?.getAttribute('href');
+            old.replaceWith(next);
+            if (focused) {
+              const match = href ? [...next.querySelectorAll('a')].find(a => a.getAttribute('href') === href)
+                : next.querySelector(focused.closest('.home-agenda') ? '.home-agenda summary' : '.home-overflow summary');
+              match?.focus({preventScroll:true});
+            }
+          }
+        } else old?.remove();
+        if (fresh.dataset.line !== links.dataset.line || fresh.dataset.lineUrl !== links.dataset.lineUrl) {
+          const sentence = document.querySelector('.home-hero .subtitle');
+          const url = fresh.dataset.lineUrl;
+          const text = fresh.dataset.line;
+          if (url) {
+            const a = document.createElement('a');
+            a.href = url;
+            a.textContent = text;
+            sentence.replaceChildren(a);
+          } else sentence.textContent = text;
+          links.dataset.line = text;
+          if (url) links.dataset.lineUrl = url;
+          else delete links.dataset.lineUrl;
+        }
+      } catch { /* 保留现有内容，下一次回到前台时重试。 */ }
+      finally { clearTimeout(timeout); refreshing = false; }
+    }
+    document.addEventListener('visibilitychange', refreshToday);
+    window.addEventListener('pageshow', e => { if (e.persisted) refreshToday(); });
+    window.addEventListener('focus', refreshToday);
+    window.addEventListener('online', refreshToday);
+    setInterval(refreshToday, 60000);
+  }
+
+  /* 相伴计时器 */
   const together = document.querySelector('.together[data-love-start]');
   if (together) {
     const start = new Date(together.dataset.loveStart.replace(' ', 'T')).getTime();
     const totalDays = together.querySelector('[data-total-days]');
+    const naturalDay = Number(totalDays?.textContent);
+    const midnight = Date.parse(totalDays?.dataset.midnight || "");
     const fields = Object.fromEntries(
       ['days', 'hours', 'minutes', 'seconds'].map((key) => [key, together.querySelector(`[data-time="${key}"]`)])
     );
@@ -20,7 +111,7 @@
           minutes: Math.floor(distance / 60000) % 60,
           seconds: Math.floor(distance / 1000) % 60
         };
-        if (totalDays && totalDays.textContent !== String(values.days)) totalDays.textContent = String(values.days);
+        if (totalDays && Date.now() >= midnight) totalDays.textContent = String(naturalDay + 1 + Math.floor((Date.now() - midnight) / 86400000));
         Object.keys(values).forEach((key) => {
           if (fields[key]) {
             fields[key].textContent = key === 'days' ? String(values[key]) : String(values[key]).padStart(2, '0');
@@ -43,32 +134,10 @@
       document.addEventListener('visibilitychange', syncClock);
       matchMedia('(max-width: 760px)').addEventListener('change', syncClock);
       syncClock();
+    } else {
+      const summary = together.querySelector('.heart-summary');
+      summary?.addEventListener('click', () => summary.setAttribute('aria-expanded', String(summary.getAttribute('aria-expanded') !== 'true')));
     }
-  }
-
-  const pins = [...document.querySelectorAll('[data-pin]')];
-  const tray = document.querySelector('.home-pins');
-  if (tray && pins.length) {
-    const key = 'cc-pins-' + document.body.dataset.viewer;
-    const render = () => {
-      const picks = pins.filter(input => input.checked);
-      tray.replaceChildren(...picks.map(input => {
-        const link = document.createElement('a');
-        link.href = input.dataset.path;
-        link.textContent = input.parentElement.textContent.trim();
-        return link;
-      }));
-      tray.hidden = !picks.length;
-      for (const pin of pins) pin.disabled = !pin.checked && picks.length >= 2;
-      try { localStorage.setItem(key, JSON.stringify(picks.map(input => input.dataset.pin))); } catch { /* 本页有效 */ }
-    };
-    let saved;
-    try { saved = JSON.parse(localStorage.getItem(key)); } catch { /* 可选偏好 */ }
-    pins.forEach(pin => {
-      pin.checked = Array.isArray(saved) && saved.slice(0, 2).includes(pin.dataset.pin);
-      pin.addEventListener('change', render);
-    });
-    render();
   }
 
   /* 首页中间的爱心：点一下就是一次心动，身份由服务端认，前端只负责好看 */
@@ -169,7 +238,7 @@
         window.clearTimeout(holdRepeat);
         holdActive = false;
         mark.classList.remove('is-holding');
-        const cappedLabel = role === 'guest' ? '今天的 99 份祝福已经全部送达' : '今天的 99 次心动已经全部送达';
+        const cappedLabel = limitFeedbackText();
         heart.setAttribute('aria-label', cappedLabel);
         heart.title = cappedLabel + '，明天再继续';
         showLimitFeedback();
@@ -184,7 +253,7 @@
       return capped;
     };
 
-    const celebrate99 = () => {
+    const celebrateLimit = () => {
       if (document.querySelector('.heart-celebration')) return;
       celebrating = true;
       window.clearTimeout(feedbackTimer);
@@ -220,8 +289,8 @@
       const banner = document.createElement('div');
       banner.className = 'celebration-banner';
       banner.innerHTML = role === 'guest'
-        ? '99 份祝福 · 愿你们长长久久<small>BEST WISHES FOR YOU</small>'
-        : '99 次心动 · 爱你长长久久<small>LOVE WITHOUT END</small>';
+        ? dailyLimit + ' 份祝福 · 愿你们长长久久<small>BEST WISHES FOR YOU</small>'
+        : dailyLimit + ' 次心动 · 爱你长长久久<small>LOVE WITHOUT END</small>';
       layer.appendChild(banner);
       document.body.appendChild(layer);
       window.setTimeout(() => {
@@ -286,9 +355,7 @@
       } else if (comboCount >= 2) {
         feedback.textContent = (role === 'guest' ? '祝福连击 · ' : '想你连击 · ') + '×' + comboCount;
       } else {
-        feedback.textContent = role === 'guest'
-          ? '第 ' + num(stats.today) + ' 份祝福已送达'
-          : '第 ' + num(stats.today) + ' 次想你已送达';
+        feedback.textContent = '正在记下…';
       }
 
       window.clearTimeout(feedbackTimer);
@@ -345,6 +412,14 @@
         .then((response) => response.json().then((data) => (response.ok ? data : Promise.reject(data))))
         .then((data) => {
           sync(data);
+          if (data.ok && !queue.length && !data.limited && isAtLimit()) {
+            celebrateLimit();
+          } else if (data.ok && !queue.length && !data.limited) {
+            feedback.className = 'heart-feedback is-on';
+            feedback.textContent = '今天第 ' + num(stats.today) + (role === 'guest' ? ' 份祝福' : ' 次想你');
+            clearTimeout(feedbackTimer);
+            feedbackTimer = setTimeout(clearComboFeedback, 1400);
+          }
           if (data.limited && isAtLimit()) setLimitState();
         })
         .catch((data) => {
@@ -415,10 +490,6 @@
 
       beat();
       showCombo(source);
-      if (selfToday === dailyLimit) {
-        stopLongPress(false);
-        celebrate99();
-      }
       if (setLimitState()) stopLongPress(false);
       schedule();
     };

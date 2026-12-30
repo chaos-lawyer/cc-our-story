@@ -236,7 +236,14 @@ public sealed record CycleLogPayload(
     string OutcomeName,
     string RecordedBy,
     string RecordedAt,
-    string RecordedAtText) {
+    string RecordedAtText,
+    int Id,
+    int Revision,
+    int Visibility,
+    string CareRequest,
+    bool Mine,
+    int IntimacyProtection,
+    int IntimacyOutcome) {
     /// <summary>
     /// 将每日补充记录转换为前端传输模型
     /// </summary>
@@ -261,6 +268,13 @@ public sealed record CycleLogPayload(
             log.IntimacyOutcome.Name(),
             log.CreatedByName,
             log.CreatedAt.ToString("yyyy-MM-ddTHH:mm:ss", CultureInfo.InvariantCulture),
-            log.CreatedAt.ToString("MM-dd HH:mm", CultureInfo.InvariantCulture));
+            log.CreatedAt.ToString("MM-dd HH:mm", CultureInfo.InvariantCulture),
+            log.Id,
+            log.Revision,
+            (int)log.Visibility,
+            log.CareRequest,
+            log.Mine,
+            (int)log.IntimacyProtection,
+            (int)log.IntimacyOutcome);
     }
 }

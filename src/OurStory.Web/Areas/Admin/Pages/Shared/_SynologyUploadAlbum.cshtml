@@ -1,10 +1,18 @@
+@model bool
 <div class="upload-album" data-upload-album>
     <label class="field">
-        <span>同时加入我的私人相册（可选）</span>
+        <span>目标相册</span>
         <select name="albumId">
             <option value="">仅存入个人图库</option>
         </select>
     </label>
-    <button type="button" class="btn btn-ghost btn-small" hidden>加载更多相册</button>
+    <div class="album-actions">
+        @if (Model)
+        {
+            <button type="button" class="btn btn-small" data-album-save hidden>设为日记默认</button>
+        }
+        <button type="button" class="btn btn-ghost btn-small" data-album-refresh>刷新相册</button>
+        <button type="button" class="btn btn-ghost btn-small" data-album-more hidden>加载更多相册</button>
+    </div>
     <small role="status"></small>
 </div>

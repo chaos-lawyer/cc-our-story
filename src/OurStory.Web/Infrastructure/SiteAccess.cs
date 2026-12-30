@@ -81,6 +81,11 @@ public static class SiteAccess {
         var response = context.Response;
         response.Headers.CacheControl = "private, no-store";
         response.Headers["X-Robots-Tag"] = "noindex, nofollow";
+        if (context.GetEndpoint()?.Metadata.GetMetadata<FamilyLink>() != null) {
+            response.Headers["Referrer-Policy"] = "no-referrer";
+            await next(context);
+            return;
+        }
         if (context.User.IsOwner() || path == "/login" || path == "/login/" ||
             !await IsPrivateAsync(context.RequestServices.GetRequiredService<ISettingsService>(), context.RequestAborted)) {
             await next(context);
@@ -120,6 +125,21 @@ public static class SiteAccess {
             }
             if (path is "/memories" or "/memories/timeline") Keep("p", 1, 1000000);
         }
+        if (path == "/checklist") Keep("focus", 1, int.MaxValue);
+        if (path is "/plans/detail" or "/plans/new" or "/wedding") {
+            Keep("project", 1, int.MaxValue);
+            Keep("day", 0, int.MaxValue);
+            Keep("comment", 1, int.MaxValue);
+            if (path == "/plans/new") Keep("item", 1, int.MaxValue);
+            if (path == "/plans/new" && PlanBook.Find(request.Query["kind"]) is { } kind)
+                safe = safe.Add("kind", kind.Key);
+        }
+        if (path is "/pacts/detail" or "/pacts/care" or "/pacts/write") {
+            Keep("id", 1, int.MaxValue);
+            if (path == "/pacts/detail") Keep("read", 1, int.MaxValue);
+            if (path == "/pacts/write") Keep("affinity", 1, int.MaxValue);
+        }
+        if (path == "/pacts/review") Keep("year", 1, 9999);
         if (path == "/admin/moments" && request.Query["filter"] == "drafts") safe = safe.Add("filter", "drafts");
         if (path is "/moments" or "/shop" or "/shop/warehouse" or "/affinity" or "/cycles" or "/admin/moments"
             or "/admin/anniversaries" or "/admin/comments" or "/admin/media" or "/admin/shop") {

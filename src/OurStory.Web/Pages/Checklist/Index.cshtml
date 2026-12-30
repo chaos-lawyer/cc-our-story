@@ -1,0 +1,213 @@
+@page "/checklist"
+@model OurStory.Web.Pages.Checklist.IndexModel
+@{
+    ViewData["Title"] = "恋爱清单";
+    ViewData["ActiveNav"] = "checklist";
+    ViewData["Bundle"] = "checklist";
+    var trash = Model.Filter == "trash";
+    var options = new[] { ("all", "全部", Model.Total), ("open", "想做", Model.Total - Model.Done), ("done", "已完成", Model.Done) };
+}
+<main class="cl-page" id="main">
+    <header class="cl-heading">
+        <a href="/">@Icon("arrow-left") 回家</a>
+        <a href="/pacts">@Icon("hand-heart") 恋爱公约</a>
+        <span>@Icon("lock") 仅两人可见</span>
+    </header>
+    <section class="cl-cover">
+        <div class="cl-intro">
+            <h1>恋爱清单</h1>
+            <p>@(Model.Total == 0 ? "有些小事，想和你一起做。" : Model.Done == Model.Total ? "这一页的愿望都实现了。接下来想去哪儿？" : "不用赶进度，我们有好多好多个明天。")</p>
+        </div>
+        <svg class="cl-art" viewBox="0 0 124 98" fill="none" aria-hidden="true" stroke-linecap="round" stroke-linejoin="round">
+            <g transform="rotate(12 66 50)">
+                <rect x="41" y="16" width="60" height="76" rx="7" fill="#d99886" opacity=".28"/>
+                <rect x="40" y="12" width="60" height="76" rx="7" fill="#ffdfd3" stroke="#d68f85"/>
+            </g>
+            <g transform="rotate(-11 53 47)">
+                <rect x="23" y="11" width="62" height="76" rx="6" fill="#fffaf6" stroke="#c77878" stroke-width="1.6"/>
+                <path d="M38 42l4 4 6-8m-10 19 4 4 6-8" stroke="#b94968" stroke-width="2.5"/>
+                <path d="M55 43h17M55 58h12M39 71h20" stroke="#deaa9e" stroke-width="2.5"/>
+                <path d="M47 18v-5a7 7 0 0114 0v5h6v8H41v-8Z" fill="#eda58a" stroke="#c47e72"/>
+            </g>
+            <path d="M90 81C54 64 78 44 88 58c12-20 33-1 2 23Z" fill="#dc7892" stroke="#af4463" stroke-width="1.5"/>
+            <path d="m104 29 5-8m0 15 10-2M12 19l-6-6" stroke="#d79a64" stroke-width="2.7"/>
+        </svg>
+        <div class="cl-progress">
+            <span data-progress>已完成 <b>@Model.Done</b> / @Model.Total 件</span>
+            <progress value="@Model.Done" max="@Math.Max(1, Model.Total)" aria-label="恋爱清单完成进度"></progress>
+        </div>
+    </section>
+    @if (Model.Notice != null) {
+        <div class="cl-notice" role="status">@Model.Notice
+            @if (!string.IsNullOrEmpty(Model.Unsent)) {
+                <details><summary>查看刚才填写的文字</summary><p class="cl-text">@Model.Unsent</p></details>
+            }
+        </div>
+    }
+    @if (!trash) {
+        <section class="cl-compose" aria-label="添加清单">
+            <form method="post" asp-page-handler="Add" class="cl-new">
+                <input name="title" maxlength="100" required placeholder="下一件想一起做的事…" aria-label="想一起做的事" autocomplete="off">
+                <button class="cl-primary" type="submit">@Icon("plus") 添加</button>
+            </form>
+            <div class="cl-tools">
+                <a href="/checklist/ideas">@Icon("sparkles") 挑选灵感</a>
+                <details open="@(Model.Batch != null)" class="cl-batch">
+                    <summary>@Icon("list-checks") 批量添加</summary>
+                    <form method="post" asp-page-handler="Add" class="cl-form">
+                        <label>把以前的清单贴到这里，一行一件事
+                            <textarea name="batch" rows="6" required placeholder="一起去看海&#10;- [x] 去第一次见面的地方拍张合照">@Model.Batch</textarea>
+                        </label>
+                        <small>每次最多 100 件，跳过重名项。用 [x] 开头标记已完成，以后可以补日期。</small>
+                        <button type="submit" class="cl-primary">加入清单</button>
+                    </form>
+                </details>
+            </div>
+        </section>
+    }
+    <nav class="cl-tabs" aria-label="清单状态">
+        @foreach (var (key, label, count) in options) {
+            <a href="@Model.UrlFor(key, search: Model.Search)" aria-current="@(Model.Filter == key ? "page" : null)">@label <span>@count</span></a>
+        }
+        <a href="/checklist?view=trash" aria-label="回收站" class="cl-trash" aria-current="@(trash ? "page" : null)">@Icon("trash-2")<span>回收站</span></a>
+    </nav>
+    @if (trash) {
+        <h2>回收站</h2>
+        <p>恢复后会保留原来的顺序、勾选状态、日期、备注和照片。</p>
+    }
+    @if (Model.Total > 8 || trash || Model.Search != "") {
+        <form method="get" class="cl-search">
+            <input type="hidden" name="view" value="@Model.Filter">
+            <input type="search" name="q" value="@Model.Search" maxlength="100" placeholder="在标题和备注中查找" aria-label="搜索清单">
+            <button type="submit">搜索</button>
+            @if (Model.Search != "") { <a href="@Model.UrlFor(Model.Filter)">清除</a> }
+        </form>
+    }
+    @if (Model.Entries.Count == 0) {
+        <section class="cl-empty">
+            @if (trash || Model.Search != "" || Model.Total > 0) {
+                <h2>@(Model.Search != "" ? "没找到匹配的事" : trash ? "回收站是空的" : Model.Filter == "open" ? "这里的事都做完啦" : "等你们完成第一件小事")</h2>
+                <a href="/checklist">看看全部</a>
+            } else {
+                <h2>从哪件小事开始？</h2>
+                <p>自己写一件，或从 100 个灵感中挑选。加入后你们都能改。</p>
+                <a href="/checklist/ideas" class="cl-pill">去挑喜欢的 @Icon("arrow-right")</a>
+            }
+        </section>
+    }
+    <div class="cl-items">
+        @for (var index = 0; index < Model.Entries.Count; index++) {
+            var item = Model.Entries[index];
+            var position = Model.Offset + index;
+            var changeForm = $"change-{item.Id}";
+            var date = item.CompletedOn?.ToString("yyyy-MM-dd");
+            <article id="item-@item.Id" class="cl-item @(item.Done ? "is-done" : null)" data-selected="@(item.Id == Model.Selected ? "true" : null)">
+                <form method="post" asp-page-handler="Change" id="@changeForm" class="cl-toggle">
+                    <input type="hidden" name="id" value="@item.Id">
+                    <input type="hidden" name="version" value="@item.Version">
+                    <input type="hidden" name="view" value="@Model.Filter">
+                    <input type="hidden" name="q" value="@Model.Search">
+                    <input type="hidden" name="p" value="@Model.Number">
+                    @if (!trash) {
+                        <button type="submit" name="action" value="toggle" data-toggle aria-pressed="@(item.Done ? "true" : "false")"
+                                aria-label="@(item.Done ? "取消完成" : "标记完成")，@item.Title">
+                            <span>@if (item.Done) { @Icon("check") }</span>
+                        </button>
+                    }
+                </form>
+                <div class="cl-copy">
+                    <h2>@item.Title</h2>
+                    @if (item.Done) {
+                        <small class="cl-date">@Icon("heart") @(date == null ? "一起完成了" : $"{date} 完成")</small>
+                    }
+                    @if (item.Note.Length > 0) { <p class="cl-text">@item.Note</p> }
+                    @if (item.HasPicture && !trash) {
+                        var photo = Url.Page("/Checklist/Index", "Photo", new { id = item.Id, v = item.Version });
+                        <button type="button" class="cl-photo" data-lightbox="checklist" data-full="@photo" data-preview="@photo" data-caption="@item.Title" aria-label="放大照片，@item.Title">
+                            <img src="@photo" alt="@item.Title" loading="lazy" decoding="async">
+                        </button>
+                    }
+                    @if (!trash) {
+                        <div class="cl-links">
+                            @if (Model.PlanLinks?.GetValueOrDefault(item.Id) is {} linked) {
+                                var type = PlanBook.Find(linked.Kind);
+                                <a href="@PlanBook.Link(linked.Project)" data-plan-linked>
+                                    @Icon(type?.Icon ?? "list-checks")
+                                    <span>@(linked.Archived ? "计划已归档" : "查看计划") · @linked.Title</span>
+                                </a>
+                            } else if (!item.Done && Model.PlanLinks != null) {
+                                var type = PlanBook.Find(PlanBook.SuggestedKind(item.IdeaId, item.Title))!;
+                                <a href="/plans/new?item=@item.Id" data-plan-new>
+                                    @Icon(type.Key == "custom" ? "list-checks" : type.Icon)
+                                    @(type.Key == "travel" ? "转为旅行计划" : "转为计划")
+                                </a>
+                            }
+                            @if (item.Done) {
+                                <a href="/admin/moments/edit?from=checklist&date=@date&item=@item.Id">@Icon("book-heart") @(date == null ? "写日记" : "写下这一天")</a>
+                            }
+                            <a href="/collections/pick?item=@item.Id">关联已有日记</a>
+                            @if (item.CompletedOn is {} when) {
+                                <a href="/memories/calendar?year=@when.Year&month=@when.Month#day-@when.Day">翻到那天 @Icon("chevron-right")</a>
+                            }
+                        </div>
+                        @foreach (var link in Model.Links.Where(l => l.ItemId == item.Id)) {
+                            <form class="cl-links" method="post" asp-page-handler="Unlink">
+                                <input type="hidden" name="item" value="@item.Id">
+                                <input type="hidden" name="diary" value="@link.DiaryId">
+                                <a href="@link.Url">@Icon("book-heart")@link.Title</a>
+                                <button type="submit">解除关联</button>
+                            </form>
+                        }
+                    }
+                </div>
+                @if (trash) {
+                    <div class="cl-bin">
+                        <button form="@changeForm" type="submit" name="action" value="restore" data-restore>@Icon("undo-2") 恢复</button>
+                        <details><summary>彻底删除</summary>
+                            <p>将删除这件事和清单中的照片，双方都无法恢复。关联的计划和日记会保留。</p>
+                            <button form="@changeForm" name="action" value="purge" class="cl-danger">确认永久删除</button>
+                        </details>
+                    </div>
+                } else {
+                    <details class="cl-edit">
+                        <summary aria-label="编辑，@item.Title">@Icon("pen-line") 编辑</summary>
+                        <form method="post" asp-page-handler="Change" enctype="multipart/form-data" class="cl-editor cl-form">
+                            <input type="hidden" name="id" value="@item.Id">
+                            <input type="hidden" name="version" value="@item.Version">
+                            <input type="hidden" name="view" value="@Model.Filter">
+                            <input type="hidden" name="q" value="@Model.Search">
+                            <input type="hidden" name="p" value="@Model.Number">
+                            <input type="hidden" name="action" value="edit">
+                            <label>想一起做的事<input name="title" required maxlength="100" value="@item.Title"></label>
+                            <label>完成日期<input type="date" name="completedOn" value="@date" min="1900-01-01" max="@Model.Today.ToString("yyyy-MM-dd")"></label>
+                            <small>填入日期会自动勾选。清空日期保留当前状态，点清单左侧的勾可取消完成。</small>
+                            <label>备注<textarea name="note" maxlength="500" rows="3" placeholder="那天有什么想记住的小细节？">@item.Note</textarea></label>
+                            <label>@(item.HasPicture ? "更换照片" : "留一张照片")<input type="file" name="upload" accept="image/jpeg,image/png,image/webp"></label>
+                            <small>JPG、PNG 或 WebP，最大 20 MB。仅保存一张去除拍摄信息的压缩副本，只有你们俩能看。</small>
+                            @if (item.HasPicture) {
+                                <label class="cl-remove-photo"><input type="checkbox" name="removePhoto" value="true">移除这张照片</label>
+                            }
+                            <button type="submit" class="cl-primary">@Icon("save") 保存修改</button>
+                        </form>
+                        <div class="cl-actions">
+                            @if (Model.CanMove) {
+                                <button form="@changeForm" type="submit" name="action" value="up" data-up disabled="@(position == 0)">@Icon("arrow-up") 上移</button>
+                                <button form="@changeForm" type="submit" name="action" value="down" data-down disabled="@(position == Model.Total - 1)">@Icon("arrow-up") 下移</button>
+                            } else {
+                                <a href="/checklist?focus=@item.Id">在全部中排序</a>
+                            }
+                            <button form="@changeForm" type="submit" name="action" value="remove" data-remove class="cl-danger">@Icon("trash-2") 移到回收站</button>
+                        </div>
+                    </details>
+                }
+            </article>
+        }
+    </div>
+    @if (Model.PageCount > 1) {
+        <nav class="cl-pager" aria-label="清单翻页">
+            @if (Model.Number > 1) { <a href="@Model.UrlFor(Model.Filter, Model.Number - 1, Model.Search)">上一页</a> }
+            <span>@Model.Number / @Model.PageCount</span>
+            @if (Model.Number < Model.PageCount) { <a href="@Model.UrlFor(Model.Filter, Model.Number + 1, Model.Search)">下一页</a> }
+        </nav>
+    }
+</main>

@@ -19,18 +19,40 @@ OURSTORY_TEST_ENGINE=webkit npm test --prefix tests/mobile
 ## 单独复现
 
 ```sh
-bash tests/mobile/run.sh navigation editor
-bash tests/mobile/run.sh photos privacy account
+bash tests/mobile/run.sh navigation nav-sync editor moment-week
+bash tests/mobile/run.sh collections tree together
+bash tests/mobile/run.sh games
+OURSTORY_TEST_ENGINE=webkit bash tests/mobile/run.sh games
+bash tests/mobile/run.sh pacts pact-care couple
+bash tests/mobile/run.sh checklist checklist-plans plans home agenda letters
+bash tests/mobile/run.sh photos upload privacy account
 bash tests/mobile/run.sh interactions notifications fallback
 mkdir -p artifacts/mobile
 OURSTORY_TEST_SHOTS="$PWD/artifacts/mobile" npm test --prefix tests/mobile
 ```
 
+另有单独的短视频测试。安装 FFmpeg 并完成 Release 构建后运行 `node tests/mobile/story-videos.cjs`。它使用两个随机回环端口、模拟 DSM、Chromium 和临时生成的无声 WebM，检查故事集工具栏直达选片、返回定位、群晖关闭时隐藏入口、播放、拖动、忽略 Range 的情况、访客隔离和撤回。未覆盖真实 NAS 与各设备的原片解码。
+
 | 组别 | 主要断言 |
 | --- | --- |
-| navigation | 登录过滤参数、11 个宽度的导航、横屏、焦点和返回、配色、切换账号保留输入。Chromium 额外验证 Service Worker 断网重试和通知提示 |
+| collections | 电脑回忆页的故事集与爱情树入口、旅行预览与去重、挑选页补记后返回、日记和清单双向关联、跨账号精选、纪念册打印、并发冲突、撤回与访客隔离 |
+| tree | 手机「回忆 → 更多视图」中的故事集与爱情树入口、浇水、花果跳转、按月回看、双人日历、全部栏目与清单撤销 |
+| together | 打卡、补记与暂停、共同目标、周末三选与揭晓、约会、清单和情侣券 |
+| checklist-plans | 清单心愿转旅行计划、两人同时创建去重、双向跳转、准备事项与心愿分开完成、关联已有计划与解除关联、访客隔离 |
+| plans | 一起计划的周末默契入口，旅行、备考、备婚和自定义模板，每年独立计划与历史回看、补记纪念日、日期留空与改期、跨账号分工与完成、不同计划的事项隔离、归档与恢复、公开站点的访客隔离 |
+| moment-week | 随手记与完整日记切换、副本恢复、纯图补记、周/月切换与闰日、相册带年份查找与返回、组合检索、天气与标签展示、访客权限 |
+| checklist | 两人共同编辑、排序、完成日期与照片、冲突保护、访客隔离、回收恢复、批量粘贴、灵感去重、搜索与分页 |
+| agenda | 两人同时有事时按本人分工排序、昨日故事、过期待改期、前台更新、访客隔离 |
+| letters | 逐封拆信、跨页定位、私人晚点回、回信预填和寄出后的标记清理 |
+| home | 首页常用入口与清空、两人首次入住、首页新信提醒与正文隐私、单次倒数、备婚分工与改期、双人选择、纸条回复、网络异常保留输入、封存权限、到期寄信和撤回、家庭相册双人确认与撤销 |
+| diaries | 草稿、同日配对与解除、原作者权限、全文搜索、冲突另存、回收恢复、照片注解和年度纪念册权限 |
+| couple | 手写话题、双方揭晓、免费赠送、约期与改期、完成后的日记入口、转私密与收回 |
+| care | 花信默认私密、仅分享照顾、回应、纠错、撤回、首页状态与模型分别同意 |
+| navigation | 登录过滤参数、访客开放的双人确认、11 个宽度的导航、手机和桌面的三组 11 项、设置与管理、自定义入口、逐项访问与高亮、情侣券同页定位、回忆视图返回、后台分组、首页固定入口、横屏、焦点和返回、配色、切换账号保留输入。Chromium 额外验证 Service Worker 断网重试和通知提示 |
+| nav-sync | 同一账号跨浏览器同步、另一账号隔离、旧常用项迁移与清空、桌面顶栏自选与排序、恢复默认、日历和情侣券高亮、窄屏布局、断网重试、防伪令牌和版本冲突 |
 | editor | 日历补写、预览乱序、图片数、私人副本丢包核对、两窗口冲突、提交回执、无脚本发布和撤回 |
 | photos | 六视图、地图交互及底图失败、30 张上限、收起与重开、上传队列、插图与封面、留言、原图失败与省流量模式 |
+| upload | 临时站点绑定回环地址上的模拟群晖，刷新、保存与清除默认相册，核对 PNG 截图的原始字节、相册回读、防重、相册共享后重选和仅选群晖封面发布随手记 |
 | privacy | 双方同名时核对首页、日历、列表和详情的署名，覆盖长昵称、无头像和头像加载失败。同一篇日记混排旧附件与群晖照片。私密站点、允许访客、单篇锁、解锁与撤回。访客直接请求三种规格始终被拒绝 |
 | account | 两账号各两台设备的昵称与登录名、旧站点设置防覆盖、拒绝重名及错误口令、会话失效、口令修改 |
 | interactions | 站点修改保护、首页两人位置互换与心动计数归属、手动备份、切历法、花信输入、同题重试、兑换与履约、氛围组多表单 |

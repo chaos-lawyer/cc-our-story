@@ -5,6 +5,9 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using OurStory.Core.Configuration;
+using OurStory.Core.Models;
+using OurStory.Services.Cycles;
+using OurStory.Web.Infrastructure;
 using System.ComponentModel.DataAnnotations;
 
 namespace OurStory.Web.Areas.Admin.Pages;
@@ -12,7 +15,7 @@ namespace OurStory.Web.Areas.Admin.Pages;
 /// <summary>
 /// 花信如期的模型小结配置页面
 /// </summary>
-public class CycleSettingsModel(ActiveConfiguration configuration) : PageModel {
+public class CycleSettingsModel(ActiveConfiguration configuration, ICycleService cycles) : PageModel {
     /// <summary>
     /// 获取或设置页面输入
     /// </summary>
@@ -42,7 +45,29 @@ public class CycleSettingsModel(ActiveConfiguration configuration) : PageModel {
     /// <summary>
     /// 处理 GET 请求
     /// </summary>
-    public void OnGet() => Load();
+    public CycleConsent? Consent { get; private set; }
+
+    public async Task<IActionResult> OnGetAsync(CancellationToken cancellationToken) {
+        if (User.UserId() is not { } userId) {
+            return Forbid();
+        }
+        try {
+            Consent = await cycles.GetConsentAsync(userId, cancellationToken);
+        } catch (UnauthorizedAccessException) {
+            return Forbid();
+        }
+        Load();
+        return Page();
+    }
+
+    public async Task<IActionResult> OnPostConsentAsync(string scope, bool granted, CancellationToken cancellationToken) {
+        if (User.UserId() is not { } userId) {
+            return Forbid();
+        }
+        var result = await cycles.SetConsentAsync(userId, scope, granted, cancellationToken);
+        TempData["Flash"] = result.Message;
+        return RedirectToPage();
+    }
 
     /// <summary>
     /// 保存花信小结配置
@@ -80,6 +105,10 @@ public class CycleSettingsModel(ActiveConfiguration configuration) : PageModel {
 
     private void Save(OurStoryConfiguration next) {
         var options = next.CycleInsight;
+        if (options.Enabled != Input.Enabled || options.BaseUrl != Trim(Input.BaseUrl).TrimEnd('/')
+            || options.Model != Trim(Input.Model) || !string.IsNullOrWhiteSpace(Input.ApiKey)) {
+            options.ConsentVersion = Guid.NewGuid().ToString("N");
+        }
         options.Enabled = Input.Enabled;
         options.BaseUrl = Trim(Input.BaseUrl).TrimEnd('/');
         options.Model = Trim(Input.Model);

@@ -1,0 +1,22 @@
+@model PactRevision
+@inject OurStory.Core.Time.SiteClock Clock
+<div class="pc-meta">
+    <span class="pc-tag">@OurStory.Web.Pages.Pacts.PactDisplay.Category(Model.Category)</span>
+    <span>第 @Model.Number 版</span>
+</div>
+<h2>@Model.Title</h2>
+@if (Model.Body.Length > 0) { <p class="pc-text">@Model.Body</p> }
+@if (Model.Why.Length > 0) {
+    <div class="pc-why"><b>@Icon("heart") 为什么在意这件事</b><p class="pc-text">@Model.Why</p></div>
+}
+@if (Model.Treat.Length > 0) {
+    <p class="pc-text">@Icon("gift") 自愿补上的小心意 · @Model.Treat</p>
+}
+<div class="pc-pair">
+    <div><span class="pc-sign">@Model.ProposerName</span><small>@Clock.ToLocal(Model.SignedAt).ToString("yyyy.MM.dd") 签署</small></div>
+    @if (Model.CoSignedAt is { } coSigned) {
+        <div><span class="pc-sign">@Model.PartnerName</span><small>@Clock.ToLocal(coSigned).ToString("yyyy.MM.dd") 签署</small></div>
+    } else {
+        <div><span class="pc-blank">@(Model.ShelvedAt.HasValue ? "暂时搁置" : "等待签名")</span></div>
+    }
+</div>

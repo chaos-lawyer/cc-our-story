@@ -10,7 +10,7 @@
     var heart = Model.Heartbeat;
     var isGuest = Model.IsGuest;
     var heartHint = isGuest ? "送上一句祝福" : "点按想你，长按连续发送";
-    var loveStart = Model.LoveStart.ToString("O");
+    var loveStart = Model.LoveDay > 0 ? Model.LoveStart.ToString("O") : "";
 
     var (leftRole, rightRole) = site.HomeGirlOnLeft
         ? (UserRole.Girl, UserRole.Boy)
@@ -20,30 +20,19 @@
     {
         var isBoy = role == UserRole.Boy;
         var key = isBoy ? "boy" : "girl";
-        var avatar = new AvatarModel(site.RoleAvatar(role), isBoy ? "我" : "她", $"avatar-{key}");
+        var avatar = new AvatarModel(site.RoleAvatar(role), System.Globalization.StringInfo.GetNextTextElement(site.RoleName(role)), $"avatar-{key}");
         <article class="person person-@side">
             <partial name="_Avatar" model="avatar" />
             <div>
                 <p>@(isBoy ? "BOY" : "GIRL")</p>
-                <h2>@site.RoleName(role)</h2>
+                <div class="home-name"><h2>@site.RoleName(role)</h2>
+                    @if (User.Role() == role) { <b class="home-me">我</b> }
+                </div>
                 <span class="person-line">@(isBoy ? site.BoySentence : site.GirlSentence)</span>
                 <span class="miss-count@(heart.Role == key ? " is-mine" : "")" data-heart-count="@key">@Icon("heart")想你 <strong>@heart.Totals.GetValueOrDefault(key)</strong></span>
             </div>
         </article>
     }
-
-    var momentsHint = Model.MomentsCount > 0 ? $"已经收藏 {Model.MomentsCount} 个瞬间" : "写下第一个瞬间";
-    var shopHint = Model.ShopCount > 0 ? $"{Model.ShopCount} 件心愿在架上" : "挂上第一件心愿";
-    var features = new (string Icon, string Title, string Description, string Tone, string Hint, string Url)[]
-    {
-        ("camera", "点点滴滴", "收藏照片、文字与每个值得记住的小瞬间", "peach", momentsHint, "/moments"),
-        ("sparkles", "心有灵犀", "每天一个小问题，彼此靠近多一点", "mint", Model.AffinityStatus, "/affinity"),
-        ("calendar-days", "花信如期", "花信有时，关心有迹，记录每一次如期而至", "blue", Model.CycleStatus, "/cycles"),
-        ("calendar-heart", "纪念日", "把重要日期放进时间轴，回看故事，也不错过下一次相逢", "rose", Model.AnniversariesCount > 0 ? $"已记录 {Model.AnniversariesCount} 个重要日子" : "记录第一个重要日子", "/anniversaries"),
-        ("mail", "留言信箱", "写下此刻想对彼此说、又有点害羞的话", "lilac", "悄悄留一句话", ""),
-        ("store", "心意商城", "把想为彼此做的事，变成可以兑换的小心愿", "gold", shopHint, "/shop")
-    };
-    if (!User.IsOwner()) features = features.Where(item => item.Url is "/moments" or "/anniversaries" or "/shop").ToArray();
 }
 <main id="main">
     <section class="home-hero">
@@ -51,7 +40,13 @@
             <partial name="_PhotoStatus" />
             <p class="kicker"><i></i> WELCOME TO OUR LITTLE WORLD <i></i></p>
             <h1><span class="home-title-lead">两个人的</span><span>小宇宙</span></h1>
-            <p class="subtitle">@site.HomeSentence</p>
+            <p class="subtitle">
+                @if (Model.HomeLineUrl is {} url) {
+                    <a href="@url">@Model.HomeLine</a>
+                } else {
+                    @(isGuest ? site.HomeSentence : Model.HomeLine)
+                }
+            </p>
 
             <div class="couple">
                 @{ await RenderPersonAsync(leftRole, "left"); }
@@ -74,19 +69,21 @@
             </div>
 
             <div class="together" data-love-start="@loveStart">
-                <p class="together-letter">@Icon("heart")<span>@Model.LoveLetter</span></p>
+                <p class="together-letter">@Icon("heart")<span class="@(!isGuest && Model.LoveLetter.Length <= 40 ? "short-letter" : null)">@Model.LoveLetter</span></p>
                 <button type="button" class="heart-summary" aria-controls="heart-details" aria-expanded="false">
-                    <span>我们已相伴 <strong data-total-days>@Model.DaysTogether</strong> 天</span>
+                    <span>@if (Model.LoveDay > 0) { <text>相恋第 <strong data-total-days data-midnight="@Model.Midnight.ToString("O")">@Model.LoveDay</strong> 天</text> } else { <text>今天的心动</text> }</span>
                     <span>心动详情 @Icon("chevron-down")</span>
                 </button>
                 <div id="heart-details">
+                @if (Model.LoveDay > 0) {
                 <div class="timer" aria-live="off">
                     <div><strong data-time="days">@Model.DaysTogether</strong><span>天</span></div><b>:</b>
                     <div><strong data-time="hours">00</strong><span>小时</span></div><b>:</b>
                     <div><strong data-time="minutes">00</strong><span>分钟</span></div><b>:</b>
                     <div><strong data-time="seconds">00</strong><span>秒</span></div>
                 </div>
-                <small>始于 @site.LoveStartedAt.ToString("yyyy-MM-dd HH:mm:ss") · 至今</small>
+                <small>始于 @site.LoveStartedAt.ToString("yyyy-MM-dd HH:mm:ss") · 今天是相恋第 @Model.LoveDay 天</small>
+                }
 
                 <div class="heart-board">
                     <div class="heart-board-label"><span>LOVE LETTER</span><i></i><span>心动珍藏</span></div>
@@ -109,78 +106,34 @@
     <section class="feature-section" id="our-space">
         @if (User.IsOwner())
         {
-            <div class="home-links">
-                @if (Model.HasDrafts)
-                {
-                    <a class="home-resume" href="/admin/moments#copies">@Icon("pen-line")有未完成的记录 <strong>继续写 @Icon("chevron-right")</strong></a>
-                }
-                @if (Model.LatestMoments.Count == 0 && !Model.HasDrafts)
-                {
-                    <a href="/admin/moments/edit?from=home">@Icon("book-heart")记录今天的故事 <strong>写第一篇 @Icon("chevron-right")</strong></a>
-                }
-                @if (Model.NextAnniversary is { } next)
-                {
-                    <a href="@next.Url">@Icon("calendar-heart")<span>@next.Title</span>
-                        <strong>@(next.IsToday ? "就是今天" : $"还有 {next.DaysUntil} 天") @Icon("chevron-right")</strong>
-                    </a>
-                }
-                <nav class="home-pins" aria-label="我的常用入口" hidden></nav>
-            </div>
+            <partial name="_HomeLinks" model="Model" />
         }
-        <div class="section-title">
-            <div>
-                <p>OUR SPACE</p>
-                <h2>我们的专属空间</h2>
-            </div>
-            <span>生活不止今天，还有很多值得期待的明天。</span>
-        </div>
-        <div class="feature-grid">
-            @for (var index = 0; index < features.Length; index++)
+        else
+        {
+            var features = new (string Icon, string Title, string Description, string Tone, string Hint, string Url)[]
             {
-                var feature = features[index];
-                var number = (index + 1).ToString("00");
-
-                if (feature.Url.Length > 0)
+                ("camera", "点点滴滴", "翻看公开的日记和照片", "peach", Model.MomentsCount > 0 ? $"已经收藏 {Model.MomentsCount} 个瞬间" : "写下第一个瞬间", "/moments"),
+                ("calendar-heart", "纪念日", "查看重要日子的倒数和周年提醒", "rose", Model.AnniversariesCount > 0 ? $"已记录 {Model.AnniversariesCount} 个重要日子" : "记录第一个重要日子", "/anniversaries"),
+                ("store", "心意商城", "看看两人公开的心愿", "gold", Model.ShopCount > 0 ? $"{Model.ShopCount} 件心愿在架上" : "看看两个人的心愿", "/shop")
+            };
+            <div class="section-title">
+                <div>
+                    <p>OUR SPACE</p>
+                    <h2>我们的专属空间</h2>
+                </div>
+                <span>生活不止今天，还有很多值得期待的明天。</span>
+            </div>
+            <div class="feature-grid">
+                @foreach (var feature in features)
                 {
                     <a class="feature-card @feature.Tone" href="@feature.Url">
-                        <span class="card-top"><span class="feature-icon">@Icon(feature.Icon)</span><small>@number</small></span>
+                        <span class="card-top"><span class="feature-icon">@Icon(feature.Icon)</span><small aria-hidden="true"></small></span>
                         <h3>@feature.Title</h3>
                         <p>@feature.Description</p>
-                        <span class="card-bottom"><span>@feature.Hint</span>@Icon("arrow-right", "card-arrow")</span>
+                        <span class="card-bottom"><span data-home-status>@feature.Hint</span>@Icon("arrow-right", "card-arrow")</span>
                     </a>
                 }
-                else
-                {
-                    <button class="feature-card @feature.Tone" type="button" data-feature="@feature.Title" data-feature-icon="@feature.Icon">
-                        <span class="card-top">
-                            <span class="feature-icon">@Icon(feature.Icon)</span>
-                            <span class="card-meta"><small>@number</small><span class="feature-status">未开放</span></span>
-                        </span>
-                        <h3>@feature.Title</h3>
-                        <p>@feature.Description</p>
-                        <span class="card-bottom"><span>@feature.Hint</span>@Icon("arrow-right", "card-arrow")</span>
-                    </button>
-                }
-            }
-        </div>
-
-        @if (Model.Memories.Count > 0)
-        {
-            <section class="recent-moments" aria-labelledby="on-this-day">
-                <div class="section-title">
-                    <div>
-                        <p>ON THIS DAY</p>
-                        <h2 id="on-this-day">那年今日</h2>
-                    </div>
-                    <a class="section-more" href="/memories/today">往年的今天 @Icon("arrow-right")</a>
-                </div>
-                <div class="mem-story-grid">
-                    @foreach (var entry in Model.Memories.Take(3))
-                    {
-                        <partial name="_MemoryStory" model="@((entry, Model.Site))" />
-                    }
-                </div>
-            </section>
+            </div>
         }
 
         @if (Model.LatestMoments.Count > 0)
@@ -206,7 +159,7 @@
                                 {
                                     <span class="recent-cover" data-cover><partial name="_MomentCover" model="moment" /></span>
                                 }
-                                else
+                                else if (moment.IsLocked || !User.IsOwner())
                                 {
                                     <span class="recent-cover is-empty">@Icon(moment.IsLocked ? "lock" : "image", "cover-placeholder")</span>
                                 }
@@ -220,6 +173,31 @@
                                 </span>
                             </span>
                         </a>
+                    }
+                </div>
+            </section>
+        }
+        else if (User.IsOwner() && !Model.HasDrafts)
+        {
+            <a class="home-first" href="/admin/moments/edit?from=home">
+                @Icon("book-heart") 写第一篇日记 @Icon("arrow-right")
+            </a>
+        }
+
+        @if (Model.Memories.Count > 0)
+        {
+            <section class="recent-moments" aria-labelledby="on-this-day">
+                <div class="section-title">
+                    <div>
+                        <p>ON THIS DAY</p>
+                        <h2 id="on-this-day">那年今日</h2>
+                    </div>
+                    <a class="section-more" href="/memories/today">往年的今天 @Icon("arrow-right")</a>
+                </div>
+                <div class="mem-story-grid">
+                    @foreach (var entry in Model.Memories.Take(3))
+                    {
+                        <partial name="_MemoryStory" model="@((entry, Model.Site))" />
                     }
                 </div>
             </section>

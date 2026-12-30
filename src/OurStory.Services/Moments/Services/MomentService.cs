@@ -28,21 +28,17 @@ internal class MomentService(
     ILlmAtmosphereScheduler atmosphere,
     SiteClock clock) : IMomentService {
     public async Task<PagedList<MomentCard>> GetPageAsync(int page, MomentViewer viewer, CancellationToken cancellationToken = default,
-        UserRole? author = null, int? year = null) {
+        UserRole? author = null, int? year = null, string? search = null, DateOnly? date = null, string? tag = null) {
         var site = await settings.GetAsync(cancellationToken);
         var pageSize = site.MomentsPageSize;
         page = page < 1 ? 1 : page;
 
-        var query = Visible(viewer);
-        if (author is UserRole.Boy or UserRole.Girl) {
-            query = query.Where(m => m.Author != null && m.Author.Role == author);
-        }
-        if (year is >= 2 and <= 9998) {
-            var first = new DateTime(year.Value, 1, 1);
-            var start = clock.ToUtc(first);
-            var end = clock.ToUtc(first.AddYears(1));
-            query = query.Where(m => m.MomentDate >= start && m.MomentDate < end);
-        }
+        // 访客只沿用已有的年份、作者筛选，不能用条目数量试探受保护的内容。
+        var member = viewer.IsOwner && viewer.UserId.HasValue;
+        if (!member && (date.HasValue || !string.IsNullOrWhiteSpace(search) || !string.IsNullOrWhiteSpace(tag)))
+            return PagedList<MomentCard>.Empty(pageSize);
+        var query = Filtered(PublishedFor(viewer), author, year, search, tag);
+        if (date is { } day) query = Between(query, day, day);
         var total = await query.CountAsync(cancellationToken);
 
         var moments = await query
@@ -60,10 +56,25 @@ internal class MomentService(
         return new PagedList<MomentCard>(cards, page, pageSize, total);
     }
 
+    public async Task<IReadOnlyDictionary<DateOnly, int>> GetCalendarAsync(
+        DateOnly first, DateOnly last, MomentViewer viewer, UserRole? author = null, int? year = null,
+        string? search = null, string? tag = null, CancellationToken cancellationToken = default) {
+        var counts = new Dictionary<DateOnly, int>();
+        if (!viewer.IsOwner || viewer.UserId is not { } id || first > last) return counts;
+        var query = Filtered(Shared(id), author, year, search, tag);
+        // 只读取时间戳。按站点时区逐条归日，避免固定 UTC 偏移导致跨夏令时统计错误。
+        var times = Between(query, first, last).Select(m => m.MomentDate).AsAsyncEnumerable();
+        await foreach (var instant in times.WithCancellation(cancellationToken)) {
+            var day = DateOnly.FromDateTime(clock.ToLocal(instant));
+            counts[day] = counts.GetValueOrDefault(day) + 1;
+        }
+        return counts;
+    }
+
     public async Task<IReadOnlyList<MomentCard>> GetLatestAsync(int count, MomentViewer viewer, CancellationToken cancellationToken = default) {
         var site = await settings.GetAsync(cancellationToken);
 
-        var moments = await Visible(viewer)
+        var moments = await PublishedFor(viewer)
             .OrderByDescending(moment => moment.MomentDate)
             .ThenByDescending(moment => moment.Id)
             .Take(count)
@@ -82,7 +93,7 @@ internal class MomentService(
         Readable(viewerId).CountAsync(cancellationToken);
 
     public async Task<MomentDetail?> GetDetailAsync(string slug, MomentViewer viewer, CancellationToken cancellationToken = default) {
-        var moment = await Visible(viewer)
+        var moment = await Readable(viewer.IsOwner ? viewer.UserId : null)
             .Include(item => item.Author)
             .AsNoTracking()
             .FirstOrDefaultAsync(item => item.Slug == slug, cancellationToken);
@@ -95,15 +106,17 @@ internal class MomentService(
         var locked = viewer.IsLockedFor(moment);
         var localDate = clock.ToLocal(moment.MomentDate);
 
-        var previous = await Visible(viewer)
-            .Where(item => item.MomentDate < moment.MomentDate)
-            .OrderByDescending(item => item.MomentDate)
+        var previous = await Published()
+            .Where(item => item.MomentDate < moment.MomentDate ||
+                (item.MomentDate == moment.MomentDate && item.Id < moment.Id))
+            .OrderByDescending(item => item.MomentDate).ThenByDescending(item => item.Id)
             .Select(item => new MomentLink(item.Title, item.Slug))
             .FirstOrDefaultAsync(cancellationToken);
 
-        var next = await Visible(viewer)
-            .Where(item => item.MomentDate > moment.MomentDate)
-            .OrderBy(item => item.MomentDate)
+        var next = await Published()
+            .Where(item => item.MomentDate > moment.MomentDate ||
+                (item.MomentDate == moment.MomentDate && item.Id > moment.Id))
+            .OrderBy(item => item.MomentDate).ThenBy(item => item.Id)
             .Select(item => new MomentLink(item.Title, item.Slug))
             .FirstOrDefaultAsync(cancellationToken);
 
@@ -111,21 +124,31 @@ internal class MomentService(
             .CountAsync(comment => comment.MomentId == moment.Id && comment.IsApproved, cancellationToken);
         var author = Byline(moment, site);
 
+        var draft = moment.Status == MomentStatus.Draft;
+        var showMetadata = viewer.IsOwner && viewer.UserId is { } memberId &&
+            (moment.Weather != null || moment.Tags != null) &&
+            (moment.AuthorId == memberId || await Shared(memberId).AnyAsync(m => m.Id == moment.Id, cancellationToken));
         return new MomentDetail {
+            IsDraft = draft,
+            IsMine = viewer.IsOwner && moment.AuthorId == viewer.UserId,
+            OtherStories = !draft && viewer.IsOwner && viewer.UserId is { } userId
+                ? await DayStoriesAsync(moment, userId, site, cancellationToken) : [],
             Id = moment.Id,
             Title = moment.Title,
             Slug = moment.Slug,
             ContentHtml = locked ? string.Empty : SynologyPictures.Body(moment, viewer),
-            Mood = Fallback(moment.Mood, "日常"),
-            Location = moment.Location ?? string.Empty,
+            Mood = locked ? string.Empty : Fallback(moment.Mood, "日常"),
+            Location = locked ? string.Empty : moment.Location ?? string.Empty,
+            Weather = showMetadata ? moment.Weather ?? string.Empty : string.Empty,
+            Tags = showMetadata ? moment.Tags?.Split(',', StringSplitOptions.RemoveEmptyEntries) ?? [] : [],
             MomentDate = localDate,
             IsLocked = locked,
             IsProtected = moment.IsProtected,
-            AllowComment = moment.AllowComment && !locked,
+            AllowComment = !draft && moment.AllowComment && !locked,
             AuthorName = author.Name,
             AuthorRole = author.Role,
             AuthorAvatar = author.Avatar,
-            LoveDay = LoveTimeline.ElapsedDays(localDate, site.LoveStartedAt),
+            LoveDay = LoveTimeline.DayNumber(localDate, site.LoveStartedAt),
             CommentCount = commentCount,
             Previous = previous,
             Next = next
@@ -144,12 +167,13 @@ internal class MomentService(
         return string.Equals(moment.Password, password, StringComparison.Ordinal) ? moment.Id : null;
     }
 
-    public async Task<PagedList<Moment>> ListForAdminAsync(int page, int pageSize, int? authorId = null, CancellationToken cancellationToken = default, int? viewerId = null, bool draftsOnly = false) {
+    public async Task<PagedList<Moment>> ListForAdminAsync(int page, int pageSize, int? authorId = null, CancellationToken cancellationToken = default, int? viewerId = null, bool draftsOnly = false, bool trashedOnly = false) {
         page = page < 1 ? 1 : page;
         pageSize = pageSize < 1 ? 20 : pageSize;
 
-        var query = Readable(viewerId);
-        if (draftsOnly) query = query.Where(m => m.Status == MomentStatus.Draft && m.AuthorId == viewerId);
+        var query = draftsOnly || trashedOnly
+            ? db.Moments.Where(m => m.AuthorId == viewerId && m.Status == (trashedOnly ? MomentStatus.Trashed : MomentStatus.Draft))
+            : Published();
         if (authorId is { } id) query = query.Where(moment => moment.AuthorId == id);
 
         var total = await query.CountAsync(cancellationToken);
@@ -181,6 +205,13 @@ internal class MomentService(
         await ApplyAsync(moment, model, cancellationToken);
         await SynologyPictures.AttachAsync(db, moment, authorId, false, cancellationToken, draft?.Id);
         _ = db.Moments.Add(moment);
+        // 关联随本次提交一起写入。副本和正式草稿不会通过清单提前展示。
+        if (model.ChecklistItemId is int item && model.EditorId == authorId &&
+            await db.ChecklistItems.AnyAsync(c => c.Id == item && c.RemovedAt == null &&
+                db.Users.Any(u => u.Id == authorId && u.IsActive && u.CoupleRelationshipId == c.RelationshipId &&
+                    u.CoupleRelationship!.IsActive), cancellationToken)) {
+            db.ChecklistMoments.Add(new ChecklistMoment { ChecklistItemId = item, Moment = moment });
+        }
         RecordSubmission(model, moment, null);
         CompleteDraft(draft);
         _ = await db.SaveChangesAsync(cancellationToken);
@@ -207,7 +238,7 @@ internal class MomentService(
             throw new PhotoSelectionException("含群晖照片的记录只能由原作者编辑和发布。");
         }
 
-        if ((wasDraft || model.Status != MomentStatus.Published) && model.EditorId != moment.AuthorId) {
+        if (!SynologyPictures.CanManage(moment, model.EditorId)) {
             return false;
         }
         if (model.SourceVersion.HasValue && model.SourceVersion != moment.UpdatedAt.ToUnixTimeMilliseconds()) {
@@ -215,9 +246,12 @@ internal class MomentService(
         }
         var draft = await FindDraftAsync(model, model.EditorId, id, cancellationToken);
 
+        var previousDay = clock.ToLocal(moment.MomentDate).Date;
         await ApplyAsync(moment, model, cancellationToken);
         try {
             await SynologyPictures.AttachAsync(db, moment, model.EditorId, hadPhotos, cancellationToken, draft?.Id);
+            if (moment.Status != MomentStatus.Published || clock.ToLocal(moment.MomentDate).Date != previousDay)
+                await UnpairAsync(moment, cancellationToken);
             RecordSubmission(model, moment, id);
             CompleteDraft(draft);
         } catch (PhotoSelectionException) {
@@ -240,19 +274,83 @@ internal class MomentService(
     }
 
     public async Task<bool> DeleteAsync(int id, int? editorId, CancellationToken cancellationToken = default) {
-        var moment = await db.Moments.FirstOrDefaultAsync(item => item.Id == id, cancellationToken);
-        if (moment is null || !SynologyPictures.CanManage(moment, editorId)) {
+        var moment = await db.Moments.SingleOrDefaultAsync(m => m.Id == id, cancellationToken);
+        if (moment == null || !SynologyPictures.CanManage(moment, editorId)) return false;
+
+        await UnpairAsync(moment, cancellationToken);
+        // 保留原文、留言树、照片绑定及提交回执。已导入的地图位置需要作者再次授权。
+        var tagged = await db.SynologyReferences
+            .Where(r => r.MomentId == id && r.ProtectedLocation != null).ToListAsync(cancellationToken);
+        foreach (var photo in tagged) photo.ProtectedLocation = null;
+        moment.Status = MomentStatus.Trashed;
+        Touch(moment);
+        return await SaveChangeAsync(cancellationToken);
+    }
+
+    public async Task<bool> RestoreAsync(int id, int userId, CancellationToken ct = default) {
+        var moment = await db.Moments.SingleOrDefaultAsync(m =>
+            m.Id == id && m.AuthorId == userId && m.Status == MomentStatus.Trashed, ct);
+        if (moment == null) return false;
+        moment.Status = MomentStatus.Draft;
+        Touch(moment);
+        return await SaveChangeAsync(ct);
+    }
+
+    public async Task<bool> PairAsync(int id, int otherId, int userId, bool unlink, CancellationToken ct = default) {
+        if (id == otherId) return false;
+        var rows = await Shared(userId).Where(m => m.Id == id || m.Id == otherId).ToListAsync(ct);
+        if (rows.Count != 2) return false;
+        var a = rows[0];
+        var b = rows[1];
+        if (a.AuthorId == b.AuthorId || (a.AuthorId != userId && b.AuthorId != userId)) return false;
+        if (unlink) {
+            if (a.PairedMomentId != b.Id || b.PairedMomentId != a.Id) return false;
+            a.PairedMomentId = b.PairedMomentId = null;
+        } else {
+            if (a.PairedMomentId.HasValue || b.PairedMomentId.HasValue ||
+                clock.ToLocal(a.MomentDate).Date != clock.ToLocal(b.MomentDate).Date) return false;
+            a.PairedMomentId = b.Id;
+            b.PairedMomentId = a.Id;
+        }
+        // 两条关联同一次 SaveChanges 落库，配对字段和正文版本都是并发令牌。
+        return await SaveChangeAsync(ct);
+    }
+
+    private async Task<bool> SaveChangeAsync(CancellationToken ct) {
+        try {
+            await db.SaveChangesAsync(ct);
+            return true;
+        } catch (DbUpdateConcurrencyException) {
             return false;
         }
+    }
 
-        // 留言之间还有父子关系，外键设成了 Restrict，所以先按层级从下往上删
-        var comments = await db.Comments.Where(comment => comment.MomentId == id).ToListAsync(cancellationToken);
-        db.Comments.RemoveRange(comments.Where(comment => comment.ParentId is not null));
-        db.Comments.RemoveRange(comments.Where(comment => comment.ParentId is null));
-        _ = db.Moments.Remove(moment);
+    private async Task UnpairAsync(Moment moment, CancellationToken ct) {
+        if (moment.PairedMomentId is not { } otherId) return;
+        var other = await db.Moments.SingleOrDefaultAsync(m => m.Id == otherId && m.PairedMomentId == moment.Id, ct);
+        moment.PairedMomentId = null;
+        if (other != null) other.PairedMomentId = null;
+    }
 
-        _ = await db.SaveChangesAsync(cancellationToken);
-        return true;
+    private static void Touch(Moment moment) =>
+        moment.UpdatedAt = DateTimeOffset.FromUnixTimeMilliseconds(Math.Max(
+            DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), moment.UpdatedAt.ToUnixTimeMilliseconds() + 1));
+
+    private async Task<IReadOnlyList<DayStory>> DayStoriesAsync(Moment moment, int userId, SiteSettings site, CancellationToken ct) {
+        var day = clock.ToLocal(moment.MomentDate).Date;
+        if (day.Year is < 2 or > 9998) return [];
+        var from = clock.ToUtc(day);
+        var to = clock.ToUtc(day.AddDays(1));
+        var readable = Shared(userId);
+        var rows = await readable.Where(m => m.AuthorId != moment.AuthorId && m.MomentDate >= from && m.MomentDate < to &&
+                readable.Any(source => source.Id == moment.Id))
+            .OrderByDescending(m => m.Id == moment.PairedMomentId)
+            .ThenByDescending(m => m.MomentDate).ThenByDescending(m => m.Id)
+            .Select(m => new { m.Id, m.Title, m.Slug, m.Author!.Role, m.Summary, m.PairedMomentId })
+            .ToListAsync(ct);
+        return [.. rows.Select(m => new DayStory(m.Id, m.Title, m.Slug, site.RoleName(m.Role), m.Summary ?? "",
+            m.PairedMomentId == moment.Id && moment.PairedMomentId == m.Id,
+            !moment.PairedMomentId.HasValue && !m.PairedMomentId.HasValue))];
     }
 
     #region 私有方法
@@ -361,18 +459,23 @@ internal class MomentService(
     }
 
     private async Task ApplyAsync(Moment moment, MomentEditModel model, CancellationToken cancellationToken) {
+        if (model.Status is not (MomentStatus.Draft or MomentStatus.Published))
+            throw new ArgumentOutOfRangeException(nameof(model));
+        if (MomentMetadata.Validate(model.Weather, model.Tags) is { } error)
+            throw new ArgumentException(error, nameof(model));
         moment.Title = model.Title.Trim();
         moment.Content = model.Content ?? string.Empty;
         moment.ContentHtml = markdown.ToHtml(moment.Content);
         moment.Mood = Trim(model.Mood);
+        moment.Weather = Trim(model.Weather);
+        moment.Tags = MomentMetadata.NormalizeTags(model.Tags);
         moment.Location = Trim(model.Location);
         moment.IsTrip = model.IsTrip;
         moment.Password = Trim(model.Password);
         moment.Status = model.Status;
         moment.AllowComment = model.AllowComment;
         moment.MomentDate = clock.ToUtc(model.MomentDate);
-        moment.UpdatedAt = DateTimeOffset.FromUnixTimeMilliseconds(Math.Max(
-            DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), moment.UpdatedAt.ToUnixTimeMilliseconds() + 1));
+        Touch(moment);
 
         moment.Summary = Trim(model.Summary) ?? HtmlText.Excerpt(moment.ContentHtml, 140);
         moment.CoverUrl = Trim(model.CoverUrl) ?? NullIfEmpty(HtmlText.FirstImage(moment.ContentHtml));
@@ -398,11 +501,62 @@ internal class MomentService(
         return candidate;
     }
 
-    private IQueryable<Moment> Visible(MomentViewer viewer) =>
-        Readable(viewer.IsOwner ? viewer.UserId : null);
+    private IQueryable<Moment> Published() => db.Moments.Where(m => m.Status == MomentStatus.Published);
+
+    private IQueryable<Moment> PublishedFor(MomentViewer viewer) =>
+        viewer.IsOwner && viewer.UserId is { } id ? Shared(id) : Published();
+
+    // SQLite 的 lower() 仅转换 ASCII。检索词要按同一规则转换，才能搜回原样输入的「Été」等标签。
+    private static string SearchKey(string text) =>
+        new(text.Select(c => char.IsAsciiLetterUpper(c) ? char.ToLowerInvariant(c) : c).ToArray());
+
+    private IQueryable<Moment> Filtered(IQueryable<Moment> query, UserRole? author, int? year, string? search, string? tag) {
+        if (author is UserRole.Boy or UserRole.Girl)
+            query = query.Where(m => m.Author != null && m.Author.Role == author);
+        if (year is >= 2 and <= 9998)
+            query = Between(query, new DateOnly(year.Value, 1, 1), new DateOnly(year.Value, 12, 31));
+        if (!string.IsNullOrWhiteSpace(search)) {
+            var term = SearchKey(search.Trim());
+            query = query.Where(m => m.Title.ToLower().Contains(term) || m.Content.ToLower().Contains(term) ||
+                (m.Tags != null && m.Tags.ToLower().Contains(term)) ||
+                (m.Weather != null && m.Weather.Contains(term)) ||
+                (m.Mood != null && m.Mood.ToLower().Contains(term)) ||
+                (m.Location != null && m.Location.ToLower().Contains(term)) ||
+                m.Comments.Any(c => c.IsApproved && c.Content.ToLower().Contains(term)));
+        }
+        if (!string.IsNullOrWhiteSpace(tag)) {
+            if (MomentMetadata.Validate(null, tag) != null ||
+                MomentMetadata.NormalizeTags(tag) is not { } single || single.Contains(','))
+                return query.Where(_ => false);
+            // 补齐两端边界，避免「旅行」匹配「毕业旅行」或把多个相邻标签当成一个。
+            var exact = "," + SearchKey(single) + ",";
+            query = query.Where(m => m.Tags != null && ("," + m.Tags.ToLower() + ",").Contains(exact));
+        }
+        return query;
+    }
+
+    private IQueryable<Moment> Between(IQueryable<Moment> query, DateOnly first, DateOnly last) {
+        if (first != DateOnly.MinValue) {
+            var start = clock.ToUtc(first.ToDateTime(TimeOnly.MinValue));
+            query = query.Where(m => m.MomentDate >= start);
+        }
+        if (last != DateOnly.MaxValue) {
+            var end = clock.ToUtc(last.AddDays(1).ToDateTime(TimeOnly.MinValue));
+            query = query.Where(m => m.MomentDate < end);
+        }
+        return query;
+    }
+
+    private IQueryable<Moment> Shared(int viewerId) => Published()
+        .Where(m => m.Author != null && m.Author.IsActive && m.Author.Role != UserRole.Guest &&
+            db.Users.Any(u => u.Id == viewerId && u.IsActive && u.Role != UserRole.Guest &&
+                (u.Id == m.AuthorId || (u.CoupleRelationshipId != null &&
+                 u.CoupleRelationshipId == m.Author.CoupleRelationshipId && u.CoupleRelationship!.IsActive &&
+                 u.Role != m.Author.Role))));
 
     private IQueryable<Moment> Readable(int? viewerId) => db.Moments
-        .Where(moment => moment.Status == MomentStatus.Published || moment.AuthorId == viewerId);
+        .Where(moment => moment.Status == MomentStatus.Published ||
+            (moment.Status == MomentStatus.Draft && moment.AuthorId == viewerId));
 
     private async Task<Dictionary<int, int>> CommentCountsAsync(List<Moment> moments, CancellationToken cancellationToken) {
         if (moments.Count == 0) {
@@ -419,6 +573,7 @@ internal class MomentService(
 
     private MomentCard ToCard(Moment moment, MomentViewer viewer, SiteSettings site, Dictionary<int, int> commentCounts) {
         var locked = viewer.IsLockedFor(moment);
+        var showMetadata = viewer.IsOwner && viewer.UserId.HasValue;
         var localDate = clock.ToLocal(moment.MomentDate);
         var author = Byline(moment, site);
 
@@ -429,8 +584,10 @@ internal class MomentService(
             Excerpt = locked ? "这段回忆已上锁，输入密码后才能查看" : moment.Summary ?? string.Empty,
             CoverUrl = locked || (SynologyPictures.IsPhoto(moment.CoverUrl) && !SynologyPictures.CanView(moment, viewer))
                 ? string.Empty : moment.CoverUrl ?? string.Empty,
-            Mood = Fallback(moment.Mood, "日常"),
-            Location = moment.Location ?? string.Empty,
+            Mood = locked ? string.Empty : Fallback(moment.Mood, "日常"),
+            Location = locked ? string.Empty : moment.Location ?? string.Empty,
+            Weather = showMetadata ? moment.Weather ?? string.Empty : string.Empty,
+            Tags = showMetadata ? moment.Tags?.Split(',', StringSplitOptions.RemoveEmptyEntries) ?? [] : [],
             MomentDate = localDate,
             IsLocked = locked,
             IsProtected = moment.IsProtected,
@@ -438,7 +595,7 @@ internal class MomentService(
             AuthorRole = author.Role,
             AuthorAvatar = author.Avatar,
             CommentCount = commentCounts.GetValueOrDefault(moment.Id),
-            LoveDay = LoveTimeline.ElapsedDays(localDate, site.LoveStartedAt)
+            LoveDay = LoveTimeline.DayNumber(localDate, site.LoveStartedAt)
         };
     }
 

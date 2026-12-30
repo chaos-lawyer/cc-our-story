@@ -17,7 +17,7 @@ public sealed partial class SynologyLibrary {
             throw new SynologyException("分页参数无效。");
         }
         var moment = await db.Moments.AsNoTracking()
-            .SingleOrDefaultAsync(x => x.Id == momentId && x.AuthorId == userId, ct);
+            .SingleOrDefaultAsync(x => x.Id == momentId && x.AuthorId == userId && x.Status != OurStory.Core.MomentStatus.Trashed, ct);
         if (moment is null) {
             return null;
         }

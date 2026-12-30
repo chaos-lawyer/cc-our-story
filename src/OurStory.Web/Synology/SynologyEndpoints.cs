@@ -36,7 +36,8 @@ public static class SynologyEndpoints {
             headers.XContentTypeOptions = "nosniff";
             headers["Referrer-Policy"] = "same-origin";
             if (context.Request.Path.StartsWithSegments("/admin/synology") ||
-                context.Request.Path.StartsWithSegments("/private/photos")) {
+                context.Request.Path.StartsWithSegments("/private/photos") ||
+                context.Request.Path.StartsWithSegments("/private/videos")) {
                 headers.CacheControl = "private, no-store";
                 headers["Cross-Origin-Resource-Policy"] = "same-origin";
             }
@@ -45,6 +46,30 @@ public static class SynologyEndpoints {
         });
 
         if (!app.Services.GetRequiredService<SynologyOptions>().Enabled) return;
+
+        app.MapMethods("/private/videos/{id:guid}/{variant?}", ["GET", "HEAD"], async Task<IResult> (
+            Guid id, string? variant, HttpContext context, SynologyLibrary library, CancellationToken ct) => {
+            if (!IsSecure(context.Request) || !context.User.IsOwner() ||
+                context.User.UserId() is not { } viewer || variant is not (null or "poster"))
+                return Results.NotFound();
+            try {
+                return await library.ReadVideoAsync(viewer, id, variant == "poster", ct);
+            } catch (Exception ex) when (ex is SynologyException or CryptographicException or System.Text.Json.JsonException) {
+                return Results.NotFound();
+            }
+        });
+
+        app.MapGet("/private/videos/picker/{collection:int}", async Task<IResult> (
+            int collection, string? token, HttpContext context, SynologyLibrary library, CancellationToken ct) => {
+            if (!IsSecure(context.Request) || !context.User.IsOwner() ||
+                context.User.UserId() is not { } viewer || string.IsNullOrWhiteSpace(token))
+                return Results.NotFound();
+            try {
+                return await library.ChoicePosterAsync(viewer, collection, token, ct) is { } image ? image : Results.NotFound();
+            } catch (Exception ex) when (ex is SynologyException or CryptographicException) {
+                return Results.NotFound();
+            }
+        });
 
         app.MapGet(SynologyPictures.Prefix + "{id:guid}/{variant?}", async Task<IResult> (
             Guid id, string? variant, HttpContext context, SynologyLibrary library, CancellationToken ct) => {

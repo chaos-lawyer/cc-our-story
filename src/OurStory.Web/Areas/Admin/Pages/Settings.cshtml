@@ -1,5 +1,6 @@
 @page "/admin/settings"
 @model OurStory.Web.Areas.Admin.Pages.SettingsModel
+@inject VisitorPreview Visitors
 @{
     ViewData["ActiveMenu"] = "settings";
     ViewData["Eyebrow"] = "SETTINGS";
@@ -28,23 +29,52 @@
 }
 @{
     var isPrivate = await Model.IsPrivateAsync();
+    var preview = isPrivate ? await Visitors.InventoryAsync(HttpContext.RequestAborted) : null;
+    var pending = preview == null ? null : await Visitors.CurrentAsync(preview.Version, HttpContext.RequestAborted);
+    var mine = pending?.Owner == User.UserId();
     var scopeNotice = isPrivate
         ? "访客可查看已公开的日记、心愿和纪念日，也能访问旧本地附件和头像。单篇密码仍生效。私人副本、草稿、群晖日记照片和共同回忆不会开放。请核对旧附件是否适合公开。"
         : "访客将需要登录才能访问本站。已下载的文件和站外链接不受影响。";
 }
 <form method="post" asp-page-handler="Privacy" class="admin-panel site-privacy"
       data-confirm-title="@(isPrivate ? "允许访客访问？" : "开启全站私密？")"
-      data-confirm-ok="@(isPrivate ? "确认允许访问" : "确认开启私密")"
+      data-confirm-ok="@(isPrivate ? pending == null ? "请对方确认" : "确认允许访问" : "确认开启私密")"
       data-confirm="@scopeNotice">
     <h2>@Icon("lock")@(isPrivate ? "全站私密" : "允许访客访问")</h2>
     <p>@(isPrivate ? "需要登录才能访问本站，旧附件和头像也受保护。" : "访客可以访问公开记录、旧附件和头像。")草稿始终仅作者可见，群晖日记照片只对你们开放。</p>
+    <p><a href="/family">只分享几张照片？去家庭相册</a></p>
+    @if (preview != null) {
+        <input type="hidden" name="version" value="@preview.Version">
+        <input type="hidden" name="proposal" value="@pending?.Id">
+        <p>开放后，@preview.Diaries.Count 篇日记（含 @preview.Locked 篇需口令）、@preview.Comments 条已通过的留言、@preview.Dates.Count 个纪念日、@preview.Wishes.Count 件心愿和 @preview.Files.Count 个本地附件涉及访客访问。</p>
+        <details class="guest-preview">
+            <summary>预览访客可见的标题、摘要和本地照片</summary>
+            <p>上锁日记只展示标题，输入口令后可读正文和留言。即使日记上锁，知道旧附件地址的人仍可打开附件。外部图片不在这里加载。</p>
+            @foreach (var (label, items) in new[] { ("日记", preview.Diaries), ("纪念日", preview.Dates), ("心愿", preview.Wishes), ("旧本地附件", preview.Files) }) {
+                <h3>@label · @items.Count</h3>
+                @foreach (var item in items) {
+                    <div>
+                        @if (item.Cover != null) { <img src="@item.Cover" alt="" width="72" height="64" loading="lazy"> }
+                        <span>@item.Title <small>@item.Detail</small></span>
+                    </div>
+                }
+            }
+        </details>
+        <p>@(pending == null ? "两个人在 24 小时内确认后才开放。内容变化时要重新确认。" : mine ? "仍然私密，等对方来这里确认。" : "对方提议开放访客访问。你同意后才会开放。")</p>
+    }
     <input type="hidden" name="makePrivate" value="@(isPrivate ? "false" : "true")">
     <div data-privacy-consent>
         <p>@scopeNotice</p>
         <label class="field-check"><input type="checkbox" name="confirmed" value="true" required>我已了解访问范围变化，并保存了其他设置</label>
     </div>
-    <button class="btn btn-ghost" type="submit">@(isPrivate ? "允许访客访问" : "开启全站私密")</button>
+    <button class="btn btn-ghost" type="submit" disabled="@mine">@(isPrivate ? pending == null ? "提议允许访客访问" : mine ? "等对方确认" : "我也同意开放" : "开启全站私密")</button>
 </form>
+@if (pending != null) {
+    <form method="post" asp-page-handler="Privacy">
+        <input type="hidden" name="makePrivate" value="true"><input type="hidden" name="confirmed" value="true">
+        <button class="btn btn-ghost">保持私密，取消这次申请</button>
+    </form>
+}
 <form method="post" data-dirty-guard data-settings-form data-module-edit>
     <nav class="module-nav" aria-label="设置分区">
         <a href="#settings-site">站点</a>
@@ -69,6 +99,7 @@
             <label class="field">
                 <span>站点名称</span>
                 <input asp-for="Input.SiteTitle" type="text" maxlength="60" required>
+                <small>显示在小站和后台的左上角，也会用作浏览器标签页的标题。</small>
             </label>
             <label class="field">
                 <span>站点描述</span>
@@ -112,10 +143,10 @@
                 <span>女主个性短句</span>
                 <input asp-for="Input.GirlSentence" type="text" maxlength="60">
             </label>
-            <partial name="_DateField" model="@(DateFieldModel.Moment(
+            <partial name="_DateField" model="@(new DateFieldModel(
                 "Input.LoveStartedAt",
                 "在一起的时间",
-                Model.Input.LoveStartedAt))" />
+                Model.Input.LoveStartedAt is { Year: > 1 } start ? start.ToString("yyyy-MM-ddTHH:mm") : "", WithTime: true, Hint: "留空时不计时"))" />
             <label class="field">
                 <span>每天最多记多少次心动</span>
                 <input asp-for="Input.HeartbeatDailyLimit" type="number" min="1" max="9999">
@@ -136,6 +167,7 @@
         <label class="field">
             <span>首页介绍</span>
             <textarea asp-for="Input.HomeSentence" rows="2" maxlength="200"></textarea>
+            <small>保留默认介绍时，欢迎过后这里会展示两个人的周年或日记，平时留白。写下自己的介绍后，首页优先展示这段话。访客只看到站点介绍。</small>
         </label>
         <label class="field">
             <span>今日恋爱小记</span>

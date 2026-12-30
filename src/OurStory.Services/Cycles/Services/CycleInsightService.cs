@@ -3,6 +3,10 @@
 
 using Microsoft.Extensions.Logging;
 using OurStory.Core;
+using OurStory.Core.Options;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
 using OurStory.Core.Configuration;
 using OurStory.Core.Models;
 using OurStory.Core.Time;
@@ -59,31 +63,38 @@ internal sealed class CycleInsightService(
 
     public bool UsesModel => configuration.CycleInsight.IsUsable;
 
+    public string ConsentScope => Scope(configuration.CycleInsight);
+
+    private static string Scope(CycleInsightOptions options) => Convert.ToHexString(
+        SHA256.HashData(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(
+            new[] { options.BaseUrl, options.Model, options.ConsentVersion }))));
+
     public async Task<CycleSummaryText> WriteAsync(
         CycleNarrativeContext context,
+        string scope,
         CancellationToken cancellationToken = default) {
         ArgumentNullException.ThrowIfNull(context);
 
         var fallback = new CycleSummaryText(CycleNarrative.Compose(context), CycleSummarySource.Rule, null);
-        if (!UsesModel) {
+        var options = configuration.CycleInsight;
+        if (!options.IsUsable || scope != Scope(options)) {
             return fallback;
         }
 
-        var text = await AskAsync(context, cancellationToken);
+        var text = await AskAsync(context, options, cancellationToken);
         return text.Length == 0
             ? fallback
             : new CycleSummaryText(text, CycleSummarySource.Model, SiteClock.UtcNow);
     }
 
     public async Task<CycleInsightProbe> ProbeAsync(
-        CycleNarrativeContext? context = null,
         CancellationToken cancellationToken = default) {
         var options = configuration.CycleInsight;
         if (!options.IsConfigured) {
             return CycleInsightProbe.Failed("请先完整填写服务地址、模型名称和 API Key。");
         }
 
-        var result = await client.CompleteAsync(Request(context ?? Sample), cancellationToken);
+        var result = await client.CompleteAsync(Request(Sample, options), cancellationToken);
         if (!result.IsSuccess) {
             return CycleInsightProbe.Failed(result.Failure.Describe());
         }
@@ -91,14 +102,14 @@ internal sealed class CycleInsightService(
         var text = CycleNarrative.Clean(result.Text);
         return text.Length == 0
             ? CycleInsightProbe.Failed("模型返回的内容经清理后为空，请检查模型与提示词配置。")
-            : CycleInsightProbe.Success(text, context is not null);
+            : CycleInsightProbe.Success(text);
     }
 
     #region 私有方法
 
-    private async Task<string> AskAsync(CycleNarrativeContext context, CancellationToken cancellationToken) {
+    private async Task<string> AskAsync(CycleNarrativeContext context, CycleInsightOptions options, CancellationToken cancellationToken) {
         try {
-            var result = await client.CompleteAsync(Request(context), cancellationToken);
+            var result = await client.CompleteAsync(Request(context, options), cancellationToken);
             if (result.IsSuccess) {
                 return CycleNarrative.Clean(result.Text);
             }
@@ -111,9 +122,7 @@ internal sealed class CycleInsightService(
         }
     }
 
-    private ResponsesRequest Request(CycleNarrativeContext context) {
-        var options = configuration.CycleInsight;
-
+    private static ResponsesRequest Request(CycleNarrativeContext context, CycleInsightOptions options) {
         return new ResponsesRequest(
             new ResponsesEndpoint(
                 "花信小结",

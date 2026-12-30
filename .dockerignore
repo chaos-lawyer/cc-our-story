@@ -23,3 +23,6 @@
 **/*.pfx
 **/*.pem
 **/key-*.xml
+
+# 私有字库仅限本地使用
+src/OurStory.Web/Fonts/*.woff2

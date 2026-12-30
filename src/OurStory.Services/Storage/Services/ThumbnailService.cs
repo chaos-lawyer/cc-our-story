@@ -114,6 +114,22 @@ internal sealed class ThumbnailService(
         }
     }
 
+    internal static async Task<byte[]?> MakePrintAsync(Stream input, CancellationToken ct) {
+        await Gate.WaitAsync(ct);
+        try {
+            using var codec = SKCodec.Create(input);
+            if (codec == null || codec.EncodedFormat is not (SKEncodedImageFormat.Png or SKEncodedImageFormat.Jpeg or SKEncodedImageFormat.Webp))
+                return null;
+            var (width, height) = OrientedSize(codec);
+            if (width <= 0 || height <= 0 || (long)width * height > 64000000) return null;
+            var maxWidth = Math.Max(1, (int)(1600d * width / Math.Max(width, height)));
+            using var result = Render(codec, new ImageVariant("family", maxWidth, 0, false), ct);
+            return result?.ToArray();
+        } finally {
+            Gate.Release();
+        }
+    }
+
     private static bool Swapped(SKEncodedOrigin origin) =>
         origin is SKEncodedOrigin.LeftTop or SKEncodedOrigin.RightTop or SKEncodedOrigin.RightBottom or SKEncodedOrigin.LeftBottom;
 
@@ -193,4 +209,9 @@ internal sealed class ThumbnailService(
     private static string SizeCacheKey(string objectKey) => $"image-size:{objectKey.Replace('\\', '/').Trim('/')}";
 
     private sealed record CachedImageSize(long Stamp, ImageSize? Size);
+}
+
+/// <summary>仅从解码后的像素制作独立的 WebP，不复制文件名、定位、原始字节和拍摄信息。</summary>
+public static class FamilyCopy {
+    public static Task<byte[]?> CreateAsync(Stream input, CancellationToken ct) => ThumbnailService.MakePrintAsync(input, ct);
 }

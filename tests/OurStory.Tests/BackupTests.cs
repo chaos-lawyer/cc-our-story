@@ -239,6 +239,9 @@ public sealed class BackupTests : IDisposable {
         await backups.BeforeMigrationAsync();
         await db.Database.MigrateAsync("20261229040454_PrivateEditorDrafts");
         await db.Database.MigrateAsync();
+        var binding = await db.SynologyBindings.AsNoTracking().SingleAsync();
+        Assert.Equal("session", binding.ProtectedSession);
+        Assert.Null(binding.DefaultUploadAlbumId);
         var photo = await db.SynologyReferences.AsNoTracking().SingleAsync();
         Assert.Equal("photo", photo.ProtectedPhoto);
         Assert.Equal(1, photo.MomentId);

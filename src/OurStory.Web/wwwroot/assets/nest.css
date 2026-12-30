@@ -1,0 +1,139 @@
+/* 两人私用的小页，沿用首页的配色与字号 */
+.nest { margin:0 auto; width:min(100% - 32px,760px); padding:36px 0 68px; display:grid; grid-template-columns:minmax(0,1fr); gap:18px; color:var(--ink); overflow-wrap:anywhere; line-height:1.7 }
+.nest :is(h1,h2,p,blockquote,form) { margin:0 }
+.nest header { padding:6px 4px 12px }
+.nest h1 { margin:12px 0 2px; font:600 clamp(30px,6vw,42px)/1.4 var(--serif) }
+.nest h2 { font:600 22px/1.55 var(--serif) }
+.nest header p, .nest small { font-size:15px; color:color-mix(in srgb,var(--muted),var(--ink) 30%) }
+.nest a { color:var(--pink-dark); font-weight:600 }
+.nest h2 a { color:inherit }
+.nest :is(summary,button,a) { cursor:pointer; touch-action:manipulation }
+.nest :is(summary,button,.nest-row a) { min-height:44px; align-content:center }
+.nest summary { color:var(--ink); font-weight:600 }
+.nest summary::marker { color:var(--pink) }
+.nest :is(.validation-summary-errors,[role=status]) { padding:12px; background:var(--pink-softer); border-radius:14px }
+.nest :focus-visible { outline:3px solid var(--pink-dark); outline-offset:3px }
+.nest-card { background:var(--surface); border:1px solid var(--line); border-radius:22px; padding:clamp(16px,4vw,28px); box-shadow:var(--shadow-sm) }
+.nest-card.outgoing { background:var(--surface-soft); width:94%; justify-self:end }
+.nest-card.nest-date { background:linear-gradient(130deg,var(--surface),var(--pink-softer)); padding-block:28px }
+.nest :is(form,.nest-card,details[open],label) { display:grid; grid-template-columns:minmax(0,1fr); gap:12px; min-width:0 }
+.nest :is(form,.nest-card,details[open]) { justify-items:start }
+.nest :is(form,.nest-card,details,summary,label,.nest-grid,.nest-row) { width:100%; min-width:0 }
+.nest details { display:block }
+.nest details:not([open]) > :not(summary) { display:none }
+.nest label { font-weight:500; gap:6px; align-content:start }
+.nest :is(input:not([type=checkbox],[type=radio]),select,textarea) { display:block; min-height:46px; width:100%; max-width:100%; min-width:0; font:inherit; font-size:16px; background:var(--surface-soft); color:var(--ink); padding:9px 12px; border:1px solid var(--line-strong); border-radius:12px; box-sizing:border-box }
+.nest textarea { resize:vertical }
+.nest :is(input[type=radio],input[type=checkbox]) { width:19px; height:19px; accent-color:var(--pink-dark); vertical-align:middle; flex:none }
+.nest button { border:0; padding:10px 18px; color:var(--ink); font:inherit; font-size:15px; font-weight:600; background:var(--pink-soft); border-radius:24px; line-height:1.5 }
+.nest button.primary { background:#ac425f; color:white }
+.nest .nest-row,.nest .nest-check,.nest .nest-story,.nest form.nest-row { display:flex; gap:8px 14px; align-items:center; flex-wrap:wrap }
+.nest-row > :is(input,select,details),.nest-row form { flex:1 1 158px; min-width:0; max-width:100% }
+.nest .nest-check { flex-wrap:nowrap; font-size:15px; min-height:44px; font-weight:400 }
+.nest .nest-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,216px),1fr)); gap:12px }
+.nest .nest-grid > * { min-width:0; max-width:100% }
+.nest img { width:100%; max-height:65vh; border-radius:12px; object-fit:contain }
+.nest-story img { width:76px; height:64px; object-fit:cover }
+.nest-words { white-space:pre-wrap; font:500 18px/1.96 var(--serif) }
+.nest blockquote { border-left:3px solid var(--pink); padding:5px 14px; white-space:pre-wrap; font-size:15px }
+@media (max-width:760px) {
+  .nest { padding-top:16px; gap:14px }
+  .nest-card { border-radius:17px }
+  .nest summary { font-size:16px }
+}
+.site-nav ~ main.nest { padding-top:94px; padding-bottom:calc(48px + var(--mobile-bottom,0px)) }
+.nest header > a { display:inline-flex; align-items:center; min-height:44px }
+.nest [role=alert]:empty { display:none }
+.nest .nest-picker form { min-width:min(100%,265px); flex-wrap:nowrap }
+.nest .nest-picker form button { flex:none }
+.nest-card summary { list-style-position:inside }
+.nest-card[open] > form { margin-top:10px }
+.nest :target { scroll-margin-top:90px }
+@media (max-width:760px) {
+  .dock-ready .site-nav ~ main.nest { padding-top:calc(var(--mobile-top,54px) + 8px) }
+  .nest header h1 { margin-top:2px }
+  .nest .nest-picker { gap:0 10px }
+}
+
+/* 一起计划 */
+.plan-section { display:grid; gap:14px; grid-template-columns:minmax(0,1fr) }
+.plan-heading,.plan-card strong,.plan-past,.plan-meta,.plan-meter { display:flex; gap:10px; align-items:center; justify-content:space-between; width:100% }
+.plan-heading a,.plan-tag,.plan-meta { display:flex; align-items:center; gap:7px; font-size:15px }
+.plan-heading a,.plan-past { min-height:44px }
+.plan-kinds { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px }
+.plan-kinds a { display:grid; justify-items:start; align-content:start; gap:6px; padding:clamp(15px,3.4vw,23px); background:linear-gradient(140deg,var(--tint),var(--surface) 130%); border-radius:20px; border:1px solid var(--line); color:var(--ink); font-weight:400 }
+.plan-kinds strong,.plan-card strong { font:600 21px/1.5 var(--serif); color:var(--ink) }
+.plan-kinds .icon { width:24px; height:24px; margin-bottom:6px }
+.plan-kinds a { --tint:var(--card-peach) }
+.plan-kinds [data-plan-kind=travel] { --tint:var(--card-mint) }
+.plan-kinds [data-plan-kind=study] { --tint:var(--card-blue) }
+.plan-kinds [data-plan-kind=wedding] { --tint:var(--card-rose) }
+.plan-book .plan-card { gap:10px; padding-block:18px; font-weight:400 }
+.plan-card .icon { flex-shrink:0; color:var(--pink-dark) }
+.plan-card small,.plan-kinds small { font-size:14px; line-height:1.65; font-weight:400 }
+.plan-card small { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden }
+.plan-meta { justify-content:start; flex-wrap:wrap; font-weight:600 }
+.plan-meta span { color:color-mix(in srgb,var(--muted),var(--ink) 30%); font-size:14px; font-weight:400 }
+.plan-count { margin-left:auto }
+.plan-book progress { width:100%; min-width:0; height:6px; border:0; border-radius:10px; overflow:hidden; appearance:none; background:var(--surface-muted); accent-color:var(--pink) }
+.plan-book progress::-webkit-progress-bar { background:var(--surface-muted) }
+.plan-book progress::-webkit-progress-value { border-radius:10px; background:var(--pink) }
+.plan-book progress::-moz-progress-bar { background:var(--pink) }
+.plan-tag { float:right; min-height:44px; color:var(--muted) }
+.plan-meter { margin-top:12px; gap:16px }
+.plan-meter small,.plan-past small { flex-shrink:0 }
+.plan-book .nest-date { gap:5px; padding-block:16px }
+.plan-book .plan-edit[open] { padding:16px; border:1px solid var(--line); border-radius:16px; background:var(--surface) }
+.plan-book .plan-edit:not([open]) { margin-block:-6px; padding-inline:4px }
+.plan-edit summary { font-size:15px }
+.plan-ideas:not([hidden]) { display:flex; gap:0 12px; flex-wrap:wrap }
+.plan-ideas button { padding:6px 0; background:none; color:var(--pink-dark); font-size:14px; text-align:left }
+.plan-ideas button::before { content:'＋ ' }
+@media (hover:hover) {
+  .plan-book :is(.plan-card,.plan-kinds a):hover { border-color:var(--pink); box-shadow:var(--shadow-sm) }
+}
+.plan-when { display:flex; gap:4px 12px; align-items:center; flex-wrap:wrap; justify-content:space-between; width:100% }
+.plan-when strong { color:var(--pink-dark); white-space:nowrap }
+.nest.plan-book .nest-check { display:flex; gap:9px }
+.plan-book article:target { border-color:var(--pink) }
+.plan-book .validation-summary-valid { display:none }
+@media (min-width:720px) {
+  .plan-kinds { grid-template-columns:repeat(4,minmax(0,1fr)) }
+}
+@media (max-width:480px) {
+  .plan-kinds { gap:10px }
+  .plan-kinds strong,.plan-card strong { font-size:19px }
+  .plan-section { gap:10px }
+}
+
+/* 心愿与计划共用一条清单记录 */
+.plan-book header h1 { text-wrap:balance }
+.plan-card small.plan-wish-count { display:flex; gap:6px; align-items:center }
+.wish-source { width:100%; padding:12px 15px; background:var(--surface-soft); border-radius:14px }
+.plan-book .plan-wishes { gap:6px; padding-block:16px; background:linear-gradient(145deg,var(--surface-soft),var(--surface)) }
+.plan-wishes h2 { display:flex; align-items:center; gap:8px; font:600 15px/1.6 var(--sans); color:var(--pink-dark) }
+.plan-wishes form[data-wish] { gap:2px }
+.plan-wishes form+form { border-top:1px solid var(--line); padding-top:5px; margin-top:4px }
+.plan-wishes form>a { display:flex; gap:8px; justify-content:space-between; align-items:center; min-height:44px; width:100%; color:var(--ink); font-size:17px }
+.plan-wishes a .icon { flex:none; color:var(--muted) }
+.plan-wishes p,.wish-source p { color:color-mix(in srgb,var(--muted),var(--ink) 25%); font-size:15px; white-space:pre-wrap }
+.wish-actions { display:flex; align-items:center; flex-wrap:wrap; justify-content:space-between; width:100%; gap:4px 10px }
+.wish-actions :is(small,button) { display:flex; align-items:center; gap:6px }
+.wish-actions button { font-size:14px; padding:7px 14px }
+.wish-actions details.wish-unlink { width:auto; justify-items:end; gap:5px }
+.wish-actions .wish-unlink[open] { width:100%; justify-items:start }
+.wish-unlink summary { font-weight:400; font-size:14px; color:color-mix(in srgb,var(--muted),var(--ink) 25%) }
+/* WebKit 的原生单选菜单会忽略最小触控高度。 */
+.plan-book :is(#new-plan,#link-plan) select {
+  appearance:none; padding-right:36px; text-overflow:ellipsis;
+  background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(135deg,currentColor 50%,transparent 50%);
+  background-position:calc(100% - 18px) 52%,calc(100% - 13px) 52%;
+  background-repeat:no-repeat; background-size:5px 5px
+}
+
+/* 信箱 */
+.nest .letter-filters { gap: 4px 6px }
+.letter-filters a { padding: 0 10px; border-radius: 22px; font-size: 15px }
+.letter-filters [aria-current] { background: var(--pink-soft) }
+.nest article[id^="note-"]:target { border-color: var(--pink) }
+.nest article[id^="note-"]:target:focus-visible { outline: 2px solid var(--pink-dark); outline-offset: -2px }

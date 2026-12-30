@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using OurStory.Core;
 using OurStory.Core.Models;
+using OurStory.Core.Time;
 using OurStory.Services.Affinity;
 using OurStory.Web.Infrastructure;
 using System.ComponentModel.DataAnnotations;
@@ -14,7 +15,9 @@ namespace OurStory.Web.Areas.Admin.Pages.Affinity;
 /// <summary>
 /// 创建后立即封存的心有灵犀题目
 /// </summary>
-public class CreateModel(IAffinityService affinity) : PageModel {
+public class CreateModel(IAffinityService affinity, SiteClock clock) : PageModel {
+    public DateOnly Today => clock.Today;
+
     /// <summary>
     /// 获取或设置题目输入模型
     /// </summary>
@@ -43,6 +46,11 @@ public class CreateModel(IAffinityService affinity) : PageModel {
             return Challenge();
         }
 
+        if (Input.When is not ("queue" or "tonight" or "date")
+            || Input.When == "date" && (Input.OpenOn is null || Input.OpenOn < Today)) {
+            ModelState.AddModelError(nameof(Input.OpenOn), "请选择今天或以后的日期");
+        }
+
         var options = SplitOptions(Input.Options);
         if (Input.Type is AffinityQuestionType.SingleChoice or AffinityQuestionType.MultipleChoice
             && options.Count is < 2 or > 8) {
@@ -59,18 +67,23 @@ public class CreateModel(IAffinityService affinity) : PageModel {
         }
 
         try {
-            _ = await affinity.CreateQuestionAsync(new AffinityQuestionCreateModel {
+            var created = await affinity.CreateQuestionAsync(new AffinityQuestionCreateModel {
+                OpenOn = Input.When switch { "tonight" => Today, "date" => Input.OpenOn, _ => null },
                 Text = Input.Text,
                 Category = Input.Category,
                 Type = Input.Type,
                 Options = options
             }, creatorUserId, cancellationToken);
+            if (created.OpenOn == Today) {
+                TempData["AffinityFlash"] = "问题留好了，等你们都答完再一起揭晓。";
+                return Redirect($"/affinity?talk={created.Id}");
+            }
         } catch (ArgumentException exception) {
             Error = exception.Message;
             return Page();
         }
 
-        TempData["Flash"] = "题目已创建并经封存";
+        TempData["Flash"] = "问题已封存";
         return Redirect("/admin/affinity");
     }
 
@@ -88,6 +101,9 @@ public class CreateModel(IAffinityService affinity) : PageModel {
     /// 获取或设置题目创建输入
     /// </summary>
     public class InputModel {
+        public string When { get; set; } = "queue";
+        public DateOnly? OpenOn { get; set; }
+
         /// <summary>
         /// 获取或设置题目内容
         /// </summary>

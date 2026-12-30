@@ -2,9 +2,36 @@
 @model OurStory.Web.Pages.Memories.IndexModel
 @{
     var timeline = Model.Section == "timeline";
+    var card = 0;
+    var latest = Model.LatestDay;
+    var noPictures = Model.PhotoCount == 0 && latest.Count > 0;
+
 }
-<div class="mem-blurb">
-    <p>@(timeline ? "按日记发生月份排列。每月内相同的照片只显示一次。" : "来自双方已发布的日记。点照片看大图，点标题回到日记。")</p>
+@if (noPictures)
+{
+    var date = latest[0].Date;
+    <section class="mem-latest">
+        <h3>@date.ToString("yyyy 年 M 月 d 日") · 最近写下的故事</h3>
+        <div class="mem-story-grid">
+            @foreach (var story in latest)
+            {
+                <partial name="_MemoryStory" model="@((story, Model.Site))" />
+            }
+        </div>
+        <a class="mem-link" href="@IndexModel.CalendarUrl(date)#day-@date.Day">翻到这一天 @Icon("calendar-days")</a>
+        <a class="mem-link" href="#pictures">看相册 @Icon("image")</a>
+    </section>
+}
+<nav class="mem-shortcuts" aria-label="找回一段回忆">
+    <a class="mem-link" asp-page="/Moments/Index" asp-route-year="@Model.Year" asp-route-from="@Model.Section" asp-fragment="diary-search">@Icon("book-heart")按文字找日记</a>
+    @if (!noPictures && latest.Count > 0 && latest.Any(e => e.Images.Count == 0))
+    {
+        <a class="mem-link" href="@IndexModel.CalendarUrl(latest[0].Date)#day-@latest[0].Date.Day">最近的文字记录</a>
+    }
+    <a class="mem-link" href="/family">单独分享家庭相册 @Icon("arrow-right")</a>
+</nav>
+<div class="mem-blurb" id="pictures">
+    <p>@(timeline ? "按日记发生月份排列，每月内相同的照片只显示一次。" : "来自两个人已发布的日记，照片注解只有我们能看到。")</p>
     <span>@Model.PhotoCount 张照片</span>
     @if (Model.SynologyEnabled && Model.PhotoCount > 0)
     {
@@ -44,7 +71,7 @@ else if (timeline)
             <div class="mem-gallery">
                 @foreach (var photo in group)
                 {
-                    <partial name="_MemoryPhoto" model="photo" />
+                    <partial name="_MemoryPhoto" model="@((photo, Model, ++card))" />
                 }
             </div>
         </section>
@@ -55,7 +82,7 @@ else
     <div class="mem-gallery">
         @foreach (var photo in Model.Photos)
         {
-            <partial name="_MemoryPhoto" model="photo" />
+            <partial name="_MemoryPhoto" model="@((photo, Model, ++card))" />
         }
     </div>
 }

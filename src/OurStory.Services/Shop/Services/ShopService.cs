@@ -46,7 +46,7 @@ internal class ShopService(
             .ToListAsync(cancellationToken);
 
         var site = await settings.GetAsync(cancellationToken);
-        return new PagedList<ShopItemCard>([.. items.Select(item => ToCard(item, site))], page, pageSize, total);
+        return new PagedList<ShopItemCard>([.. items.Select(item => ToCard(item, site, viewer.IsOwner))], page, pageSize, total);
     }
 
     public async Task<int> FindPageAsync(int itemId, ShopQuery query, ShopViewer viewer, CancellationToken cancellationToken = default) {
@@ -79,7 +79,7 @@ internal class ShopService(
         _ = await SweepExpiredAsync(cancellationToken);
 
         var items = await db.ShopItems
-            .Where(item => item.BuyerId == userId)
+            .Where(item => item.BuyerId == userId && item.Status != ShopItemStatus.Withdrawn)
             .Include(item => item.Seller)
             .Include(item => item.Buyer)
             .AsNoTracking()
@@ -117,7 +117,20 @@ internal class ShopService(
             return ShopActionResult.Fail("心愿得有个名字。");
         }
 
-        if (model.Price < site.ShopPriceMin || model.Price > site.ShopPriceMax) {
+        int? recipient = null;
+        if (model.Gift) {
+            var sender = await db.Users.Where(user => user.Id == sellerId && user.IsActive
+                    && user.CoupleRelationshipId != null && user.CoupleRelationship!.IsActive)
+                .Select(user => new { user.Role, user.CoupleRelationshipId }).SingleOrDefaultAsync(cancellationToken);
+            if (sender == null || sender.Role is not (UserRole.Boy or UserRole.Girl))
+                return ShopActionResult.Fail("请先确认两个人都在小窝里。");
+            var other = sender.Role == UserRole.Boy ? UserRole.Girl : UserRole.Boy;
+            recipient = await db.Users.Where(user => user.Role == other && user.IsActive
+                    && user.CoupleRelationshipId == sender.CoupleRelationshipId)
+                .Select(user => (int?)user.Id).SingleOrDefaultAsync(cancellationToken);
+            if (recipient is null) return ShopActionResult.Fail("等对方加入小窝，再送出这份心愿吧。");
+            if (model.OfferedDate < clock.Today) return ShopActionResult.Fail("请选择今天或以后的日期。");
+        } else if (model.Price <= 0 || model.Price < site.ShopPriceMin || model.Price > site.ShopPriceMax) {
             return ShopActionResult.Fail($"标价要在 {site.ShopPriceMin} 到 {site.ShopPriceMax} 心意之间。");
         }
 
@@ -134,10 +147,14 @@ internal class ShopService(
             Title = title,
             Description = (model.Description ?? string.Empty).Trim(),
             CoverUrl = Trim(model.CoverUrl),
-            Price = model.Price,
-            IsPrivate = model.IsPrivate,
-            RedeemMode = model.RedeemMode,
-            Status = ShopItemStatus.Listed,
+            Price = model.Gift ? 0 : model.Price,
+            IsPrivate = model.Gift || model.IsPrivate,
+            RedeemMode = model.Gift ? ShopRedeemMode.Instant : model.RedeemMode,
+            Status = model.Gift ? ShopItemStatus.Redeemed : ShopItemStatus.Listed,
+            BuyerId = recipient,
+            PurchasedAt = model.Gift ? now : null,
+            DateProposal = model.Gift ? model.OfferedDate : null,
+            ProposedById = model.Gift && model.OfferedDate.HasValue ? sellerId : null,
             SellerId = sellerId,
             PresetId = presetId,
             ListingDays = listingDays,
@@ -151,6 +168,11 @@ internal class ShopService(
         _ = db.ShopItems.Add(item);
         _ = await db.SaveChangesAsync(cancellationToken);
 
+        if (model.Gift) {
+            NotifyCounterparty(sellerId, item, "收到一份心愿", "来看看对方为你准备了什么吧。");
+            return ShopActionResult.Ok($"「{item.Title}」已送出，不扣心意，随时都可以约。") with { ItemId = item.Id };
+        }
+
         NotifyCounterparty(
             sellerId,
             item,
@@ -158,6 +180,64 @@ internal class ShopService(
             $"「{item.Title}」{item.Price} 心意，{listingDays} 天内有效");
 
         return ShopActionResult.Ok($"「{item.Title}」已经上架，{listingDays} 天内等对方来兑换。");
+    }
+
+    public async Task<ShopActionResult> ChangeAsync(int itemId, int userId, int revision, string command,
+        DateOnly? date, CancellationToken cancellationToken = default) {
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        var item = await db.ShopItems.SingleOrDefaultAsync(entry => entry.Id == itemId
+            && (entry.SellerId == userId || entry.BuyerId == userId), cancellationToken);
+        if (item is null) return ShopActionResult.Fail("这份心愿暂时找不到了。");
+        if (item.Revision != revision) return ShopActionResult.Fail("约定有了新进展，请看过再回应。");
+
+        var now = SiteClock.UtcNow;
+        var seller = item.SellerId == userId;
+        string message;
+        if (command == "private" && seller) {
+            item.IsPrivate = true;
+            message = "已改成仅双方可见。";
+        } else if (command == "withdraw" && seller && (item.Status == ShopItemStatus.Listed
+            || (item.Price == 0 && item.Status == ShopItemStatus.Redeemed && item.AgreedDate is null))) {
+            item.IsPrivate = true;
+            item.Status = ShopItemStatus.Withdrawn;
+            item.DateProposal = null;
+            item.ProposedById = null;
+            message = "心愿已收回。";
+        } else {
+            if (item.Status is not (ShopItemStatus.Redeemed or ShopItemStatus.PendingConfirm)
+                || item.ExpiresAt <= now) return ShopActionResult.Fail("这份心愿现在不能约时间了。");
+            if (command == "propose") {
+                if (date is null || date < clock.Today || (item.ExpiresAt is { } due
+                    && date > DateOnly.FromDateTime(clock.ToLocal(due)))) {
+                    return ShopActionResult.Fail("请选择今天或以后、仍在有效期内的一天。");
+                }
+                item.DateProposal = date;
+                item.ProposedById = userId;
+                message = "已把时间发给对方，等两个人都点头再定下来。";
+            } else if (item.DateProposal is { } proposed && item.ProposedById is { } proposer) {
+                if (command == "accept" && proposer != userId && proposed >= clock.Today) {
+                    item.AgreedDate = proposed;
+                    message = $"说好啦，{proposed:M月d日}见！";
+                } else if (command == "decline") {
+                    message = item.AgreedDate is null ? "没关系，等有空了再约。" : "这次先不改，原来的时间还留着。";
+                } else {
+                    return ShopActionResult.Fail("这个时间暂时不能确认，换一天再约吧。");
+                }
+                item.ProposedById = null;
+                item.DateProposal = null;
+            } else {
+                return ShopActionResult.Fail("这份心愿没有待回应的时间。");
+            }
+        }
+
+        item.UpdatedAt = now;
+        item.Revision++;
+        _ = await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        if (command is "propose" or "accept" or "decline") {
+            NotifyCounterparty(userId, item, "心愿有了新回应", "来看看我们约好的时间吧。");
+        }
+        return ShopActionResult.Ok(message);
     }
 
     public async Task<ShopActionResult> PurchaseAsync(int itemId, int buyerId, CancellationToken cancellationToken = default) {
@@ -192,6 +272,7 @@ internal class ShopService(
         }
 
         item.Status = ShopItemStatus.Redeemed;
+        item.Revision++;
         item.BuyerId = buyerId;
         item.PurchasedAt = now;
         item.ExpiresAt = now.AddDays(item.ValidDays);
@@ -214,18 +295,20 @@ internal class ShopService(
             buyerId,
             item,
             $"{await NameOfAsync(buyerId, cancellationToken)}兑换了你的心愿",
-            $"「{item.Title}」花掉 {item.Price} 心意，记得履约哦");
+            $"「{item.Title}」花掉 {item.Price} 心意，一起约个时间吧");
 
-        return ShopActionResult.Ok($"「{item.Title}」已放入心愿仓库，可在 {item.ValidDays} 天内使用");
+        return ShopActionResult.Ok($"「{item.Title}」已放入「我的心愿」，可在 {item.ValidDays} 天内使用");
     }
 
     public async Task<ShopActionResult> RequestRedeemAsync(int itemId, int userId, CancellationToken cancellationToken = default) {
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         var item = await db.ShopItems.FirstOrDefaultAsync(value => value.Id == itemId && value.BuyerId == userId, cancellationToken);
         if (item is null) {
-            return ShopActionResult.Fail("这件心愿不在你的仓库里");
+            return ShopActionResult.Fail("在「我的心愿」里没找到它");
         }
 
         if (await ExpireIfDueAsync(item, cancellationToken)) {
+            await transaction.CommitAsync(cancellationToken);
             return ShopActionResult.Fail($"「{item.Title}」已过期，无法恢复使用");
         }
 
@@ -236,6 +319,7 @@ internal class ShopService(
         }
 
         var now = SiteClock.UtcNow;
+        item.Revision++;
         item.RedeemRequestedAt = now;
         item.UpdatedAt = now;
 
@@ -244,19 +328,23 @@ internal class ShopService(
         if (item.RedeemMode == ShopRedeemMode.Instant) {
             item.Status = ShopItemStatus.Used;
             item.UsedAt = now;
+            item.DateProposal = null;
+            item.ProposedById = null;
             _ = await db.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
 
             NotifyCounterparty(
                 userId,
                 item,
-                $"{name}用掉了一件心愿",
+                $"{name}完成了一件心愿",
                 $"「{item.Title}」已经使用");
 
-            return ShopActionResult.Ok($"「{item.Title}」已使用");
+            return ShopActionResult.Ok($"「{item.Title}」已完成");
         }
 
         item.Status = ShopItemStatus.PendingConfirm;
         _ = await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
 
         NotifyCounterparty(
             userId,
@@ -264,39 +352,46 @@ internal class ShopService(
             $"{name}想使用一件心愿",
             $"「{item.Title}」等你确认完成");
 
-        return ShopActionResult.Ok($"「{item.Title}」已发起使用，待对方确认后完成核销");
+        return ShopActionResult.Ok($"「{item.Title}」已发出邀请，等对方确认就好");
     }
 
     public async Task<ShopActionResult> ConfirmRedeemAsync(int itemId, int userId, CancellationToken cancellationToken = default) {
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         var item = await db.ShopItems.FirstOrDefaultAsync(value => value.Id == itemId && value.SellerId == userId, cancellationToken);
         if (item is null) {
             return ShopActionResult.Fail("这不是你发布的心愿");
         }
 
         if (await ExpireIfDueAsync(item, cancellationToken)) {
+            await transaction.CommitAsync(cancellationToken);
             return ShopActionResult.Fail($"「{item.Title}」已过期，无法恢复");
         }
 
         if (item.Status != ShopItemStatus.PendingConfirm) {
-            return ShopActionResult.Fail("当前没有待确认的核销记录");
+            return ShopActionResult.Fail("当前没有待确认的心愿");
         }
 
         var now = SiteClock.UtcNow;
         item.Status = ShopItemStatus.Used;
         item.UsedAt = now;
+        item.DateProposal = null;
+        item.ProposedById = null;
+        item.Revision++;
         item.UpdatedAt = now;
         _ = await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
 
         NotifyCounterparty(
             userId,
             item,
             $"{await NameOfAsync(userId, cancellationToken)}已确认",
-            $"「{item.Title}」已经核销，这件事算是做到了");
+            $"「{item.Title}」这件事，我们做到了");
 
         return ShopActionResult.Ok($"「{item.Title}」已确认完成");
     }
 
     public async Task<ShopActionResult> CancelRedeemAsync(int itemId, int userId, CancellationToken cancellationToken = default) {
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         var item = await db.ShopItems
             .FirstOrDefaultAsync(value => value.Id == itemId && (value.SellerId == userId || value.BuyerId == userId), cancellationToken);
 
@@ -305,20 +400,23 @@ internal class ShopService(
         }
 
         if (await ExpireIfDueAsync(item, cancellationToken)) {
+            await transaction.CommitAsync(cancellationToken);
             return ShopActionResult.Fail($"「{item.Title}」已过期，无法恢复");
         }
 
         if (item.Status != ShopItemStatus.PendingConfirm) {
-            return ShopActionResult.Fail("当前没有待确认的核销记录");
+            return ShopActionResult.Fail("当前没有待确认的心愿");
         }
 
         var now = SiteClock.UtcNow;
         item.Status = ShopItemStatus.Redeemed;
+        item.Revision++;
         item.RedeemRequestedAt = null;
         item.UpdatedAt = now;
         _ = await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
 
-        return ShopActionResult.Ok($"「{item.Title}」已退回心愿仓库");
+        return ShopActionResult.Ok($"「{item.Title}」还在我的心愿里，等有空再继续。");
     }
 
     public async Task<int> SweepExpiredAsync(CancellationToken cancellationToken = default) {
@@ -409,7 +507,8 @@ internal class ShopService(
     /// 还没被兑换的心愿只有发布者一头，这时候按「除了我就是对方」来发
     /// </remarks>
     private void NotifyCounterparty(int actorId, ShopItem item, string title, string body) {
-        var message = new PushMessage(title, body, "/shop", $"shop-{item.Id}");
+        var targetUrl = item.BuyerId.HasValue ? $"/shop/warehouse?focus={item.Id}" : $"/shop?focus={item.Id}";
+        var message = new PushMessage(title, item.IsPrivate ? "打开小窝，看看这份心愿吧。" : body, targetUrl, $"shop-{item.Id}");
         var target = item.SellerId == actorId ? item.BuyerId : item.SellerId;
 
         _ = notifications.Enqueue(target is { } id && id != actorId
@@ -430,7 +529,9 @@ internal class ShopService(
     private static int PageSizeOf(ShopQuery query) => query.PageSize < 1 ? DefaultPageSize : query.PageSize;
 
     private IQueryable<ShopItem> Visible(ShopViewer viewer) =>
-        viewer.IsOwner ? db.ShopItems : db.ShopItems.Where(item => !item.IsPrivate);
+        viewer.IsOwner
+            ? db.ShopItems.Where(item => item.Status != ShopItemStatus.Withdrawn || item.SellerId == viewer.UserId)
+            : db.ShopItems.Where(item => !item.IsPrivate && item.Status != ShopItemStatus.Withdrawn);
 
     private IQueryable<ShopItem> Filter(ShopQuery query, ShopViewer viewer) {
         var source = Visible(viewer);
@@ -441,7 +542,7 @@ internal class ShopService(
         if (query.EndedOnly) {
             source = source.Where(item =>
                 item.Status == ShopItemStatus.ListingExpired
-                || item.Status == ShopItemStatus.Expired);
+                || item.Status == ShopItemStatus.Expired || item.Status == ShopItemStatus.Withdrawn);
         } else if (query.Status is { } status) {
             source = source.Where(item => item.Status == status);
         }
@@ -476,7 +577,7 @@ internal class ShopService(
             .ThenBy(card => card.DaysLeft ?? int.MaxValue)
             .ThenByDescending(card => card.Id)];
 
-    private ShopItemCard ToCard(ShopItem item, SiteSettings site) {
+    private ShopItemCard ToCard(ShopItem item, SiteSettings site, bool owner = true) {
         var deadline = item.Status switch {
             ShopItemStatus.Listed => item.ListingExpiresAt,
             ShopItemStatus.Redeemed or ShopItemStatus.PendingConfirm => item.ExpiresAt,
@@ -502,7 +603,13 @@ internal class ShopService(
             clock.ToLocal(item.ListedAt),
             deadline is { } due ? clock.ToLocal(due) : null,
             DaysLeft(deadline),
-            item.UsedAt is { } used ? clock.ToLocal(used) : null) { ValidDays = item.ValidDays };
+            item.UsedAt is { } used ? clock.ToLocal(used) : null) {
+                ValidDays = item.ValidDays,
+                Revision = owner ? item.Revision : 0,
+                ProposedById = owner ? item.ProposedById : null,
+                DateProposal = owner ? item.DateProposal : null,
+                AgreedDate = owner ? item.AgreedDate : null
+            };
     }
 
     private static int? DaysLeft(DateTimeOffset? deadline) {

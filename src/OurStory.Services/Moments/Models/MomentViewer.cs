@@ -9,7 +9,7 @@ namespace OurStory.Services.Moments;
 /// <summary>
 /// 当前是谁在看这些记录
 /// </summary>
-/// <param name="IsOwner">已登录的男主 / 女主，能看到全部内容，包括上锁的和草稿。</param>
+/// <param name="IsOwner">已登录的男主 / 女主，能看到全部内容，包括上锁的和本人的草稿。</param>
 /// <param name="UnlockedIds">这次会话里已经输对密码的记录。</param>
 /// <param name="UserId">站内用户编号，用于区分草稿作者与对方。</param>
 public readonly record struct MomentViewer(bool IsOwner, IReadOnlySet<int> UnlockedIds, int? UserId = null) {

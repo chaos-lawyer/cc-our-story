@@ -1,0 +1,13 @@
+/* 华康少女。常用字和默认情话共用一份小字库，其余字按需加载。 */
+@font-face { font-family: DFGirl; src: url("/private/fonts/heart.woff2") format("woff2"); font-display: swap }
+@font-face { font-family: DFGirlExtra; src: url("/private/fonts/han4e00.woff2"); unicode-range: U+4E00-55FF; font-display: swap }
+@font-face { font-family: DFGirlExtra; src: url("/private/fonts/han5600.woff2"); unicode-range: U+5600-5DFF; font-display: swap }
+@font-face { font-family: DFGirlExtra; src: url("/private/fonts/han5e00.woff2"); unicode-range: U+5E00-65FF; font-display: swap }
+@font-face { font-family: DFGirlExtra; src: url("/private/fonts/han6600.woff2"); unicode-range: U+6600-6DFF; font-display: swap }
+@font-face { font-family: DFGirlExtra; src: url("/private/fonts/han6e00.woff2"); unicode-range: U+6E00-75FF; font-display: swap }
+@font-face { font-family: DFGirlExtra; src: url("/private/fonts/han7600.woff2"); unicode-range: U+7600-7DFF; font-display: swap }
+@font-face { font-family: DFGirlExtra; src: url("/private/fonts/han7e00.woff2"); unicode-range: U+7E00-85FF; font-display: swap }
+@font-face { font-family: DFGirlExtra; src: url("/private/fonts/han8600.woff2"); unicode-range: U+8600-8DFF; font-display: swap }
+@font-face { font-family: DFGirlExtra; src: url("/private/fonts/han8e00.woff2"); unicode-range: U+8E00-95FF; font-display: swap }
+@font-face { font-family: DFGirlExtra; src: url("/private/fonts/han9600.woff2"); unicode-range: U+9600-9FFF; font-display: swap }
+@font-face { font-family: DFGirlExtra; src: url("/private/fonts/other.woff2"); unicode-range: U+0000-4DFF, U+A000-FFFF; font-display: swap }

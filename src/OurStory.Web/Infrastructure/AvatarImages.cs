@@ -10,7 +10,7 @@ public static class AvatarImages {
     public const int MaxCropBytes = 3 * 1024 * 1024;
     private const int Side = 512;
     private const string InvalidCrop = "请重新裁剪头像，裁剪图应为 512×512 的 PNG 图片。";
-    private const string InvalidPhoto = "照片不完整或格式不受支持，请换一张照片。";
+    private const string InvalidPhoto = "本站无法识别这张照片，尚未发往群晖。请重新导出为 PNG 或 JPEG 后再试。";
     private static ReadOnlySpan<byte> PngEnd => [0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96, 130];
 
     public static byte[] EncodeAvatar(byte[] crop) {
@@ -68,11 +68,33 @@ public static class AvatarImages {
         CheckSize(codec.Info.Width, codec.Info.Height);
         return codec.EncodedFormat switch {
             SKEncodedImageFormat.Jpeg when image.LastIndexOf((ReadOnlySpan<byte>)[0xff, 0xd9]) >= 0 => "jpg",
-            SKEncodedImageFormat.Png when image.EndsWith(PngEnd) => "png",
+            SKEncodedImageFormat.Png => HasPngEnd(image) ? "png"
+                : throw new InvalidDataException("PNG 数据不完整，尚未发往群晖。请重新截图或重新导出原图。"),
             SKEncodedImageFormat.Gif when image[^1] == 0x3b => "gif",
             SKEncodedImageFormat.Webp when BinaryPrimitives.ReadUInt32LittleEndian(image[4..]) == image.Length - 8 => "webp",
             _ => throw new InvalidDataException(InvalidPhoto)
         };
+    }
+
+    // 有些手机会在截图的 IEND 之后附加信息。沿块边界检查，避免把数据中的相同字节当成结束块。
+    private static bool HasPngEnd(ReadOnlySpan<byte> image) {
+        var chunks = image[8..]; // PNG 签名和图像头已由 SKCodec 验证。
+        var hasData = false;
+        while (chunks.Length >= 12) {
+            var length = BinaryPrimitives.ReadUInt32BigEndian(chunks);
+            if (length > chunks.Length - 12) {
+                return false;
+            }
+            var type = chunks.Slice(4, 4);
+            if (type.SequenceEqual("IEND"u8)) {
+                return hasData && chunks.StartsWith(PngEnd);
+            }
+            if (type.SequenceEqual("IDAT"u8) && length > 0) {
+                hasData = true;
+            }
+            chunks = chunks[(12 + (int)length)..];
+        }
+        return false;
     }
 
     private static void CheckSize(long width, long height) {

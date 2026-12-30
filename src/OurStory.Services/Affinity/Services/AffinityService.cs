@@ -20,17 +20,26 @@ internal sealed class AffinityService(
     INotificationQueue notifications,
     IHeartPointService heartPoints,
     ISettingsService settings) : IAffinityService {
-    public async Task<AffinityDashboard> GetDashboardAsync(
+    public Task<AffinityDashboard> GetDashboardAsync(
         int userId,
         UserRole role,
         int page = 1,
         int pageSize = 10,
+        CancellationToken cancellationToken = default) =>
+        GetConversationAsync(userId, role, null, page, pageSize, cancellationToken);
+
+    public async Task<AffinityDashboard> GetConversationAsync(
+        int userId, UserRole role, int? talk, int page = 1, int pageSize = 10,
         CancellationToken cancellationToken = default) {
         EnsureOwner(role);
         page = Math.Max(1, page);
         pageSize = Math.Clamp(pageSize, 1, 50);
 
-        var todayEntity = await GetOrCreateTodayAsync(cancellationToken);
+        var invitations = await Invitations(talk).ToListAsync(cancellationToken);
+        var talkId = talk ?? MainTalk(invitations);
+        var todayEntity = talkId == 0 || invitations.Any(item => item.Id == talkId)
+            ? await GetOrCreateTodayAsync(talkId, cancellationToken)
+            : null;
         var today = todayEntity is null ? null : ToToday(todayEntity, role);
 
         var answerDays = await db.AffinityAnswers
@@ -67,7 +76,10 @@ internal sealed class AffinityService(
             sameChoiceAnswerDays,
             createdQuestions);
         var history = historyEntities.Select(item => ToHistory(item, role)).ToList();
-        return new AffinityDashboard(today, stats, new PagedList<AffinityHistoryItem>(history, page, pageSize, total));
+        return new AffinityDashboard(today, stats, new PagedList<AffinityHistoryItem>(history, page, pageSize, total)) {
+            TalkId = talkId,
+            Invitations = invitations
+        };
     }
 
     public async Task<string> GetTodayStatusAsync(int userId, UserRole role, CancellationToken cancellationToken = default) {
@@ -75,13 +87,29 @@ internal sealed class AffinityService(
             return "仅两个人可参与";
         }
 
-        var daily = await GetOrCreateTodayAsync(cancellationToken);
+        // 首页只读，不能因为打开首页就抽走一道题。
+        var talkId = MainTalk(await Invitations().ToListAsync(cancellationToken));
+        var daily = await CurrentAsync(talkId, cancellationToken);
         if (daily is null) {
-            return "等待添加题目";
+            return talkId != 0 || await Candidates(0).AnyAsync(cancellationToken)
+                ? "今日待回答" : "等待添加题目";
         }
 
         var mine = daily.Answers.Any(answer => answer.UserId == userId);
         return daily.Answers.Count >= 2 ? "今日已揭晓" : mine ? "等待 TA" : "今日待回答";
+    }
+
+    public Task<bool> IsRevealedAsync(int dailyQuestionId, int userId, CancellationToken cancellationToken = default) =>
+        db.AffinityDailyQuestions.AnyAsync(item => item.Id == dailyQuestionId
+            && item.Answers.Count >= 2 && item.Answers.Any(answer => answer.UserId == userId), cancellationToken);
+
+    public async Task<bool> DeferAsync(int dailyQuestionId, UserRole role, CancellationToken cancellationToken = default) {
+        EnsureOwner(role);
+        var changed = await db.AffinityDailyQuestions
+            .Where(item => item.Id == dailyQuestionId && item.Day == clock.TodayKey
+                && !item.IsDeferred && !item.IsInvitation && !item.Answers.Any())
+            .ExecuteUpdateAsync(setters => setters.SetProperty(item => item.IsDeferred, true), cancellationToken);
+        return changed == 1;
     }
 
     public async Task<AffinitySubmitResult> SubmitAsync(
@@ -95,16 +123,17 @@ internal sealed class AffinityService(
             return AffinitySubmitResult.Forbidden;
         }
 
-        var daily = await db.AffinityDailyQuestions
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        var daily = await db.AffinityDailyQuestions.AsNoTracking()
             .Include(item => item.Answers)
             .FirstOrDefaultAsync(item => item.Id == dailyQuestionId, cancellationToken);
-        if (daily is null) {
+        if (daily is null || daily.IsDeferred) {
             return AffinitySubmitResult.InvalidQuestion;
         }
 
-        if (!string.Equals(daily.Day, clock.TodayKey, StringComparison.Ordinal)) {
+        if (!daily.IsInvitation && !string.Equals(daily.Day, clock.TodayKey, StringComparison.Ordinal)) {
             var pendingId = await db.AffinityDailyQuestions
-                .Where(item => item.Answers.Count == 1)
+                .Where(item => !item.IsInvitation && !item.IsDeferred && item.Answers.Count == 1)
                 .OrderByDescending(item => item.CreatedAt)
                 .ThenByDescending(item => item.Id)
                 .Select(item => (int?)item.Id)
@@ -142,13 +171,18 @@ internal sealed class AffinityService(
             return AffinitySubmitResult.AlreadyAnswered;
         }
 
-        _ = await heartPoints.AwardOnceAsync(
-            userId,
-            HeartPointReason.AffinityAnswer,
-            $"affinity-answer:{daily.Id}:{userId}",
-            daily.RewardPoints,
-            $"心有灵犀 · {daily.Day}",
-            cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        if (daily.RewardPoints > 0) {
+            _ = await heartPoints.AwardOnceAsync(
+                userId,
+                HeartPointReason.AffinityAnswer,
+                $"affinity-answer:{daily.Id}:{userId}",
+                daily.RewardPoints,
+                $"心有灵犀 · {daily.Day}",
+                cancellationToken);
+        }
+
+        var link = daily.IsInvitation ? $"/affinity?talk={daily.QuestionId}" : "/affinity?talk=0";
 
         _ = notifications.Enqueue(NotificationRequest.ToPartner(
             NotificationTopic.Affinity,
@@ -157,13 +191,13 @@ internal sealed class AffinityService(
                 ? new PushMessage(
                     "今日答案已揭晓",
                     "你们都完成了今天的心有灵犀，来看看有没有想到一起吧。",
-                    "/affinity",
-                    $"affinity-{daily.Day}")
+                    link,
+                    $"affinity-{daily.Id}")
                 : new PushMessage(
                     "TA 回答了今天的问题",
                     "心有灵犀正在等你作答，答案会在两个人都完成后揭晓。",
-                    "/affinity",
-                    $"affinity-{daily.Day}")));
+                    link,
+                    $"affinity-{daily.Id}")));
 
         return AffinitySubmitResult.Accepted;
     }
@@ -176,7 +210,8 @@ internal sealed class AffinityService(
         pageSize = Math.Clamp(pageSize, 1, 50);
 
         var available = db.AffinityQuestions
-            .Where(item => item.DailyQuestions.Count == 0);
+            .Where(item => !item.DailyQuestions.Any(day => day.IsInvitation || day.Answers.Any()
+                || (day.Day == clock.TodayKey && !day.IsDeferred)));
         var total = await available.CountAsync(cancellationToken);
         var questions = await available
             .OrderByDescending(item => item.CreatedAt)
@@ -186,6 +221,7 @@ internal sealed class AffinityService(
             .Select(item => new {
                 item.Id,
                 item.Category,
+                item.OpenOn,
                 item.Type,
                 item.IsActive,
                 item.IsSealed,
@@ -206,9 +242,9 @@ internal sealed class AffinityService(
             item.IsSealed,
             item.OptionCount,
             item.UsedCount,
-            site.RewardAffinity,
+            item.OpenOn is null ? site.RewardAffinity : 0,
             item.CreatorRole is { } role ? site.RoleName(role) : "系统预置",
-            clock.ToLocal(item.CreatedAt))).ToList();
+            clock.ToLocal(item.CreatedAt), item.OpenOn)).ToList();
         return new PagedList<AffinityQuestionCard>(items, page, pageSize, total);
     }
 
@@ -267,7 +303,8 @@ internal sealed class AffinityService(
         if (!optionsAreValid
             || text.Length is < 2 or > 300
             || !AffinityQuestionCategories.Contains(category)
-            || creatorRole is null) {
+            || model.OpenOn < clock.Today
+            || creatorRole is not (UserRole.Boy or UserRole.Girl)) {
             throw new ArgumentException("题干、分类或选项不符合要求。", nameof(model));
         }
 
@@ -277,7 +314,8 @@ internal sealed class AffinityService(
             Text = text,
             Category = category,
             Type = model.Type,
-            RewardPoints = site.RewardAffinity,
+            OpenOn = model.OpenOn,
+            RewardPoints = model.OpenOn is null ? site.RewardAffinity : 0,
             IsActive = true,
             IsSealed = true,
             CreatedByUserId = creatorUserId,
@@ -299,9 +337,9 @@ internal sealed class AffinityService(
             question.IsSealed,
             question.Options.Count,
             0,
-            site.RewardAffinity,
+            question.RewardPoints,
             site.RoleName(creatorRole.Value),
-            clock.ToLocal(question.CreatedAt));
+            clock.ToLocal(question.CreatedAt), question.OpenOn);
     }
 
     internal static int CurrentStreak(IEnumerable<string> days, DateOnly today) {
@@ -321,11 +359,28 @@ internal sealed class AffinityService(
         return streak;
     }
 
-    private async Task<AffinityDailyQuestion?> GetOrCreateTodayAsync(CancellationToken cancellationToken) {
-        var day = clock.TodayKey;
+    // 今天揭晓的话题保留到当天结束。旧通知直达已揭晓的话题，不会误抽新题。
+    private static int MainTalk(IReadOnlyList<AffinityTalk> invitations) =>
+        invitations.FirstOrDefault(item => !item.Revealed)?.Id ?? invitations.LastOrDefault()?.Id ?? 0;
+
+    private IQueryable<AffinityTalk> Invitations(int? selected = null) {
+        var todayStart = clock.ToUtc(clock.Today.ToDateTime(TimeOnly.MinValue));
+        return db.AffinityQuestions.Where(q => q.IsActive && q.IsSealed && q.OpenOn <= clock.Today)
+            .Where(q => q.Id == selected || !q.DailyQuestions.Any(d => d.Answers.Count >= 2)
+                || q.DailyQuestions.Any(d => d.Answers.Any(a => a.AnsweredAt >= todayStart)))
+            .OrderBy(q => q.OpenOn).ThenBy(q => q.Id)
+            .Select(q => new AffinityTalk(q.Id, q.OpenOn!.Value, q.DailyQuestions.Any(d => d.Answers.Count >= 2)));
+    }
+
+    private async Task<AffinityDailyQuestion?> CurrentAsync(int talk, CancellationToken cancellationToken) {
+        if (talk != 0) {
+            return await DailyQuery().FirstOrDefaultAsync(item => item.IsInvitation && item.QuestionId == talk, cancellationToken);
+        }
+
+        var regular = DailyQuery().Where(item => !item.IsInvitation && !item.IsDeferred);
 
         // 一方已经回答的题目不能因跨天被替换；它会一直作为当前题等待另一方完成。
-        var pending = await DailyQuery()
+        var pending = await regular
             .Where(item => item.Answers.Count == 1)
             .OrderByDescending(item => item.CreatedAt)
             .ThenByDescending(item => item.Id)
@@ -337,7 +392,7 @@ internal sealed class AffinityService(
         // 跨天题在今天由第二个人完成后，当天继续停留在揭晓状态，次日再换新题。
         var todayStart = clock.ToUtc(clock.Today.ToDateTime(TimeOnly.MinValue));
         var tomorrowStart = clock.ToUtc(clock.Today.AddDays(1).ToDateTime(TimeOnly.MinValue));
-        var completedToday = await DailyQuery()
+        var completedToday = await regular
             .Where(item => item.Answers.Count >= 2 && item.Answers.Any(answer =>
                 answer.AnsweredAt >= todayStart && answer.AnsweredAt < tomorrowStart))
             .ToListAsync(cancellationToken);
@@ -349,19 +404,26 @@ internal sealed class AffinityService(
             return justRevealed;
         }
 
-        var existing = await DailyQuery().FirstOrDefaultAsync(item => item.Day == day, cancellationToken);
-        if (existing is not null) {
-            return existing;
-        }
+        return await regular.FirstOrDefaultAsync(item => item.Day == clock.TodayKey, cancellationToken);
+    }
 
-        var question = await db.AffinityQuestions
-            .Where(item => item.IsActive
-                && item.IsSealed
-                && item.DailyQuestions.Count == 0
-                && (item.Type == AffinityQuestionType.OpenEnded && item.Options.Count == 0
-                    || item.Type != AffinityQuestionType.OpenEnded && item.Options.Count >= 2))
+    private IQueryable<AffinityQuestion> Candidates(int talk) {
+        var source = db.AffinityQuestions.Where(item => item.IsActive && item.IsSealed
+            && (item.Type == AffinityQuestionType.OpenEnded && item.Options.Count == 0
+                || item.Type != AffinityQuestionType.OpenEnded && item.Options.Count >= 2));
+        if (talk != 0) return source.Where(item => item.Id == talk && item.OpenOn <= clock.Today);
+        return source.Where(item => item.OpenOn == null
+            && !item.DailyQuestions.Any(day => day.Day == clock.TodayKey || day.Answers.Any()));
+    }
+
+    private async Task<AffinityDailyQuestion?> GetOrCreateTodayAsync(int talk, CancellationToken cancellationToken) {
+        var existing = await CurrentAsync(talk, cancellationToken);
+        if (existing is not null) return existing;
+
+        var question = await Candidates(talk)
             .Include(item => item.Options)
-            .OrderBy(item => item.CreatedAt)
+            .OrderBy(item => item.DailyQuestions.Count)
+            .ThenBy(item => item.CreatedAt)
             .ThenBy(item => item.Id)
             .AsNoTracking()
             .FirstOrDefaultAsync(cancellationToken);
@@ -372,14 +434,15 @@ internal sealed class AffinityService(
         var options = question.Options.OrderBy(item => item.SortOrder).Select(item => item.Text).ToArray();
         var site = await settings.GetAsync(cancellationToken);
         var daily = new AffinityDailyQuestion {
-            Day = day,
+            Day = clock.TodayKey,
+            IsInvitation = talk != 0,
             LoveDay = LoveTimeline.DayNumber(clock.LocalNow, site.LoveStartedAt),
             QuestionId = question.Id,
             QuestionText = question.Text,
             Category = question.Category,
             Type = question.Type,
             OptionsJson = JsonSerializer.Serialize(options),
-            RewardPoints = site.RewardAffinity,
+            RewardPoints = talk == 0 ? site.RewardAffinity : 0,
             CreatedAt = SiteClock.UtcNow
         };
         _ = db.AffinityDailyQuestions.Add(daily);
@@ -388,7 +451,9 @@ internal sealed class AffinityService(
             _ = await db.SaveChangesAsync(cancellationToken);
         } catch (DbUpdateException) {
             db.Entry(daily).State = EntityState.Detached;
-            return await DailyQuery().FirstAsync(item => item.Day == day, cancellationToken);
+            var winner = await CurrentAsync(talk, cancellationToken);
+            if (winner is null) throw;
+            return winner;
         }
 
         return await DailyQuery().FirstAsync(item => item.Id == daily.Id, cancellationToken);
@@ -420,7 +485,9 @@ internal sealed class AffinityService(
             mine is null ? null : clock.ToLocal(mine.AnsweredAt),
             partnerValue,
             revealed ? clock.ToLocal(partner!.AnsweredAt) : null,
-            revealed && AnswerValuesEqual(daily.Type, mineValue!, partnerValue!));
+            revealed && AnswerValuesEqual(daily.Type, mineValue!, partnerValue!)) {
+            CanDefer = !daily.IsInvitation && daily.Answers.Count == 0
+        };
     }
 
     private AffinityHistoryItem ToHistory(AffinityDailyQuestion daily, UserRole role) {

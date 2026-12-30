@@ -150,7 +150,7 @@ public sealed class MemoryBookTests : IDisposable {
         var partner = new MomentViewer(true, new HashSet<int>(), b);
         Assert.Single((await service.GetPageAsync(1, partner, author: UserRole.Boy, year: 2025)).Items);
         var owner = new MomentViewer(true, new HashSet<int>(), a);
-        Assert.Equal(2, (await service.GetPageAsync(1, owner, author: UserRole.Boy, year: 2025)).TotalCount);
+        Assert.Equal(1, (await service.GetPageAsync(1, owner, author: UserRole.Boy, year: 2025)).TotalCount);
     }
 
     [Fact]

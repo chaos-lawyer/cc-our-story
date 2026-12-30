@@ -1,0 +1,40 @@
+@page "/checklist/ideas"
+@model OurStory.Web.Pages.Checklist.IdeasModel
+@{
+    ViewData["Title"] = "清单灵感";
+    ViewData["ActiveNav"] = "checklist";
+    ViewData["Bundle"] = "checklist";
+    var groups = ChecklistIdeas.All.GroupBy(i => i.Group).ToArray();
+}
+<main id="main" class="cl-page cl-library">
+    <header class="cl-heading">
+        <a href="/checklist">@Icon("arrow-left") 恋爱清单</a>
+        <span>@Icon("lock") 仅两人可见</span>
+    </header>
+    <h1>想和你做的 100 件事</h1>
+    <p>挑几件会让你想到对方的。加入后可以换成你们自己的说法。</p>
+    @if (Model.Notice != null) { <div role="status" class="cl-notice">@Model.Notice</div> }
+    <form method="post" class="cl-ideas">
+        <div class="cl-pick">
+            <label hidden><input type="checkbox" data-select-all> 全选</label>
+            <span aria-live="polite" data-picked></span>
+            <button class="cl-primary" type="submit" disabled="@(Model.Used.Count == ChecklistIdeas.All.Count)">加入清单</button>
+        </div>
+        <nav class="cl-groups" aria-label="灵感分组">
+            @foreach (var group in groups) { <a href="#group-@group.First().Id">@group.Key</a> }
+        </nav>
+        @foreach (var group in groups) {
+            <section class="cl-group" id="group-@group.First().Id">
+                <header><h2>@group.Key</h2><button type="button" data-pick-group hidden>选中本组</button></header>
+                @foreach (var idea in group) {
+                    var used = Model.Used.Contains(idea.Id);
+                    <label class="cl-option">
+                        <input type="checkbox" name="ideas" value="@idea.Id" disabled="@used">
+                        <span>@idea.Title</span>
+                        @if (used) { <small>已添加</small> }
+                    </label>
+                }
+            </section>
+        }
+    </form>
+</main>

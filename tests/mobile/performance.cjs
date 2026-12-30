@@ -65,7 +65,7 @@ async function run() {
           const result = await page.evaluate(async () => {
             const {lcp, cls} = window.metrics;
             const start = performance.now();
-            document.querySelector('[data-more-open]').click();
+            document.querySelector('.mobile-dock [data-more-open]').click();
             await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
             return { lcp, cls: +cls.toFixed(4), feedback: Math.round(performance.now() - start) };
           });

@@ -1,0 +1,170 @@
+/* 恋爱公约 · 信纸和签名 */
+.pc-page {
+    --pc-rose: color-mix(in srgb, var(--pink-dark), var(--ink) 21%);
+    --pc-quiet: color-mix(in srgb, var(--muted), var(--ink) 26%);
+    --pc-border: color-mix(in srgb, var(--pink) 21%, var(--line));
+    --pc-paper: linear-gradient(125deg, var(--surface-soft), var(--surface) 68%);
+    width: min(100% - 2 * var(--gutter), 740px);
+    margin: 0 auto;
+    padding: 92px 0 72px;
+    line-height: 1.65;
+    overflow-wrap: anywhere;
+}
+.pc-page [hidden] { display: none }
+.pc-page :is(h1,h2,h3,p,form) { margin: 0 }
+.pc-page :is(h1,h2) { font: 600 21px/1.5 var(--serif); text-wrap: pretty }
+.pc-page h1 { font-size: clamp(26px,5vw,33px); letter-spacing: .04em }
+.pc-page h3 { font-size: 15px; color: var(--pc-rose); margin: 18px 0 2px }
+.pc-page small { color: var(--pc-quiet); font-size: 14px; font-weight: 400 }
+.pc-page :is(a,button,summary) {
+    display: inline-flex; align-items: center; gap: 6px; justify-content: center;
+    min-height: 44px; color: var(--pc-rose); cursor: pointer;
+    font-size: 15px; font-weight: 550; touch-action: manipulation; padding: 0;
+}
+.pc-page .icon { flex: none; font-size: 17px }
+.pc-page :is(a,button,summary):focus-visible { border-radius: 8px; outline-offset: 1px }
+.pc-page button:disabled { opacity: .55; cursor: default }
+.pc-page summary { list-style: none; justify-content: space-between; width: 100%; text-align: left }
+.pc-page summary::-webkit-details-marker { display: none }
+.pc-page summary .icon:last-child { margin-left: auto }
+.pc-page details[open] > summary .icon:last-child { transform: rotate(180deg) }
+.pc-path, .pc-path span, .pc-toolbar, .pc-actions, .pc-byline, .pc-byline span,
+.pc-meta, .pc-links, .pc-sign-line, .pc-row-links, .pc-cats {
+    display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap;
+}
+.pc-path,.pc-meta { justify-content: space-between }
+.pc-path { margin-bottom: 13px }
+.pc-path span { color: var(--pc-quiet); gap: 4px; font-size: 14px }
+.pc-page .pc-hint { margin: 8px 0; font-size: 15px; color: var(--pc-quiet) }
+.pc-cover {
+    isolation: isolate; position: relative; text-align: center; padding: 28px 22px;
+    border-radius: 20px; border: 1px solid var(--pc-border);
+    background: radial-gradient(ellipse at 85% 5%, var(--pink-soft), transparent 50%),
+        radial-gradient(ellipse at 8% 100%,var(--pink-softer), transparent 55%),var(--pc-paper);
+}
+.pc-cover::before {
+    content: ""; position: absolute; inset: 7px; border-radius: 14px;
+    border: 1px solid color-mix(in srgb,var(--pink) 27%,transparent); z-index: -1;
+}
+.pc-cover h1 { letter-spacing: .15em; padding-left: .15em; margin: 6px 0 2px }
+.pc-cover p { color: var(--pc-quiet); font-size: 15px; text-wrap: balance }
+.pc-cover p > span { display: inline-block }
+.pc-page [id^="signed-"] { scroll-margin-top: calc(var(--mobile-top) + 12px) }
+.pc-cover small, .pc-cover .pc-count { display: inline-flex; gap: 6px; align-items: center; margin-top: 12px; font-size: 14px }
+.pc-count b { font: 600 19px Georgia,serif; color: var(--pc-rose) }
+.pc-count span { color: var(--pink-dark); margin-inline: 3px }
+.pc-portraits { display: flex; align-items: center; justify-content: center }
+.pc-portraits::before, .pc-portraits::after {
+    content: ""; width: 56px; height: 1px; margin-inline: 14px;
+    background: linear-gradient(to right,transparent,var(--pink));
+}
+.pc-portraits::after { transform: rotate(180deg) }
+.pc-portraits .avatar {
+    width: 54px; height: 54px; border-radius: 50%; overflow: hidden; flex: none;
+    display: grid; place-items: center; background: #8da4b3; color: white;
+    border: 3px solid var(--surface); box-shadow: var(--shadow-sm); font: 500 22px var(--serif);
+}
+.pc-portraits .avatar:last-child { background: #ca8292 }
+.pc-portraits img { width: 100%; height: 100%; object-fit: cover; min-height: 0 }
+.pc-portraits i {
+    display: grid; place-items: center; z-index: 1; width: 28px; height: 28px; margin-inline: -7px;
+    border-radius: 50%; background: var(--surface); color: var(--pink); box-shadow: var(--shadow-sm)
+}
+.pc-portraits i .icon { fill: currentColor; width: 15px }
+.pc-toolbar { justify-content: center; margin: 20px auto 14px; gap: 12px }
+.pc-page :is(.pc-soft,.pc-primary) { border-radius: 99px; padding: 8px 18px; text-align: center }
+.pc-page .pc-soft, .pc-page [aria-current=page] { background: var(--pink-soft) }
+.pc-page .pc-primary { background: #a23e5c; color: white }
+.pc-page .pc-primary:hover { background: #8f3352 }
+:root[data-theme=dark] .pc-page .pc-primary { background: var(--pink-dark); color: var(--paper) }
+.pc-toolbar > a { min-width: min(40%,168px) }
+.pc-links { justify-content: center; gap: 0 18px; margin: -4px 0 10px }
+.pc-links [aria-current] { border-radius: 12px; padding-inline: 9px }
+.pc-page .pc-status { background: var(--surface-muted); margin: 12px 0; border-radius: 12px; padding: 10px 15px; font-size: 15px }
+.pc-page .pc-empty { margin: 26px 0 0; border-block: 1px solid var(--line); padding: 22px 3px 14px }
+.pc-empty p { color: var(--pc-quiet); margin: 5px 0 12px; font-size: 15px }
+.pc-empty a { width: 100%; justify-content: space-between; padding: 8px 0; min-height: 50px }
+.pc-empty a + a, .pc-fold, .pc-review-row + .pc-review-row { border-top: 1px solid var(--line) }
+.pc-tabs { display: grid; grid-template-columns: repeat(4,1fr); gap: 2px; border-bottom: 1px solid var(--line); padding-bottom: 10px }
+.pc-tabs a { color: var(--pc-quiet); border-radius: 12px; gap: 5px }
+.pc-tabs [aria-current] { color: var(--pc-rose) }
+.pc-tabs small { color: inherit; font-size: 13px; font-variant-numeric: tabular-nums }
+.pc-row, .pc-paper {
+    margin-top: 16px; padding: 24px 28px; border: 1px solid var(--pc-border);
+    border-radius: 19px; background: var(--pc-paper); box-shadow: var(--shadow-sm);
+    scroll-margin-top: calc(var(--mobile-top) + 12px);
+}
+.pc-row { padding: 0; overflow: hidden }
+.pc-row .pc-open { display: block; padding: 18px 22px; font-weight: 400; color: var(--ink) }
+.pc-meta { color: var(--pc-quiet); font-size: 14px }
+.pc-meta strong { color: var(--pc-rose); font-weight: 500 }
+.pc-attention,.pc-tag { padding: 3px 10px; border-radius: 12px; background: var(--pink-softer); color: var(--pc-rose); font-size: 14px }
+.pc-open h2 { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 8px 0 5px }
+.pc-open p { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; color: var(--pc-quiet) }
+.pc-byline { margin-top: 12px; font-size: 14px; color: var(--pc-quiet) }
+.pc-byline span { gap: 4px; min-width: 0; flex-wrap: nowrap }
+.pc-byline .icon { color: var(--pc-rose); font-size: 15px }
+.pc-row-links { justify-content: space-between; padding: 3px 22px; border-top: 1px dashed var(--line-strong) }
+.pc-paper h2 { margin: 13px 0 8px }
+.pc-page .pc-text { white-space: pre-wrap; line-height: 1.85; margin: 6px 0 }
+.pc-page .pc-why { padding: 12px 16px; background: var(--surface-muted); border-radius: 14px; margin: 14px 0; font-size: 15px }
+.pc-why b { color: var(--pc-rose); font-size: 14px }
+.pc-why .icon { font-size: 14px }
+.pc-pair { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; margin: 22px 0 6px }
+.pc-pair > div { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0 }
+.pc-sign,.pc-blank {
+    padding-bottom: 6px; width: 100%; text-align: center; font-size: 15px; color: var(--pc-quiet); border-bottom: 1px dashed var(--line-strong)
+}
+.pc-sign { font: 400 23px/1.4 DFGirl, DFGirlExtra, var(--serif); color: var(--pc-rose); letter-spacing: .045em }
+.pc-blank { line-height: 32px }
+.pc-actions { margin: 17px 0 4px }
+.pc-fold { margin-top: 16px; padding-top: 8px }
+.pc-fold p, .pc-idea p { color: var(--pc-quiet); font-size: 15px; margin-top: 8px }
+.pc-comment { margin-top: 10px; border-left: 2px solid var(--pink); padding-left: 14px }
+.pc-page .pc-subtitle { margin-top: 28px }
+.pc-ideas { margin-top: 22px }
+.pc-ideas h2 { margin-bottom: 8px }
+.pc-idea { padding-block: 5px; border-bottom: 1px solid var(--line) }
+.pc-idea summary { color: var(--ink); font-size: 16px; font-weight: 500 }
+.pc-idea[open] { padding-bottom: 14px }
+.pc-cats { gap: 4px; margin-top: 18px }
+.pc-cats a { padding-inline: 12px; border-radius: 22px }
+.pc-page .pc-form { display: grid; gap: 18px; grid-template-columns: minmax(0,1fr) }
+.pc-page form.pc-paper { margin-top: 16px }
+details .pc-form { margin-top: 15px }
+.pc-form label { display: block; font-weight: 600; font-size: 15px }
+.pc-form :is(input,textarea,select) {
+    display: block; width: 100%; min-height: 46px; font: 400 16px/1.55 var(--sans);
+    border: 1px solid var(--line-strong); border-radius: 12px; padding: 10px 12px;
+    color: var(--ink); background: var(--surface); margin: 7px 0 0;
+}
+.pc-form input[type=hidden] { display: none }
+.pc-form textarea { resize: vertical }
+.pc-form label small { margin-inline-start: 4px }
+.pc-sign-line { justify-content: space-between; color: var(--pc-quiet); font-size: 15px }
+.pc-sign-line strong { width: 60%; max-width: 270px }
+.pc-page .pc-review-row { width: 100%; padding-block: 9px; justify-content: start; text-align: left; gap: 12px }
+.pc-review-row .icon { margin-left: auto }
+.pc-review-row small { flex: none }
+@media(max-width:760px) {
+    .pc-page { padding: 78px 0 36px }
+    .dock-ready .use-dock .pc-page { padding-top: 58px }
+    .pc-path { margin-bottom: 7px }
+    .pc-page h2 { font-size: 19px }
+    .pc-paper { padding: 17px 16px }
+    .pc-row .pc-open { padding: 16px }
+    .pc-row-links { padding: 3px 16px }
+    .pc-toolbar > a { flex: 1; padding-inline: 6px }
+    .pc-tabs a { font-size: 14px; gap: 3px }
+    .pc-page .pc-history { padding-block: 10px }
+    .pc-links { gap: 0 12px }
+    .pc-cover { padding: 22px 16px }
+    .pc-pair { gap: 10px }
+    .pc-pair small { font-size: 12px }
+}
+@media(max-width:360px) {
+    .pc-tabs a { flex-direction: column; gap: 0; line-height: 1.4; padding: 5px 2px }
+    .pc-actions { gap: 5px 8px }
+    .pc-actions :is(.pc-primary,.pc-soft) { padding-inline: 13px }
+    .pc-portraits::before,.pc-portraits::after { width: 32px }
+}

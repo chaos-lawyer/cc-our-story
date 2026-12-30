@@ -72,8 +72,9 @@ public sealed class MemoryLocations(OurStoryDbContext db, SiteClock clock, Memor
         return refs.Count;
     }
 
-    public async Task<IReadOnlyList<MemoryPlace>> PlacesAsync(int userId, int? year, CancellationToken ct) {
+    public async Task<IReadOnlyList<MemoryPlace>> PlacesAsync(int userId, int? year, CancellationToken ct, int[]? momentIds = null) {
         var query = book.Pictures(userId).Where(r => r.ProtectedLocation != null);
+        if (momentIds != null) query = query.Where(r => momentIds.Contains(r.MomentId!.Value));
         var locations = new List<MemoryPlace>();
         await foreach (var row in query.Select(r => new { r.Id, r.ProtectedLocation, r.MomentId,
             r.Moment!.Title, r.Moment.Slug, r.Moment.MomentDate, r.Moment.Location }).AsAsyncEnumerable().WithCancellation(ct)) {

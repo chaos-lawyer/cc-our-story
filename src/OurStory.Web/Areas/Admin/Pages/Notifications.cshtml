@@ -159,7 +159,7 @@
             <input asp-for="Input.Anniversaries" type="checkbox">
             <span>
                 <strong>@Icon("calendar-heart")纪念日</strong>
-                <small>对方添加新日子时，以及纪念日在今天或明天到来时</small>
+                <small>新增纪念日、今天或明天的纪念日，以及恋爱公约的周年回顾</small>
             </span>
         </label>
 
@@ -175,7 +175,7 @@
             <input asp-for="Input.MissYou" type="checkbox">
             <span>
                 <strong>@Icon("heart")想你</strong>
-                <small>对方在首页点了想你之后提醒</small>
+                <small>对方点了想你、寄来小纸条，或邀请你商量恋爱公约时</small>
             </span>
         </label>
 
@@ -223,7 +223,7 @@
 <div class="admin-panel">
     <h2>@Icon("send")给@(Model.PartnerName)送去一句话</h2>
     <p class="admin-panel-hint">
-        会通过@(Model.PartnerName)已选择且可用的渠道直接送达，不受分类偏好影响。
+        下方是临时通知，只尝试通过@(Model.PartnerName)已选择的渠道发送，不受分类偏好影响，不会存入信箱。
     </p>
 
     @if (Model.PartnerBlockedReason is { } blocked)
@@ -245,6 +245,7 @@
         </p>
     }
 
+    <a class="btn" href="/letters">去留言信箱 · 对方没开通知也能收到</a>
     <form data-push-send>
         <label class="field">
             <span>想对对方说的话</span>

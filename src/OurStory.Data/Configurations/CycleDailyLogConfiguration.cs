@@ -15,7 +15,10 @@ public sealed class CycleDailyLogConfiguration : IEntityTypeConfiguration<CycleD
     public void Configure(EntityTypeBuilder<CycleDailyLog> builder) {
         _ = builder.ToTable("cycle_daily_logs");
         _ = builder.HasKey(item => item.Id);
+        _ = builder.Property(item => item.Revision).IsConcurrencyToken();
         _ = builder.Property(item => item.Note).HasMaxLength(300).IsRequired();
+        _ = builder.Property(item => item.CareRequest).HasMaxLength(120).IsRequired();
+        _ = builder.Property(item => item.CareReply).HasMaxLength(120).IsRequired();
         _ = builder.Ignore(item => item.IsEmpty);
 
         // 同一天允许双方按次追加，索引只负责月份与日期查询。

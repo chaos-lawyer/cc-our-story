@@ -1,27 +1,28 @@
 @page "/shop/warehouse"
 @model OurStory.Web.Pages.Shop.WarehouseModel
 @{
-    ViewData["Title"] = "心愿仓库";
+    ViewData["Title"] = "我的心愿";
     ViewData["ActiveNav"] = "shop";
     ViewData["Bundle"] = "shop";
 
     var pager = new PaginationModel(Model.Ledger.Page, Model.Ledger.TotalPages, "/shop/warehouse");
-    var usable = Model.Holdings.Count(item => item.Status == ShopItemStatus.Redeemed);
-    var waiting = Model.Promises.Count(item => item.Status == ShopItemStatus.PendingConfirm);
+    var usable = Model.Holdings.Count(item => item.Status == ShopItemStatus.Redeemed) + Model.PactGifts.Count(item => item.Accepted);
+    var waiting = Model.Promises.Count(item => item.Status == ShopItemStatus.PendingConfirm) +
+        Model.PactGifts.Count(item => !item.Accepted && !item.Mine);
 }
 
 <main class="content-page shop-page" id="main"@(Model.Focus is { } focus ? Html.Raw($" data-shop-focus=\"{focus}\"") : null)>
     <header class="page-heading shop-heading">
-        <p>MY WAREHOUSE</p>
-        <h1>心愿仓库</h1>
-        <span>收藏已经兑换的心愿，也别错过它们的有效期。</span>
+        <p>OUR DATES</p>
+        <h1>我的心愿</h1>
+        <span>一起挑一天，把想做的小事变成回忆。</span>
 
         <div class="shop-stats">
             <span class="shop-balance">
                 @Icon("coins")我的心意 <strong>@Model.Balance</strong>
             </span>
             <span>
-                @Icon("ticket")@usable 件待使用
+                @Icon("ticket")@usable 件等着实现
             </span>
 
             @if (waiting > 0)
@@ -34,7 +35,11 @@
 
         <div class="shop-links">
             <a class="shop-link" href="/shop">
-                @Icon("store")去商城看看
+                @Icon("store")看看心愿
+            </a>
+            <a class="shop-link" href="/shop#coupons">@Icon("ticket")情侣券</a>
+            <a class="shop-link" href="/admin/shop/publish?gift=true">
+                @Icon("gift")送你一次
             </a>
         </div>
     </header>
@@ -53,35 +58,67 @@
         </p>
     }
 
-    @* 对方已发起使用的心愿优先展示，方便及时确认。 *@
-    @if (waiting > 0)
+    @if (Model.PactGifts.Count > 0)
+    {
+        <section class="shop-section" aria-labelledby="pact-gifts">
+            <header class="shop-section-head">
+                <h2 id="pact-gifts">公约里的小心意</h2>
+                <span>两个人之间的礼物，不扣心意</span>
+            </header>
+            <div class="shop-list">
+                @foreach (var gift in Model.PactGifts)
+                {
+                    <article class="shop-row is-gift">
+                        <span class="shop-row-mark">@Icon("ticket")</span>
+                        <div class="shop-row-body">
+                            <div class="shop-row-title">
+                                <strong>@gift.Treat</strong>
+                                <span class="shop-status is-listed">@(gift.Mine ? "我送出的" : "送给我的") · @(gift.Accepted ? "已接受" : "待回应")</span>
+                            </div>
+                            <div class="wish-controls">
+                                <a class="shop-ghost" href="/pacts/care?id=@gift.PactId">看看这条公约</a>
+                            </div>
+                        </div>
+                        <partial name="/Pages/Pacts/_CareGift.cshtml" model='@((gift, "warehouse"))' />
+                    </article>
+                }
+            </div>
+        </section>
+    }
+
+    @if (Model.Promises.Count > 0)
     {
         <section class="shop-section" aria-labelledby="promise-title">
             <header class="shop-section-head">
                 <div>
-                    <p>TO DELIVER</p>
-                    <h2 id="promise-title">待你完成</h2>
+                    <p>FROM ME</p>
+                    <h2 id="promise-title">我送出的</h2>
                 </div>
-                <span>完成后记得回来确认</span>
+                <span>商量好时间，一起去吧</span>
             </header>
 
             <div class="shop-list">
-                @foreach (var item in Model.Promises.Where(value => value.Status == ShopItemStatus.PendingConfirm))
+                @foreach (var item in Model.Promises)
                 {
-                    <article class="shop-row is-pending" id="wish-@item.Id">
+                    <article class="shop-row@(item.IsGift ? " is-gift" : "")@(item.IsFinal ? " is-done" : "")" id="wish-@item.Id">
                         <span class="shop-row-mark">
-                            @Icon("hourglass")
+                            @Icon(item.IsGift ? "ticket" : ShopDisplay.StatusIcon(item.Status))
                         </span>
 
                         <div class="shop-row-body">
                             <div class="shop-row-title">
                                 <strong>@item.Title</strong>
-                                <span class="shop-status is-pending">
-                                    @Icon("hourglass")待确认
+                                @if (item.IsGift) { <span class="shop-status is-listed">@Icon("ticket") 礼物 · 无期限</span> }
+                                <span class="shop-status is-@ShopDisplay.StatusTone(item.Status)">
+                                    @Icon(ShopDisplay.StatusIcon(item.Status))@ShopDisplay.WishStatus(item, User.UserId())
                                 </span>
                             </div>
 
-                            @if (!string.IsNullOrWhiteSpace(item.Description))
+                            @if (item.IsGift && item.Description.Length > 0)
+                            {
+                                <p class="coupon-note">@item.Description</p>
+                            }
+                            else if (!string.IsNullOrWhiteSpace(item.Description))
                             {
                                 <details class="shop-detail">
                                     <summary>心愿说明</summary>
@@ -91,7 +128,7 @@
 
                             <div class="shop-meta">
                                 <span>
-                                    @Icon("user-round")@item.BuyerName 已发起使用
+                                    @Icon("user-round")送给 @item.BuyerName
                                 </span>
 
                                 @if (item.DaysLeft is { } left)
@@ -101,32 +138,36 @@
                                     </span>
                                 }
                             </div>
+                            <partial name="_DatePlan" model="item" />
                         </div>
 
-                        <div class="shop-row-actions">
-                            <form method="post"
-                                  asp-page-handler="Confirm"
-                                  data-confirm-title="确认完成"
-                                  data-confirm="确认「@item.Title」已经完成？确认后将视为已使用。"
-                                  data-confirm-ok="确认完成">
-                                <input type="hidden" name="id" value="@item.Id">
+                        @if (item.Status == ShopItemStatus.PendingConfirm)
+                        {
+                            <div class="shop-row-actions">
+                                <form method="post"
+                                      asp-page-handler="Confirm"
+                                      data-confirm-title="我们做到了"
+                                      data-confirm="「@item.Title」已经实现了吗？完成后可以把这一刻写进日记。"
+                                      data-confirm-ok="我们做到了">
+                                    <input type="hidden" name="id" value="@item.Id">
 
-                                <button class="shop-buy" type="submit">
-                                    @Icon("circle-check")确认完成
-                                </button>
-                            </form>
+                                    <button class="shop-buy" type="submit">
+                                        @Icon("circle-check")我们做到了
+                                    </button>
+                                </form>
 
-                            <form method="post" asp-page-handler="Cancel"
-                                  data-confirm-title="退回使用申请？"
-                                  data-confirm="「@item.Title」将回到待使用状态。对方可在有效期内重新发起申请。"
-                                  data-confirm-ok="暂未完成">
-                                <input type="hidden" name="id" value="@item.Id">
+                                <form method="post" asp-page-handler="Cancel"
+                                      data-confirm-title="还想再等等吗？"
+                                      data-confirm="「@item.Title」还会留在我的心愿里。对方可以在有效期内再发起。"
+                                      data-confirm-ok="暂未完成">
+                                    <input type="hidden" name="id" value="@item.Id">
 
-                                <button class="shop-ghost" type="submit">
-                                    @Icon("undo-2")暂未完成
-                                </button>
-                            </form>
-                        </div>
+                                    <button class="shop-ghost" type="submit">
+                                        @Icon("undo-2")暂未完成
+                                    </button>
+                                </form>
+                            </div>
+                        }
                     </article>
                 }
             </div>
@@ -136,8 +177,8 @@
     <section class="shop-section" aria-labelledby="holding-title">
         <header class="shop-section-head">
             <div>
-                <p>MY WISHES</p>
-                <h2 id="holding-title">我的心愿</h2>
+                <p>FOR ME</p>
+                <h2 id="holding-title">我收到的</h2>
             </div>
             <span>共 @Model.Holdings.Count 件</span>
         </header>
@@ -147,20 +188,25 @@
             <div class="shop-list">
                 @foreach (var item in Model.Holdings)
                 {
-                    <article class="shop-row@(item.IsFinal ? " is-done" : "")" id="wish-@item.Id">
+                    <article class="shop-row@(item.IsGift ? " is-gift" : "")@(item.IsFinal ? " is-done" : "")" id="wish-@item.Id">
                         <span class="shop-row-mark">
-                            @Icon(ShopDisplay.StatusIcon(item.Status))
+                            @Icon(item.IsGift ? "ticket" : ShopDisplay.StatusIcon(item.Status))
                         </span>
 
                         <div class="shop-row-body">
                             <div class="shop-row-title">
                                 <strong>@item.Title</strong>
+                                @if (item.IsGift) { <span class="shop-status is-listed">@Icon("ticket") 礼物 · 无期限</span> }
                                 <span class="shop-status is-@ShopDisplay.StatusTone(item.Status)">
-                                    @ShopDisplay.StatusName(item.Status)
+                                    @ShopDisplay.WishStatus(item, User.UserId())
                                 </span>
                             </div>
 
-                            @if (!string.IsNullOrWhiteSpace(item.Description))
+                            @if (item.IsGift && item.Description.Length > 0)
+                            {
+                                <p class="coupon-note">@item.Description</p>
+                            }
+                            else if (!string.IsNullOrWhiteSpace(item.Description))
                             {
                                 <details class="shop-detail">
                                     <summary>心愿说明</summary>
@@ -180,7 +226,7 @@
                                 @if (item.UsedAt is { } used)
                                 {
                                     <span>
-                                        @Icon("circle-check")@used.ToString("yyyy-MM-dd") 已使用
+                                        @Icon("circle-check")@used.ToString("yyyy-MM-dd") 已完成
                                     </span>
                                 }
                                 else if (item.DaysLeft is { } left)
@@ -190,6 +236,7 @@
                                     </span>
                                 }
                             </div>
+                            <partial name="_DatePlan" model="item" />
                         </div>
 
                         <div class="shop-row-actions">
@@ -197,15 +244,15 @@
                             {
                                 <form method="post"
                                       asp-page-handler="Use"
-                                      data-confirm-title="@(item.RedeemMode == ShopRedeemMode.Instant ? "确认使用" : "发起使用")"
+                                      data-confirm-title="@(item.RedeemMode == ShopRedeemMode.Instant ? "我们做到了" : "请对方确认")"
                                       data-confirm="@(item.RedeemMode == ShopRedeemMode.Instant
-                                                                              ? $"确认使用「{item.Title}」？确认后即视为已使用。"
-                                                                              : $"确认使用「{item.Title}」？发起后需等待对方确认完成。")"
-                                      data-confirm-ok="@(item.RedeemMode == ShopRedeemMode.Instant ? "确认使用" : "发起使用")">
+                                                                              ? $"「{item.Title}」已经实现了吗？完成后可以把这一刻写进日记。"
+                                                                              : $"「{item.Title}」已经实现了吗？等对方也确认后，一起留个纪念。")"
+                                      data-confirm-ok="@(item.RedeemMode == ShopRedeemMode.Instant ? "我们做到了" : "请对方确认")">
                                     <input type="hidden" name="id" value="@item.Id">
 
                                     <button class="shop-buy" type="submit">
-                                        @Icon("hand-heart")@(item.RedeemMode == ShopRedeemMode.Instant ? "使用" : "发起使用")
+                                        @Icon("hand-heart")@(item.RedeemMode == ShopRedeemMode.Instant ? "我们做到了" : "请对方确认")
                                     </button>
                                 </form>
                             }
@@ -216,8 +263,8 @@
                                 </span>
 
                                 <form method="post" asp-page-handler="Cancel"
-                                      data-confirm-title="撤回使用申请？"
-                                      data-confirm="「@item.Title」将回到待使用状态。有效期不会延长，已花费的心意不退回。"
+                                      data-confirm-title="稍后再确认？"
+                                      data-confirm="「@item.Title」还会留在我的心愿里，有效期不变。"
                                       data-confirm-ok="确认撤回">
                                     <input type="hidden" name="id" value="@item.Id">
 
@@ -241,7 +288,7 @@
         {
             <div class="shop-empty is-inline">
                 @Icon("package")
-                <h2>心愿仓库还是空的</h2>
+                <h2>还没收到心愿</h2>
                 <p>去看看对方准备了什么心愿，也许正好有你喜欢的。</p>
             </div>
         }

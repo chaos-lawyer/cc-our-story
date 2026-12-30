@@ -29,3 +29,6 @@ appsettings.*.json
 # 其它
 *.log
 node_modules/
+
+# 私有字库仅限本地使用
+/src/OurStory.Web/Fonts/*.woff2

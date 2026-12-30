@@ -78,6 +78,12 @@ namespace OurStory.Data.Migrations
                         .HasMaxLength(10)
                         .HasColumnType("TEXT");
 
+                    b.Property<bool>("IsDeferred")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("IsInvitation")
+                        .HasColumnType("INTEGER");
+
                     b.Property<int>("LoveDay")
                         .HasColumnType("INTEGER");
 
@@ -102,9 +108,12 @@ namespace OurStory.Data.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("Day")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("\"IsInvitation\" = 0 AND \"IsDeferred\" = 0");
 
-                    b.HasIndex("QuestionId");
+                    b.HasIndex("QuestionId")
+                        .IsUnique()
+                        .HasFilter("\"IsInvitation\" = 1");
 
                     b.ToTable("affinity_daily_questions", (string)null);
                 });
@@ -131,6 +140,9 @@ namespace OurStory.Data.Migrations
 
                     b.Property<bool>("IsSealed")
                         .HasColumnType("INTEGER");
+
+                    b.Property<DateOnly?>("OpenOn")
+                        .HasColumnType("TEXT");
 
                     b.Property<int>("RewardPoints")
                         .HasColumnType("INTEGER");
@@ -237,6 +249,95 @@ namespace OurStory.Data.Migrations
                     b.ToTable("anniversaries", (string)null);
                 });
 
+            modelBuilder.Entity("OurStory.Core.Entities.ChecklistItem", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateOnly?>("CompletedOn")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("Done")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("IdeaId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Note")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("RelationshipId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long?>("RemovedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RelationshipId", "RemovedAt", "SortOrder");
+
+                    b.ToTable("checklist_items", (string)null);
+                });
+
+            modelBuilder.Entity("OurStory.Core.Entities.ChecklistMoment", b =>
+                {
+                    b.Property<int>("ChecklistItemId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("MomentId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("ChecklistItemId", "MomentId");
+
+                    b.HasIndex("MomentId");
+
+                    b.ToTable("checklist_moments", (string)null);
+                });
+
+            modelBuilder.Entity("OurStory.Core.Entities.ChecklistPicture", b =>
+                {
+                    b.Property<int>("ItemId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<byte[]>("Content")
+                        .IsRequired()
+                        .HasColumnType("BLOB");
+
+                    b.HasKey("ItemId");
+
+                    b.ToTable("checklist_pictures", (string)null);
+                });
+
+            modelBuilder.Entity("OurStory.Core.Entities.ChecklistPlan", b =>
+                {
+                    b.Property<int>("ChecklistItemId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("SharedPlanId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("ChecklistItemId");
+
+                    b.HasIndex("SharedPlanId");
+
+                    b.ToTable("checklist_plans", (string)null);
+                });
+
             modelBuilder.Entity("OurStory.Core.Entities.Comment", b =>
                 {
                     b.Property<int>("Id")
@@ -301,6 +402,40 @@ namespace OurStory.Data.Migrations
                     b.ToTable("comments", (string)null);
                 });
 
+            modelBuilder.Entity("OurStory.Core.Entities.CoupleHabit", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Period")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("RelationshipId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateOnly>("StartedOn")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Target")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RelationshipId");
+
+                    b.ToTable("couple_habits", (string)null);
+                });
+
             modelBuilder.Entity("OurStory.Core.Entities.CoupleRelationship", b =>
                 {
                     b.Property<int>("Id")
@@ -325,6 +460,16 @@ namespace OurStory.Data.Migrations
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
+
+                    b.Property<string>("CareReply")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("CareRequest")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("TEXT");
 
                     b.Property<long>("CreatedAt")
                         .HasColumnType("INTEGER");
@@ -364,6 +509,10 @@ namespace OurStory.Data.Migrations
                     b.Property<int>("RelationshipId")
                         .HasColumnType("INTEGER");
 
+                    b.Property<int>("Revision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("INTEGER");
+
                     b.Property<int>("Symptoms")
                         .HasColumnType("INTEGER");
 
@@ -371,6 +520,9 @@ namespace OurStory.Data.Migrations
                         .HasColumnType("INTEGER");
 
                     b.Property<int>("UpdatedByUserId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Visibility")
                         .HasColumnType("INTEGER");
 
                     b.HasKey("Id");
@@ -382,6 +534,29 @@ namespace OurStory.Data.Migrations
                     b.HasIndex("RelationshipId", "Date");
 
                     b.ToTable("cycle_daily_logs", (string)null);
+                });
+
+            modelBuilder.Entity("OurStory.Core.Entities.CyclePreference", b =>
+                {
+                    b.Property<int>("RelationshipId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("ConsentScope")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("ShowHomeStatus")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("RelationshipId", "UserId");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("cycle_preferences", (string)null);
                 });
 
             modelBuilder.Entity("OurStory.Core.Entities.CycleRecord", b =>
@@ -412,6 +587,10 @@ namespace OurStory.Data.Migrations
                         .HasMaxLength(36)
                         .HasColumnType("TEXT");
 
+                    b.Property<int>("Revision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("INTEGER");
+
                     b.Property<DateOnly>("StartDate")
                         .HasColumnType("TEXT");
 
@@ -437,15 +616,22 @@ namespace OurStory.Data.Migrations
                     b.Property<int>("UpdatedByUserId")
                         .HasColumnType("INTEGER");
 
+                    b.Property<int>("Visibility")
+                        .HasColumnType("INTEGER");
+
                     b.HasKey("Id");
 
                     b.HasIndex("CreatedByUserId");
 
                     b.HasIndex("RelationshipId")
                         .IsUnique()
-                        .HasFilter("\"EndDate\" IS NULL");
+                        .HasFilter("\"EndDate\" IS NULL AND \"Visibility\" = 0");
 
                     b.HasIndex("UpdatedByUserId");
+
+                    b.HasIndex("RelationshipId", "CreatedByUserId")
+                        .IsUnique()
+                        .HasFilter("\"EndDate\" IS NULL");
 
                     b.HasIndex("RelationshipId", "RequestKey")
                         .IsUnique();
@@ -491,6 +677,155 @@ namespace OurStory.Data.Migrations
                     b.HasIndex("UserId", "UpdatedAt");
 
                     b.ToTable("editor_drafts", (string)null);
+                });
+
+            modelBuilder.Entity("OurStory.Core.Entities.FamilyAlbum", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("ApprovedBy")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("CreatorId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("Expires")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("ReviewerId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("ShareDays")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid?>("ShareKey")
+                        .IsConcurrencyToken()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ShareKey")
+                        .IsUnique();
+
+                    b.ToTable("FamilyAlbums");
+                });
+
+            modelBuilder.Entity("OurStory.Core.Entities.FamilyPrint", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid>("AlbumId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<byte[]>("Content")
+                        .IsRequired()
+                        .HasColumnType("BLOB");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AlbumId");
+
+                    b.ToTable("FamilyPrints");
+                });
+
+            modelBuilder.Entity("OurStory.Core.Entities.GameSession", b =>
+                {
+                    b.Property<int>("RelationshipId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Kind")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("LocalUserId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("CreatorId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("Joined")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("PartnerId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Photos")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("RematchBy")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("RevealUntilMs")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("RoundId")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("RelationshipId", "Kind", "LocalUserId");
+
+                    b.ToTable("game_sessions", (string)null);
+                });
+
+            modelBuilder.Entity("OurStory.Core.Entities.HabitMark", b =>
+                {
+                    b.Property<int>("HabitId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateOnly>("Day")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Count")
+                        .IsConcurrencyToken()
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("HabitId", "Day", "UserId");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("habit_marks", (string)null);
+                });
+
+            modelBuilder.Entity("OurStory.Core.Entities.HabitPause", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateOnly>("From")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("HabitId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateOnly?>("ResumedOn")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("HabitId", "From");
+
+                    b.ToTable("habit_pauses", (string)null);
                 });
 
             modelBuilder.Entity("OurStory.Core.Entities.HeartPointEntry", b =>
@@ -570,6 +905,92 @@ namespace OurStory.Data.Migrations
                     b.ToTable("heartbeats", (string)null);
                 });
 
+            modelBuilder.Entity("OurStory.Core.Entities.LoveNote", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("AutoSend")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateOnly>("OpenOn")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("RecipientId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("ReplyLater")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid?>("ReplyTo")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("Seen")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("SenderId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long?>("SentAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RecipientId", "SentAt");
+
+                    b.HasIndex("SentAt", "AutoSend", "OpenOn");
+
+                    b.ToTable("LoveNotes");
+                });
+
+            modelBuilder.Entity("OurStory.Core.Entities.LovePact", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("ArchiveRequestedBy")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long?>("ArchivedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("BoyId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("GirlId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long?>("PausedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("RelationshipId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BoyId");
+
+                    b.HasIndex("GirlId");
+
+                    b.HasIndex("RelationshipId");
+
+                    b.ToTable("love_pacts", (string)null);
+                });
+
             modelBuilder.Entity("OurStory.Core.Entities.Moment", b =>
                 {
                     b.Property<int>("Id")
@@ -613,6 +1034,10 @@ namespace OurStory.Data.Migrations
                         .HasMaxLength(32)
                         .HasColumnType("TEXT");
 
+                    b.Property<int?>("PairedMomentId")
+                        .IsConcurrencyToken()
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("Password")
                         .HasMaxLength(128)
                         .HasColumnType("TEXT");
@@ -629,6 +1054,10 @@ namespace OurStory.Data.Migrations
                         .HasMaxLength(400)
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("Tags")
+                        .HasMaxLength(256)
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("Title")
                         .IsRequired()
                         .HasMaxLength(180)
@@ -641,9 +1070,16 @@ namespace OurStory.Data.Migrations
                     b.Property<int>("ViewCount")
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("Weather")
+                        .HasMaxLength(16)
+                        .HasColumnType("TEXT");
+
                     b.HasKey("Id");
 
                     b.HasIndex("AuthorId");
+
+                    b.HasIndex("PairedMomentId")
+                        .IsUnique();
 
                     b.HasIndex("Slug")
                         .IsUnique();
@@ -746,6 +1182,207 @@ namespace OurStory.Data.Migrations
                     b.ToTable("notification_settings", (string)null);
                 });
 
+            modelBuilder.Entity("OurStory.Core.Entities.PactComment", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("AuthorId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("RevisionId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("SentAt")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RevisionId");
+
+                    b.ToTable("pact_comments", (string)null);
+                });
+
+            modelBuilder.Entity("OurStory.Core.Entities.PactGesture", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("Accepted")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("ActorId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("IsGift")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid?>("LetterId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("Open")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("PactId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("PartnerId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("RelationshipId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("RevisionId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RevisionId");
+
+                    b.HasIndex("PactId", "RevisionId", "IsGift", "ActorId")
+                        .IsUnique();
+
+                    b.ToTable("pact_gestures", (string)null);
+                });
+
+            modelBuilder.Entity("OurStory.Core.Entities.PactReflection", b =>
+                {
+                    b.Property<int>("RelationshipId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("AuthorId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("PartnerId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Year")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Easier")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Kept")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("UpdatedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Wish")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("RelationshipId", "AuthorId", "PartnerId", "Year");
+
+                    b.ToTable("PactReflections");
+                });
+
+            modelBuilder.Entity("OurStory.Core.Entities.PactRevision", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasMaxLength(12)
+                        .HasColumnType("TEXT");
+
+                    b.Property<long?>("CoSignedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Number")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("PactId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("PartnerId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("PartnerName")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("ProposerId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("ProposerName")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<long?>("ShelvedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("SignedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Treat")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Why")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PactId")
+                        .IsUnique()
+                        .HasFilter("CoSignedAt IS NULL");
+
+                    b.HasIndex("PactId", "Number")
+                        .IsUnique();
+
+                    b.ToTable("pact_revisions", (string)null);
+                });
+
+            modelBuilder.Entity("OurStory.Core.Entities.PhotoCaption", b =>
+                {
+                    b.Property<int>("AuthorId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Photo")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Caption")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("AuthorId", "Photo");
+
+                    b.ToTable("PhotoCaptions");
+                });
+
             modelBuilder.Entity("OurStory.Core.Entities.PushDevice", b =>
                 {
                     b.Property<long>("Id")
@@ -828,11 +1465,61 @@ namespace OurStory.Data.Migrations
                     b.ToTable("settings", (string)null);
                 });
 
+            modelBuilder.Entity("OurStory.Core.Entities.SharedPlan", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("AnniversaryId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("AnniversaryOrdinal")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(0);
+
+                    b.Property<bool>("Archived")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("RelationshipId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateOnly?>("TargetDate")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AnniversaryId");
+
+                    b.HasIndex("RelationshipId", "AnniversaryId", "AnniversaryOrdinal")
+                        .IsUnique();
+
+                    b.ToTable("shared_plans", (string)null);
+                });
+
             modelBuilder.Entity("OurStory.Core.Entities.ShopItem", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
+
+                    b.Property<DateOnly?>("AgreedDate")
+                        .HasColumnType("TEXT");
 
                     b.Property<int?>("BuyerId")
                         .HasColumnType("INTEGER");
@@ -843,6 +1530,9 @@ namespace OurStory.Data.Migrations
 
                     b.Property<long>("CreatedAt")
                         .HasColumnType("INTEGER");
+
+                    b.Property<DateOnly?>("DateProposal")
+                        .HasColumnType("TEXT");
 
                     b.Property<string>("Description")
                         .IsRequired()
@@ -870,6 +1560,9 @@ namespace OurStory.Data.Migrations
                     b.Property<int>("Price")
                         .HasColumnType("INTEGER");
 
+                    b.Property<int?>("ProposedById")
+                        .HasColumnType("INTEGER");
+
                     b.Property<long?>("PurchasedAt")
                         .HasColumnType("INTEGER");
 
@@ -877,6 +1570,9 @@ namespace OurStory.Data.Migrations
                         .HasColumnType("INTEGER");
 
                     b.Property<long?>("RedeemRequestedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Revision")
                         .HasColumnType("INTEGER");
 
                     b.Property<int>("SellerId")
@@ -951,6 +1647,103 @@ namespace OurStory.Data.Migrations
                     b.ToTable("shop_presets", (string)null);
                 });
 
+            modelBuilder.Entity("OurStory.Core.Entities.StoryCollection", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("CreatedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("CreatedById")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(600)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateOnly?>("EndDate")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("IsTrip")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("RelationshipId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("SharedPlanId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateOnly?>("StartDate")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedById");
+
+                    b.HasIndex("RelationshipId");
+
+                    b.HasIndex("SharedPlanId")
+                        .IsUnique();
+
+                    b.ToTable("story_collections", (string)null);
+                });
+
+            modelBuilder.Entity("OurStory.Core.Entities.StorySelection", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("AnniversaryId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("ChecklistItemId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("CollectionId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("MomentId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Photo")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AnniversaryId");
+
+                    b.HasIndex("ChecklistItemId");
+
+                    b.HasIndex("MomentId");
+
+                    b.HasIndex("CollectionId", "AnniversaryId")
+                        .IsUnique();
+
+                    b.HasIndex("CollectionId", "ChecklistItemId")
+                        .IsUnique();
+
+                    b.HasIndex("CollectionId", "MomentId", "Photo")
+                        .IsUnique();
+
+                    b.ToTable("story_selections", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_story_source", "(MomentId IS NOT NULL) + (ChecklistItemId IS NOT NULL) + (AnniversaryId IS NOT NULL) = 1 AND (Photo = '' OR MomentId IS NOT NULL)");
+                        });
+                });
+
             modelBuilder.Entity("OurStory.Core.Entities.SynologyBinding", b =>
                 {
                     b.Property<Guid>("Id")
@@ -960,6 +1753,9 @@ namespace OurStory.Data.Migrations
                     b.Property<string>("Account")
                         .IsRequired()
                         .HasColumnType("TEXT");
+
+                    b.Property<long?>("DefaultUploadAlbumId")
+                        .HasColumnType("INTEGER");
 
                     b.Property<string>("NasUserId")
                         .HasColumnType("TEXT");
@@ -1023,6 +1819,40 @@ namespace OurStory.Data.Migrations
                     b.ToTable("synology_references", (string)null);
                 });
 
+            modelBuilder.Entity("OurStory.Core.Entities.SynologyVideoReference", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("BindingId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("CollectionId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("CreatedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("ProtectedVideo")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("SourceKey")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BindingId");
+
+                    b.HasIndex("CollectionId", "BindingId", "SourceKey")
+                        .IsUnique();
+
+                    b.ToTable("synology_video_references", (string)null);
+                });
+
             modelBuilder.Entity("OurStory.Core.Entities.User", b =>
                 {
                     b.Property<int>("Id")
@@ -1066,6 +1896,144 @@ namespace OurStory.Data.Migrations
                         .IsUnique();
 
                     b.ToTable("users", (string)null);
+                });
+
+            modelBuilder.Entity("OurStory.Core.Entities.WeddingPlan", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("AnniversaryId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("AssignedTo")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("AuthorId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("BoyChoice")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("BoyReason")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("Done")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateOnly>("Due")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("GirlChoice")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("GirlReason")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("IsDecision")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Memo")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("OptionA")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("OptionB")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("PhotoA")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("PhotoB")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("RemindWeek")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("SharedPlanId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AnniversaryId");
+
+                    b.HasIndex("SharedPlanId");
+
+                    b.ToTable("WeddingPlans");
+                });
+
+            modelBuilder.Entity("OurStory.Core.Entities.WeekendRound", b =>
+                {
+                    b.Property<int>("RelationshipId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateOnly>("Saturday")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("BoyChoices")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("BoyId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("ChecklistItemId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("GirlChoices")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("GirlId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("ShopItemId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("RelationshipId", "Saturday");
+
+                    b.HasIndex("ChecklistItemId");
+
+                    b.HasIndex("ShopItemId");
+
+                    b.ToTable("weekend_rounds", (string)null);
+                });
+
+            modelBuilder.Entity("OurStory.Core.Entities.YearMemory", b =>
+                {
+                    b.Property<int>("UserId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Year")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Photo")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Words")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("UserId", "Year");
+
+                    b.ToTable("YearMemories");
                 });
 
             modelBuilder.Entity("OurStory.Core.Entities.AffinityAnswer", b =>
@@ -1128,6 +2096,62 @@ namespace OurStory.Data.Migrations
                     b.Navigation("Author");
                 });
 
+            modelBuilder.Entity("OurStory.Core.Entities.ChecklistItem", b =>
+                {
+                    b.HasOne("OurStory.Core.Entities.CoupleRelationship", null)
+                        .WithMany()
+                        .HasForeignKey("RelationshipId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("OurStory.Core.Entities.ChecklistMoment", b =>
+                {
+                    b.HasOne("OurStory.Core.Entities.ChecklistItem", "Item")
+                        .WithMany()
+                        .HasForeignKey("ChecklistItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("OurStory.Core.Entities.Moment", "Moment")
+                        .WithMany()
+                        .HasForeignKey("MomentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Item");
+
+                    b.Navigation("Moment");
+                });
+
+            modelBuilder.Entity("OurStory.Core.Entities.ChecklistPicture", b =>
+                {
+                    b.HasOne("OurStory.Core.Entities.ChecklistItem", null)
+                        .WithOne("Picture")
+                        .HasForeignKey("OurStory.Core.Entities.ChecklistPicture", "ItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("OurStory.Core.Entities.ChecklistPlan", b =>
+                {
+                    b.HasOne("OurStory.Core.Entities.ChecklistItem", "Item")
+                        .WithOne()
+                        .HasForeignKey("OurStory.Core.Entities.ChecklistPlan", "ChecklistItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("OurStory.Core.Entities.SharedPlan", "Plan")
+                        .WithMany()
+                        .HasForeignKey("SharedPlanId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Item");
+
+                    b.Navigation("Plan");
+                });
+
             modelBuilder.Entity("OurStory.Core.Entities.Comment", b =>
                 {
                     b.HasOne("OurStory.Core.Entities.User", "Author")
@@ -1151,6 +2175,15 @@ namespace OurStory.Data.Migrations
                     b.Navigation("Moment");
 
                     b.Navigation("Parent");
+                });
+
+            modelBuilder.Entity("OurStory.Core.Entities.CoupleHabit", b =>
+                {
+                    b.HasOne("OurStory.Core.Entities.CoupleRelationship", null)
+                        .WithMany()
+                        .HasForeignKey("RelationshipId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("OurStory.Core.Entities.CycleDailyLog", b =>
@@ -1178,6 +2211,21 @@ namespace OurStory.Data.Migrations
                     b.Navigation("Relationship");
 
                     b.Navigation("UpdatedByUser");
+                });
+
+            modelBuilder.Entity("OurStory.Core.Entities.CyclePreference", b =>
+                {
+                    b.HasOne("OurStory.Core.Entities.CoupleRelationship", null)
+                        .WithMany()
+                        .HasForeignKey("RelationshipId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("OurStory.Core.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("OurStory.Core.Entities.CycleRecord", b =>
@@ -1221,6 +2269,48 @@ namespace OurStory.Data.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("OurStory.Core.Entities.FamilyPrint", b =>
+                {
+                    b.HasOne("OurStory.Core.Entities.FamilyAlbum", null)
+                        .WithMany("Photos")
+                        .HasForeignKey("AlbumId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("OurStory.Core.Entities.GameSession", b =>
+                {
+                    b.HasOne("OurStory.Core.Entities.CoupleRelationship", null)
+                        .WithMany()
+                        .HasForeignKey("RelationshipId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("OurStory.Core.Entities.HabitMark", b =>
+                {
+                    b.HasOne("OurStory.Core.Entities.CoupleHabit", null)
+                        .WithMany("Marks")
+                        .HasForeignKey("HabitId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("OurStory.Core.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("OurStory.Core.Entities.HabitPause", b =>
+                {
+                    b.HasOne("OurStory.Core.Entities.CoupleHabit", null)
+                        .WithMany("Pauses")
+                        .HasForeignKey("HabitId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("OurStory.Core.Entities.HeartPointEntry", b =>
                 {
                     b.HasOne("OurStory.Core.Entities.User", "User")
@@ -1242,6 +2332,27 @@ namespace OurStory.Data.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("OurStory.Core.Entities.LovePact", b =>
+                {
+                    b.HasOne("OurStory.Core.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("BoyId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("OurStory.Core.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("GirlId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("OurStory.Core.Entities.CoupleRelationship", null)
+                        .WithMany()
+                        .HasForeignKey("RelationshipId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("OurStory.Core.Entities.Moment", b =>
                 {
                     b.HasOne("OurStory.Core.Entities.User", "Author")
@@ -1249,6 +2360,11 @@ namespace OurStory.Data.Migrations
                         .HasForeignKey("AuthorId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("OurStory.Core.Entities.Moment", null)
+                        .WithMany()
+                        .HasForeignKey("PairedMomentId")
+                        .OnDelete(DeleteBehavior.SetNull);
 
                     b.Navigation("Author");
                 });
@@ -1280,6 +2396,42 @@ namespace OurStory.Data.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("OurStory.Core.Entities.PactComment", b =>
+                {
+                    b.HasOne("OurStory.Core.Entities.PactRevision", null)
+                        .WithMany("Comments")
+                        .HasForeignKey("RevisionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("OurStory.Core.Entities.PactGesture", b =>
+                {
+                    b.HasOne("OurStory.Core.Entities.PactRevision", null)
+                        .WithMany()
+                        .HasForeignKey("RevisionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("OurStory.Core.Entities.PactReflection", b =>
+                {
+                    b.HasOne("OurStory.Core.Entities.CoupleRelationship", null)
+                        .WithMany()
+                        .HasForeignKey("RelationshipId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("OurStory.Core.Entities.PactRevision", b =>
+                {
+                    b.HasOne("OurStory.Core.Entities.LovePact", null)
+                        .WithMany("Revisions")
+                        .HasForeignKey("PactId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("OurStory.Core.Entities.PushDevice", b =>
                 {
                     b.HasOne("OurStory.Core.Entities.User", "User")
@@ -1289,6 +2441,22 @@ namespace OurStory.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("OurStory.Core.Entities.SharedPlan", b =>
+                {
+                    b.HasOne("OurStory.Core.Entities.Anniversary", "Anniversary")
+                        .WithMany()
+                        .HasForeignKey("AnniversaryId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("OurStory.Core.Entities.CoupleRelationship", null)
+                        .WithMany()
+                        .HasForeignKey("RelationshipId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Anniversary");
                 });
 
             modelBuilder.Entity("OurStory.Core.Entities.ShopItem", b =>
@@ -1314,6 +2482,50 @@ namespace OurStory.Data.Migrations
                     b.Navigation("Preset");
 
                     b.Navigation("Seller");
+                });
+
+            modelBuilder.Entity("OurStory.Core.Entities.StoryCollection", b =>
+                {
+                    b.HasOne("OurStory.Core.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("OurStory.Core.Entities.CoupleRelationship", null)
+                        .WithMany()
+                        .HasForeignKey("RelationshipId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("OurStory.Core.Entities.SharedPlan", null)
+                        .WithMany()
+                        .HasForeignKey("SharedPlanId")
+                        .OnDelete(DeleteBehavior.SetNull);
+                });
+
+            modelBuilder.Entity("OurStory.Core.Entities.StorySelection", b =>
+                {
+                    b.HasOne("OurStory.Core.Entities.Anniversary", null)
+                        .WithMany()
+                        .HasForeignKey("AnniversaryId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("OurStory.Core.Entities.ChecklistItem", null)
+                        .WithMany()
+                        .HasForeignKey("ChecklistItemId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("OurStory.Core.Entities.StoryCollection", null)
+                        .WithMany()
+                        .HasForeignKey("CollectionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("OurStory.Core.Entities.Moment", null)
+                        .WithMany()
+                        .HasForeignKey("MomentId")
+                        .OnDelete(DeleteBehavior.Cascade);
                 });
 
             modelBuilder.Entity("OurStory.Core.Entities.SynologyBinding", b =>
@@ -1348,6 +2560,25 @@ namespace OurStory.Data.Migrations
                     b.Navigation("Moment");
                 });
 
+            modelBuilder.Entity("OurStory.Core.Entities.SynologyVideoReference", b =>
+                {
+                    b.HasOne("OurStory.Core.Entities.SynologyBinding", "Binding")
+                        .WithMany()
+                        .HasForeignKey("BindingId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("OurStory.Core.Entities.StoryCollection", "Collection")
+                        .WithMany()
+                        .HasForeignKey("CollectionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Binding");
+
+                    b.Navigation("Collection");
+                });
+
             modelBuilder.Entity("OurStory.Core.Entities.User", b =>
                 {
                     b.HasOne("OurStory.Core.Entities.CoupleRelationship", "CoupleRelationship")
@@ -1356,6 +2587,42 @@ namespace OurStory.Data.Migrations
                         .OnDelete(DeleteBehavior.SetNull);
 
                     b.Navigation("CoupleRelationship");
+                });
+
+            modelBuilder.Entity("OurStory.Core.Entities.WeddingPlan", b =>
+                {
+                    b.HasOne("OurStory.Core.Entities.Anniversary", "Anniversary")
+                        .WithMany()
+                        .HasForeignKey("AnniversaryId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("OurStory.Core.Entities.SharedPlan", "SharedPlan")
+                        .WithMany()
+                        .HasForeignKey("SharedPlanId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.Navigation("Anniversary");
+
+                    b.Navigation("SharedPlan");
+                });
+
+            modelBuilder.Entity("OurStory.Core.Entities.WeekendRound", b =>
+                {
+                    b.HasOne("OurStory.Core.Entities.ChecklistItem", null)
+                        .WithMany()
+                        .HasForeignKey("ChecklistItemId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("OurStory.Core.Entities.CoupleRelationship", null)
+                        .WithMany()
+                        .HasForeignKey("RelationshipId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("OurStory.Core.Entities.ShopItem", null)
+                        .WithMany()
+                        .HasForeignKey("ShopItemId")
+                        .OnDelete(DeleteBehavior.SetNull);
                 });
 
             modelBuilder.Entity("OurStory.Core.Entities.AffinityDailyQuestion", b =>
@@ -1370,9 +2637,21 @@ namespace OurStory.Data.Migrations
                     b.Navigation("Options");
                 });
 
+            modelBuilder.Entity("OurStory.Core.Entities.ChecklistItem", b =>
+                {
+                    b.Navigation("Picture");
+                });
+
             modelBuilder.Entity("OurStory.Core.Entities.Comment", b =>
                 {
                     b.Navigation("Replies");
+                });
+
+            modelBuilder.Entity("OurStory.Core.Entities.CoupleHabit", b =>
+                {
+                    b.Navigation("Marks");
+
+                    b.Navigation("Pauses");
                 });
 
             modelBuilder.Entity("OurStory.Core.Entities.CoupleRelationship", b =>
@@ -1384,7 +2663,22 @@ namespace OurStory.Data.Migrations
                     b.Navigation("Members");
                 });
 
+            modelBuilder.Entity("OurStory.Core.Entities.FamilyAlbum", b =>
+                {
+                    b.Navigation("Photos");
+                });
+
+            modelBuilder.Entity("OurStory.Core.Entities.LovePact", b =>
+                {
+                    b.Navigation("Revisions");
+                });
+
             modelBuilder.Entity("OurStory.Core.Entities.Moment", b =>
+                {
+                    b.Navigation("Comments");
+                });
+
+            modelBuilder.Entity("OurStory.Core.Entities.PactRevision", b =>
                 {
                     b.Navigation("Comments");
                 });

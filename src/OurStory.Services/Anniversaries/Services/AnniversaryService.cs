@@ -79,6 +79,12 @@ internal class AnniversaryService(
             return false;
         }
 
+        if (item.AnniversaryDate != model.AnniversaryDate) {
+            // 原始日期和一次性计划随纪念日调整，已经约好的各次周年保留各自的日期。
+            var linked = await db.SharedPlans.Where(p => p.AnniversaryId == id && p.AnniversaryOrdinal == 0)
+                .ToListAsync(cancellationToken);
+            foreach (var plan in linked) plan.TargetDate = model.AnniversaryDate;
+        }
         Copy(model, item);
         item.UpdatedAt = SiteClock.UtcNow;
         _ = await db.SaveChangesAsync(cancellationToken);

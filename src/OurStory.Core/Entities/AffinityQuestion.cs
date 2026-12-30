@@ -7,6 +7,9 @@ namespace OurStory.Core.Entities;
 /// 获取心有灵犀题库中的一道选择题
 /// </summary>
 public class AffinityQuestion {
+    /// <summary>指定开启日期，留空则加入每日题库。</summary>
+    public DateOnly? OpenOn { get; set; }
+
     /// <summary>
     /// 获取或设置题目标识
     /// </summary>
@@ -68,7 +71,7 @@ public class AffinityQuestion {
     public ICollection<AffinityQuestionOption> Options { get; set; } = [];
 
     /// <summary>
-    /// 获取或设置题目的采用记录。每道题最多采用一次
+    /// 获取或设置题目的采用记录。双方都没作答的每日题可以重新入队
     /// </summary>
     public ICollection<AffinityDailyQuestion> DailyQuestions { get; set; } = [];
 }

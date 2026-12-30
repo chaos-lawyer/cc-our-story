@@ -1,0 +1,48 @@
+@page "/pacts/ideas"
+@model OurStory.Web.Pages.Pacts.IdeasModel
+@{
+    ViewData["Title"] = "公约灵感";
+    ViewData["ActiveNav"] = "pacts";
+    ViewData["Bundle"] = "pacts";
+}
+<main class="pc-page" id="main">
+    <header class="pc-path"><a href="/pacts">@Icon("arrow-left") 恋爱公约</a><a href="/pacts/write">@Icon("pen-line") 自己写</a></header>
+    <h1>从哪件事聊起？</h1>
+    <p class="pc-hint">@PactIdeas.All.Count 条灵感，内容和分类都能改。</p>
+    <nav class="pc-cats" aria-label="挑选灵感分类">
+        <a href="/pacts/ideas" aria-current="@(Model.Category == null ? "page" : null)">全部</a>
+        @foreach (var (key, name) in PactIdeas.Categories) {
+            <a href="/pacts/ideas?category=@key" aria-current="@(key == Model.Category ? "page" : null)">@name</a>
+        }
+    </nav>
+    @foreach (var (key, name) in PactIdeas.Categories.Where(c => Model.Category == null || c.Key == Model.Category)) {
+        <section class="pc-ideas">
+            <h2>@name</h2>
+            @foreach (var idea in PactIdeas.All.Where(i => i.Category == key && !Model.Hidden.Contains(i.Key))) {
+                <details class="pc-idea" data-idea="@idea.Key">
+                    <summary>@idea.Title @Icon("chevron-down")</summary>
+                    <p>@idea.Body</p>
+                    <p class="pc-why">@idea.Why</p>
+                    @if (idea.Remedy.Length > 0) { <p>可以送出的小心意 · @idea.Remedy</p> }
+                    <form method="post" class="pc-actions">
+                        <a class="pc-primary" href="/pacts/write?idea=@idea.Key">用这条起草</a>
+                        <input type="hidden" name="category" value="@Model.Category">
+                        <button name="key" value="@idea.Key">从我的灵感中移除</button>
+                    </form>
+                </details>
+            }
+        </section>
+    }
+    @if (Model.Hidden.Count > 0) {
+        <details class="pc-idea">
+            <summary>我移除的灵感 · @Model.Hidden.Count @Icon("chevron-down")</summary>
+            <form method="post">
+                <input type="hidden" name="category" value="@Model.Category">
+                <input type="hidden" name="restore" value="true">
+                @foreach (var idea in PactIdeas.All.Where(i => Model.Hidden.Contains(i.Key))) {
+                    <div class="pc-meta"><span>@idea.Title</span><button name="key" value="@idea.Key">恢复</button></div>
+                }
+            </form>
+        </details>
+    }
+</main>

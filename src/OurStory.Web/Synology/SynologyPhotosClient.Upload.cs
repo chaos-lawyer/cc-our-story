@@ -13,16 +13,17 @@ public sealed partial class SynologyPhotosClient {
         SynologySession session, int offset, int limit, CancellationToken cancellationToken) {
         var form = Command("SYNO.Foto.Browse.Album", "list", "2");
         form["additional"] = "[\"sharing_info\"]";
-        return ListAsync<SynologyAlbum>(form, session, offset, limit, album => {
-            if (!CanAdd(session, album) || Number(album, "id") is not > 0) {
-                return null;
-            }
+        return ListAsync(form, session, offset, limit, album => UploadAlbum(session, album), cancellationToken);
+    }
 
-            var id = Id(album);
-            var count = Number(album, "item_count");
-            return new SynologyAlbum(id, Text(album, "name") ?? $"相册 {id}",
-                count is >= 0 and <= int.MaxValue ? (int)count : null);
-        }, cancellationToken);
+    private static SynologyAlbum? UploadAlbum(SynologySession session, JsonElement album) {
+        if (!CanAdd(session, album) || Number(album, "id") is not > 0) {
+            return null;
+        }
+        var id = Id(album);
+        var count = Number(album, "item_count");
+        return new SynologyAlbum(id, Text(album, "name") ?? $"相册 {id}",
+            count is >= 0 and <= int.MaxValue ? (int)count : null);
     }
 
     public async Task<bool> UploadedItemExistsAsync(SynologySession session, SynologyPhoto photo, CancellationToken ct) {
@@ -45,7 +46,7 @@ public sealed partial class SynologyPhotosClient {
             throw new SynologyException("请检查上传的文件名和图片大小。");
         }
 
-        if (albumId is long target && !await CanAddAsync(session, target, cancellationToken)) {
+        if (albumId is long target && await UploadAlbumAsync(session, target, cancellationToken) is null) {
             throw new SynologyException("只能上传到自己未分享的手动相册，请重新选择。");
         }
 
@@ -93,7 +94,7 @@ public sealed partial class SynologyPhotosClient {
 
         // 文件上传和加入相册是两次独立写入。后者失败时保留新照片，绝不删图回滚。
         try {
-            if (!await CanAddAsync(session, album, cancellationToken)) {
+            if (await UploadAlbumAsync(session, album, cancellationToken) is null) {
                 return new(photo, "照片已上传到个人空间。相册状态已改变，未加入该相册。");
             }
 
@@ -177,9 +178,9 @@ public sealed partial class SynologyPhotosClient {
             && grants.ValueKind == JsonValueKind.Array && grants.GetArrayLength() == 0;
     }
 
-    private async Task<bool> CanAddAsync(SynologySession session, long albumId, CancellationToken ct) {
+    public async Task<SynologyAlbum?> UploadAlbumAsync(SynologySession session, long albumId, CancellationToken ct) {
         if (albumId <= 0) {
-            return false;
+            return null;
         }
 
         var get = Command("SYNO.Foto.Browse.Album", "get", "1");
@@ -187,7 +188,7 @@ public sealed partial class SynologyPhotosClient {
         get["additional"] = "[\"sharing_info\"]";
         var list = Property(await RequestJsonAsync(get, session, ct), "list");
         return list.ValueKind == JsonValueKind.Array && list.GetArrayLength() == 1
-            && Number(list[0], "id") == albumId && CanAdd(session, list[0]);
+            && Number(list[0], "id") == albumId ? UploadAlbum(session, list[0]) : null;
     }
 
     // add_item 即使没有添加也可能返回空 error_list。限制回读规模，避免大相册拖住上传。

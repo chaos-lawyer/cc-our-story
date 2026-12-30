@@ -79,7 +79,7 @@ public class AnniversaryEditPageTests {
                 .BuildServiceProvider()
         };
         var pageContext = new PageContext { HttpContext = httpContext };
-        return new AnniversaryEditPage(service) { PageContext = pageContext };
+        return new AnniversaryEditPage(service, TestDoubles.Clock(), TestDoubles.Notifications()) { PageContext = pageContext };
     }
 
     private static AnniversaryService Service(Data.OurStoryDbContext db) =>

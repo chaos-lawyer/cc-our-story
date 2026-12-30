@@ -1,0 +1,52 @@
+@page "/collections/{id:int}/videos"
+@model VideosModel
+@using OurStory.Web.Synology
+@{
+    ViewData["Title"] = "故事短视频";
+    ViewData["ActiveNav"] = "collections";
+    ViewData["Bundle"] = "nest";
+    ViewData["StoryVideoPage"] = true;
+}
+<main id="main" class="nest">
+    <header>
+        <a class="clip-back" href="/collections/@Model.CollectionId#@(Model.Picking ? "story-actions" : "videos")">← 返回故事集「@Model.Title」</a>
+        <h1>故事短视频</h1>
+        <p>从自己的群晖个人空间挑一段。发布后，对方可以在这个故事集播放原片。群晖共享设置保持不变。</p>
+    </header>
+    @if (Model.Notice != null) { <p role="status">@Model.Notice</p> }
+    @if (!Model.Picking) {
+        <div class="nest-row"><a href="?pick=true#choose">＋ 从我的群晖选片</a></div>
+    } else {
+        <section class="nest-card" id="choose">
+            <div class="nest-row"><h2>我的群晖视频</h2><a href="/collections/@Model.CollectionId/videos">收起选片</a></div>
+            @if (Model.Warning != null) {
+                <p role="alert">@Model.Warning</p>
+                <div class="nest-row"><a href="/admin/account#synology">检查群晖绑定</a><a href="?pick=true#choose">重试</a></div>
+            } else {
+                <small>仅列出已核实归属和缩略图的 MP4、M4V、MOV 和 WebM。播放效果取决于设备解码能力。原片可能含有拍摄位置等信息。</small>
+                @if (Model.Choices.Count == 0) { <p>这一页没有可选的视频。</p> }
+                <div class="clip-grid">
+                    @foreach (var item in Model.Choices) {
+                        <form method="post" asp-page-handler="Publish" asp-route-id="@Model.CollectionId" asp-route-offset="@Model.Offset" class="clip-choice">
+                            <img src="/private/videos/picker/@Model.CollectionId?token=@item.Token" loading="lazy" alt="" />
+                            <span>@item.Name</span>
+                            <small>@((item.Bytes / 1048576d).ToString("0.#")) MB</small>
+                            @if (item.Added) { <small>已加入故事集</small> }
+                            else {
+                                <input type="hidden" name="token" value="@item.Token" />
+                                <button type="submit" class="primary">发布到故事集</button>
+                            }
+                        </form>
+                    }
+                </div>
+                <nav class="nest-row" aria-label="视频翻页">
+                    @if (Model.Offset > 0) {
+                        <a href="?pick=true&amp;offset=@Math.Max(0, Model.Offset - SynologyLibrary.VideoPageSize)#choose">上一页</a>
+                    }
+                    @if (Model.NextOffset is int next) { <a href="?pick=true&amp;offset=@next#choose">下一页</a> }
+                </nav>
+            }
+        </section>
+    }
+    <partial name="_StoryVideos" model="Model.CollectionId" />
+</main>

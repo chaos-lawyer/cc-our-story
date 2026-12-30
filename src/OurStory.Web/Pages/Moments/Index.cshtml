@@ -1,9 +1,11 @@
 @page "/moments"
 @model OurStory.Web.Pages.Moments.IndexModel
+@using static OurStory.Web.Pages.Moments.IndexModel
 @{
     ViewData["ActiveNav"] = "moments";
     ViewData["Bundle"] = "moments";
     ViewData["Title"] = "点点滴滴";
+    ViewData["MomentWriteUrl"] = Model.WriteUrl;
 
     string? lastYear = null;
     var pager = new PaginationModel(Model.Items.Page, Model.Items.TotalPages, Model.ListUrl);
@@ -12,15 +14,26 @@
     <header class="page-heading moments-heading">
         <p>OUR MOMENTS</p>
         <h1>点点滴滴</h1>
-        <span>日子没有大小，和你有关的每一刻都值得收藏。</span>
+        <span>@(User.IsOwner() ? "用日记留住小事，按日期翻看我们的故事。" : "翻看公开的日记和照片。")</span>
         @if (User.IsOwner())
         {
-            <a class="write-moment" href="/memories">@Icon("image")共同相册</a>
-            <a class="write-moment" href="/admin/moments/edit?from=moments">@Icon("pen-line")记录这一刻</a>
+            <div class="moment-actions">
+                <a class="write-moment draft-entry" href="/admin/moments?filter=drafts">@Icon("lock")我的草稿</a>
+                <a class="write-moment @(Model.FromMemory == null ? "dock-alternative" : "")" href="@Model.AlbumUrl" data-return-album>
+                    @Icon("image")@(Model.FromMemory switch { "timeline" => "返回时间轴", "album" => "返回相册", _ => "共同相册" })
+                </a>
+                <a class="write-moment dock-alternative" href="@Model.WriteUrl">@Icon("book-heart")@(Model.SelectedDate == null ? "写一篇日记" : "写这一天")</a>
+                <a class="write-moment quick-moment" href="@Model.QuickUrl">@Icon("pen-line")随手记</a>
+            </div>
         }
     </header>
 
-    <details class="moment-filters" open="@(Model.Year != null || Model.Author != null)">
+    @if (User.IsOwner())
+    {
+        <partial name="_MomentCalendar" model="Model" />
+    }
+
+    <details id="diary-search" class="moment-filters" open="@(Model.Filtered || Model.FromMemory != null)">
         <summary>
             <span class="moments-stats">
                 <span>@Icon("camera")@Model.TotalCount 个瞬间</span>
@@ -29,9 +42,32 @@
                     <span>@Icon("heart")相恋第 @Model.LoveDays 天</span>
                 }
             </span>
-            <span class="filter-label" aria-label="按年份和作者筛选">@Icon("calendar-days")<span>按年份和作者</span>筛选 @Icon("chevron-down")</span>
+            <span class="filter-label" aria-label="@(User.IsOwner() ? "搜索日记，按年份和作者筛选" : "按年份和作者筛选")">@Icon("calendar-days")@(User.IsOwner() ? "搜索与筛选" : "按年份和作者筛选") @Icon("chevron-down")</span>
         </summary>
         <form method="get" action="/moments">
+            @if (User.IsOwner())
+            {
+                @if (Model.FromMemory != null) {
+                    <input type="hidden" name="from" value="@Model.FromMemory">
+                }
+                <input type="search" name="q" value="@Model.Search" maxlength="100" placeholder="搜日记、留言、标签、天气、心情或地点" aria-label="搜索标题、正文、留言、标签、天气、心情或地点">
+                @if (Model.SelectedDate != null)
+                {
+                    <input type="hidden" name="date" value="@Iso(Model.SelectedDate)">
+                }
+                @if (Model.Tag != null)
+                {
+                    <input type="hidden" name="tag" value="@Model.Tag">
+                }
+                @if (Model.MonthView)
+                {
+                    <input type="hidden" name="view" value="month">
+                }
+                @if (Model.Focus != (Model.SelectedDate ?? Model.Today))
+                {
+                    <input type="hidden" name="focus" value="@Iso(Model.Focus)">
+                }
+            }
             <input type="number" name="year" inputmode="numeric" min="2" max="9998" placeholder="全部年份" value="@Model.Year" aria-label="发生年份">
             <select name="author" aria-label="记录人">
                 <option value="">全部作者</option>
@@ -62,7 +98,14 @@
                     </header>
                     <a class="moment-card@(moment.CoverUrl.Length > 0 ? " has-cover" : "")@(moment.IsLocked ? " is-locked" : "")" href="@moment.Url">
                         <span class="moment-meta">
-                            <i>@Icon("heart")@moment.Mood</i>
+                            @if (moment.Mood.Length > 0)
+                            {
+                                <i>@Icon("heart")@moment.Mood</i>
+                            }
+                            @if (User.IsOwner() && moment.Weather.Length > 0)
+                            {
+                                <partial name="_MomentWeather" model="moment.Weather" />
+                            }
                             @if (moment.Location.Length > 0)
                             {
                                 <em>@Icon("map-pin")@moment.Location</em>
@@ -86,16 +129,32 @@
                             <span class="moment-excerpt">@moment.Excerpt</span>
                         </div>
                     </a>
+                    @if (User.IsOwner() && moment.Tags.Count > 0)
+                    {
+                        <div class="moment-tags">
+                            @foreach (var tag in moment.Tags)
+                            {
+                                <a class="moment-tag" href="@Model.TagUrl(tag)">#@tag</a>
+                            }
+                        </div>
+                    }
                 </article>
             }
         </div>
         <partial name="_Pagination" model="pager" />
     }
-    else if (Model.Year != null || Model.Author != null || Model.PageNumber > 1)
+    else if (Model.SelectedDate is { } day && Model.Search == null && Model.Author == null && Model.Tag == null && Model.PageNumber == 1)
+    {
+        <section class="moment-empty moment-day-empty">
+            <h2>@day.ToString("M 月 d 日")还没有日记</h2>
+            <a class="write-moment" href="@Model.WriteUrl">@Icon("pen-line")@(day < Model.Today ? "补记这一天" : "记下这一天")</a>
+        </section>
+    }
+    else if (Model.Filtered || Model.Tag != null || Model.PageNumber > 1)
     {
         <section class="moment-empty">
-            <h2>没有符合条件的日记</h2>
-            <a class="write-moment" href="/moments">查看全部日记</a>
+            <h2>没找到符合条件的日记</h2>
+            <a class="write-moment" href="/moments">看看全部记录</a>
         </section>
     }
     else
@@ -103,11 +162,11 @@
         <section class="moment-empty">
             @Icon("heart")
             <h2>第一段回忆，等你们来写</h2>
-            <p>登录后台，在「点点滴滴」里写下第一条记录。</p>
+            <p>和你一起度过的今天，有什么想留下的吗？</p>
             @if (User.IsOwner())
             {
                 <a class="write-moment" href="/memories">@Icon("image")共同相册</a>
-            <a class="write-moment" href="/admin/moments/edit?from=moments">@Icon("pen-line")现在就写一条</a>
+                <a class="write-moment" href="/admin/moments/edit?from=moments">@Icon("pen-line")现在就写一条</a>
             }
         </section>
     }

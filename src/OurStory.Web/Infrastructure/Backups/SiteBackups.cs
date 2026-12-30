@@ -136,7 +136,18 @@ public sealed class SiteBackups : IDisposable {
                 await JsonSerializer.SerializeAsync(writer, new BackupManifest(1, _databaseName, entries), cancellationToken: ct);
                 writer.Flush(flushToDisk: true);
             }
-            var summary = new BackupSummary(name, now, entries.Count, entries.Sum(entry => entry.Bytes), await HashAsync(manifest, ct));
+            // 只统计已经复制完成的快照，旧版本升级前的库可能还没有日记表。
+            long? diaryCount = null;
+            using (var snapshot = Connect(Path.Combine(staging, "data", _databaseName)))
+            using (var cmd = snapshot.CreateCommand()) {
+                cmd.CommandText = "SELECT 1 FROM sqlite_master WHERE type='table' AND name='moments'";
+                if (cmd.ExecuteScalar() != null) {
+                    cmd.CommandText = "SELECT COUNT(*) FROM moments";
+                    diaryCount = (long?)cmd.ExecuteScalar();
+                }
+            }
+            var summary = new BackupSummary(name, now, entries.Count, entries.Sum(entry => entry.Bytes),
+                await HashAsync(manifest, ct), diaryCount, entries.Count(e => IsUpload(e.Path)));
             JsonFile.Write(Path.Combine(staging, Receipt), summary);
             ct.ThrowIfCancellationRequested();
             Directory.Move(staging, Path.Combine(_root, name));

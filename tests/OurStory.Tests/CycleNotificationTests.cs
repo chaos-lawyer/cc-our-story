@@ -32,13 +32,13 @@ public sealed class CycleNotificationTests {
         var request = Assert.Single(queue.Sent);
         Assert.Equal(NotificationTopic.Cycle, request.Topic);
         Assert.Equal(boyId, request.ExceptUserId);
-        Assert.Equal("新的花信记录已开始", request.Message.Title);
+        Assert.Equal("小窝有新消息", request.Message.Title);
         Assert.Equal("/cycles", request.Message.Url);
-        Assert.Contains("男主", request.Message.Body, StringComparison.Ordinal);
+        Assert.Equal("打开小窝查看。", request.Message.Body);
     }
 
     [Fact]
-    public async Task 结束记录会通知对方并说清持续了几天() {
+    public async Task 结束记录的通知不泄露姓名日期或持续天数() {
         await using var harness = SqliteHarness.Create();
         var (boyId, girlId) = await harness.SeedCoupleAsync();
         var queue = TestDoubles.Notifications();
@@ -52,9 +52,9 @@ public sealed class CycleNotificationTests {
         var ending = queue.Sent[1];
         Assert.Equal(NotificationTopic.Cycle, ending.Topic);
         Assert.Equal(girlId, ending.ExceptUserId);
-        Assert.Equal("本次花信已结束", ending.Message.Title);
-        Assert.Contains("共 5 天", ending.Message.Body, StringComparison.Ordinal);
-        Assert.Contains("女主", ending.Message.Body, StringComparison.Ordinal);
+        Assert.Equal("小窝有新消息", ending.Message.Title);
+        Assert.Equal("打开小窝查看。", ending.Message.Body);
+        Assert.DoesNotContain("女主", ending.Message.Body, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -78,7 +78,7 @@ public sealed class CycleNotificationTests {
         var request = Assert.Single(queue.Sent);
         Assert.Equal(NotificationTopic.Cycle, request.Topic);
         Assert.Equal(girlId, request.ExceptUserId);
-        Assert.Equal("花信记录有新补充", request.Message.Title);
+        Assert.Equal("小窝有新消息", request.Message.Title);
         Assert.DoesNotContain("肚子疼得厉害", request.Message.Body, StringComparison.Ordinal);
         Assert.DoesNotContain("亲密", request.Message.Body, StringComparison.Ordinal);
         Assert.DoesNotContain("经量", request.Message.Body, StringComparison.Ordinal);

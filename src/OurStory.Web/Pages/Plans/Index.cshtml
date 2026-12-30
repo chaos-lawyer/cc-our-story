@@ -1,0 +1,67 @@
+@page "/plans"
+@model OurStory.Web.Pages.Plans.IndexModel
+@{
+    ViewData["Title"] = "一起计划";
+    ViewData["Bundle"] = "nest";
+    ViewData["ActiveNav"] = "plans";
+}
+<main id="main" class="nest plan-book">
+    <header>
+        <div class="plan-heading">
+            <a href="/">← 回家</a>
+            <a href="/weekend">周末默契 @Icon("chevron-right")</a>
+        </div>
+        <h1>一起计划</h1>
+        <p>从一个念头开始，把要做的事分给彼此。</p>
+    </header>
+    @if (Model.Notice != null) { <p role="status">@Model.Notice</p> }
+    @if (Model.Active.Count > 0) {
+        <section class="plan-section" aria-labelledby="active-title">
+            <div class="plan-heading">
+                <h2 id="active-title">我们的计划</h2>
+                <a href="#start">@Icon("plus") 新建计划</a>
+            </div>
+            @foreach (var card in Model.Active) {
+                var kind = card.Project is {} plan ? PlanBook.KindOf(plan) : null;
+                var date = card.Project is {} project ? PlanBook.Date(project) : null;
+                <a class="plan-card nest-card" href="@PlanBook.Link(card.Project?.Id)">
+                    <span class="plan-meta">@Icon(kind?.Icon ?? "list-checks") @(kind?.Name ?? "待整理")
+                        @if (date.HasValue) { <span>· @date.Value.ToString("yyyy.MM.dd")</span> }
+                        <span class="plan-count">@(card.Total == 0 ? "还没添事项" : $"已完成 {card.Done} / {card.Total}")</span>
+                    </span>
+                    <strong>@(card.Project?.Title ?? "未分组的事项") @Icon("arrow-right")</strong>
+                    @if (card.Total > 0) {
+                        <progress aria-label="完成进度" value="@card.Done" max="@card.Total"></progress>
+                    }
+                    @if (card.Due is {} due) {
+                        <small>下一件 · @due.ToString("M 月 d 日")　@card.Next</small>
+                    } else if (card.Total > 0 && card.Wishes == 0) {
+                        <small>这份计划里的事都做完啦。</small>
+                    }
+                    @if (card.Wishes > 0) {
+                        <small class="plan-wish-count">@Icon("list-checks") 恋爱清单 · 已实现 @card.Realized / @card.Wishes 个心愿</small>
+                    }
+                </a>
+            }
+        </section>
+    }
+    <section id="start" class="plan-section" aria-labelledby="start-title">
+        <h2 id="start-title">@(Model.Active.Count == 0 ? "想一起做什么？" : "新建计划")</h2>
+        <div class="plan-kinds">
+            @foreach (var kind in PlanBook.Kinds) {
+                <a href="/plans/new?kind=@kind.Key" data-plan-kind="@kind.Key">
+                    @Icon(kind.Icon)<strong>@kind.Name</strong><small>@kind.Example</small>
+                </a>
+            }
+        </div>
+        <small>只有我们俩能看见。日期没定，也可以先记下来。</small>
+    </section>
+    @if (Model.Archived.Count > 0) {
+        <details class="nest-card" id="archived">
+            <summary>已归档的计划 · @Model.Archived.Count</summary>
+            @foreach (var card in Model.Archived) {
+                <a class="plan-past" href="@PlanBook.Link(card.Project!.Id)">@card.Project.Title <small>已完成 @card.Done / @card.Total</small></a>
+            }
+        </details>
+    }
+</main>

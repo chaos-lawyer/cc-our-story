@@ -1,0 +1,81 @@
+@model IndexModel
+@inject NavigationPreferences Preferences
+@{
+    var navigation = await Preferences.ReadAsync(User.UserId()!.Value, Context.RequestAborted);
+    Context.Items[typeof(NavigationSnapshot)] = navigation;
+    var pins = navigation.Home.Keys.Select(SiteNavigation.Get).ToArray();
+    var pinned = pins.Select(p => p.Url).ToHashSet(StringComparer.Ordinal);
+    var reminders = Model.Today.Select((item, order) => (item, order, merged: pinned.Contains(item.Url))).ToArray();
+    var shown = reminders.Where(r => !r.merged).ToArray();
+    const int limit = 2;
+    void Reminder(IndexModel.Reminder item, int order, bool merged)
+    {
+        @if (item.Tasks is {} tasks)
+        {
+            <details class="home-agenda" data-order="@order">
+                <summary>
+                    @Icon(item.Icon)
+                    <span><strong>@item.Title</strong><small>@item.Detail</small></span>
+                    @Icon("chevron-down")
+                </summary>
+                @foreach (var task in tasks)
+                {
+                    <a href="@task.Url"><span><strong>@task.Label</strong><small>@task.Detail</small></span>@Icon("chevron-right")</a>
+                }
+            </details>
+            return;
+        }
+        <a href="@item.Url" data-order="@order" hidden="@merged">
+            @Icon(item.Icon)
+            <span><strong>@item.Title</strong><small>@item.Detail</small></span>
+            @Icon("chevron-right")
+        </a>
+    }
+}
+<div class="home-links" data-line="@Model.HomeLine" data-line-url="@Model.HomeLineUrl">
+    @if (Model.Welcome)
+    {
+        <form class="home-welcome" method="post" asp-page="/Welcome" asp-page-handler="Skip">
+            <a href="/welcome">@Icon("heart") 设置称呼和相恋日</a>
+            <button>跳过</button>
+        </form>
+    }
+    @if (reminders.Length > 0)
+    {
+        <section class="home-actions" aria-label="今天" data-limit="@limit" hidden="@(shown.Length == 0)">
+            <h2>今天</h2>
+            <div class="home-now">
+                @foreach (var entry in shown.Take(limit).Concat(reminders.Where(r => r.merged)))
+                {
+                    Reminder(entry.item, entry.order, entry.merged);
+                }
+            </div>
+            <details class="home-overflow" hidden="@(shown.Length <= limit)">
+                <summary>还有 <span>@Math.Max(0, shown.Length - limit)</span> 件事 @Icon("chevron-down")</summary>
+                <div class="home-later">
+                    @foreach (var entry in shown.Skip(limit))
+                    {
+                        Reminder(entry.item, entry.order, false);
+                    }
+                </div>
+            </details>
+        </section>
+    }
+    <nav class="home-pins" aria-label="我的常用入口" hidden="@(pins.Length == 0)"
+         data-status="@System.Text.Json.JsonSerializer.Serialize(Model.PinStatus)">
+        @foreach (var place in pins)
+        {
+            <a href="@place.Url">
+                @Icon(place.Icon)
+                <span>
+                    <strong>@place.Name</strong>
+                    <small>@place.Description</small>
+                    @if (Model.PinStatus.TryGetValue(place.Key, out var status) && status != place.Description)
+                    {
+                        <em>@status</em>
+                    }
+                </span>
+            </a>
+        }
+    </nav>
+</div>

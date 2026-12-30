@@ -10,6 +10,7 @@ namespace OurStory.Services.Moments;
 /// 后台编辑表单提交上来的内容
 /// </summary>
 public class MomentEditModel {
+    public int? ChecklistItemId { get; set; }
     public bool IsTrip { get; set; }
     public Guid? EditorDraftId { get; set; }
     public int DraftRevision { get; set; }
@@ -50,6 +51,9 @@ public class MomentEditModel {
     /// 获取或设置 Mood
     /// </summary>
     public string? Mood { get; set; }
+
+    public string? Weather { get; set; }
+    public string? Tags { get; set; }
 
     /// <summary>
     /// 获取或设置 Location

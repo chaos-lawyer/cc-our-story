@@ -50,6 +50,10 @@
             <p class="comment-actions">
                 <a class="comment-action" href="@($"/moments/{Model.Slug}?replyTo={comment.Id}#respond")"
                    aria-label="回复 @comment.AuthorName" data-reply-to="@comment.Id" data-reply-name="@comment.AuthorName">@Icon("reply")回复</a>
+                @if (User.IsOwner() && comment.IsOwner)
+                {
+                    <a class="comment-action" href="/plans/detail?comment=@comment.Id" aria-label="把这句留言收藏到一起计划">@Icon("heart")收藏</a>
+                }
                 <a class="comment-action" href="#comment-@comment.Id" aria-label="@comment.AuthorName 这条留言的链接" data-comment-link>@Icon("link")<span>链接</span></a>
             </p>
         </div>

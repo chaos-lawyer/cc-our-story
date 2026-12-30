@@ -10,6 +10,9 @@ namespace OurStory.Core.Options;
 /// 表示配置文件中的 <c>CycleInsight</c> 节点，用于配置花信如期的模型小结服务
 /// </summary>
 public class CycleInsightOptions {
+    /// <summary>在设置页更换服务、密钥或模型时更新，不包含凭证。</summary>
+    public string ConsentVersion { get; set; } = string.Empty;
+
     /// <summary>
     /// 获取或设置一个值，指示是否启用模型小结
     /// </summary>

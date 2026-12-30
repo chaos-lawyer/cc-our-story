@@ -3,10 +3,12 @@
 @using OurStory.Web.Pages.Memories
 @{
     ViewData["ActiveNav"] = "memories";
+    if (Model.Section == "calendar") ViewData["ActivePlace"] = "calendar";
     ViewData["Bundle"] = "memories";
     ViewData["Title"] = Model.Label;
     var needsYear = Model.Section == "year";
     var compact = new[] { "相册", "时间轴", "日历" };
+    var keepsakes = new[] { SiteNavigation.Get("collections"), SiteNavigation.Get("tree") };
 }
 <main id="main" class="memory-page">
     <header class="mem-intro">
@@ -17,22 +19,62 @@
         @for (var i = 0; i < IndexModel.Tabs.Length; i++)
         {
             var tab = IndexModel.Tabs[i];
-            <a href="@Model.PathFor(tab.Key)" class="@(i >= 3 ? "mem-secondary" : null)" aria-current="@(tab.Key == Model.Section ? "page" : null)">
+            <a href="@Model.PathFor(tab.Key)" title="@tab.Description" aria-description="@tab.Description" class="@(i >= 3 ? "mem-secondary" : null)" aria-current="@(tab.Key == Model.Section ? "page" : null)">
                 @Icon(tab.Icon)<span class="mem-long">@tab.Label</span>
                 @if (i < 3) { <span class="mem-short">@compact[i]</span> }
             </a>
         }
-        <button type="button" class="mem-short mem-more" aria-haspopup="dialog" aria-controls="mem-view-choice" aria-expanded="false">@Icon("ellipsis")更多视图</button>
+        <button type="button" class="mem-short mem-more" aria-haspopup="dialog" aria-controls="mem-view-choice"
+                aria-expanded="false" aria-labelledby="mem-more-label" aria-describedby="mem-more-hint">
+            <span id="mem-more-label">更多视图 @Icon("chevron-down")</span>
+            <small id="mem-more-hint">@(string.Join(" · ", keepsakes.Select(place => place.Name)))</small>
+        </button>
     </nav>
     <dialog id="mem-view-choice" aria-labelledby="mem-view-title">
         <header><h2 id="mem-view-title">更多回忆视图</h2><button type="button" data-close-views aria-label="关闭">@Icon("x")</button></header>
         @foreach (var tab in IndexModel.Tabs.Skip(3))
         {
-            <a class="mem-link" href="@Model.PathFor(tab.Key)" aria-current="@(tab.Key == Model.Section ? "page" : null)">@Icon(tab.Icon)@tab.Label</a>
+            <a class="mem-link" href="@Model.PathFor(tab.Key)" aria-current="@(tab.Key == Model.Section ? "page" : null)">
+                @Icon(tab.Icon)<span>@tab.Label<small>@tab.Description</small></span>
+            </a>
+        }
+        @foreach (var place in keepsakes)
+        {
+            <a class="mem-link" href="@place.Url">@Icon(place.Icon)<span>@place.Name<small>@place.Description</small></span></a>
         }
     </dialog>
     <div class="mem-tools @(needsYear ? "mem-sticky" : null)">
         <h2>@Model.Label</h2>
+        @if (Model.Section == "calendar")
+        {
+            <details class="mem-scope">
+                <summary>全部栏目</summary>
+                @foreach (var included in new[] { true, false })
+                {
+                    <section>
+                        <h3>@(included ? "按日期汇总" : "在原栏目查看")</h3>
+                        <div>
+                            @foreach (var place in SiteNavigation.CalendarDirectory.Where(p => (p.CalendarHint != null) == included))
+                            {
+                                <a href="@place.Url">
+                                    @Icon(place.Icon)
+                                    <span>@place.Name<small>@(place.CalendarHint ?? place.Description)</small></span>
+                                </a>
+                            }
+                        </div>
+                    </section>
+                }
+            </details>
+        }
+        @if (Model.Section is "album" or "timeline" or "year")
+        {
+            <div class="mem-keepsakes">
+                @foreach (var place in keepsakes)
+                {
+                    <a class="mem-link" href="@place.Url">@Icon(place.Icon)@place.Name</a>
+                }
+            </div>
+        }
         @if (Model.Section is not ("today" or "calendar"))
         {
             <form method="get" action="@Model.PathFor(Model.Section)" class="mem-filter">
@@ -54,6 +96,10 @@
             <span>@Model.Today.ToString("M 月 d 日")</span>
         }
     </div>
+    @if (Model.Section != "year" && TempData.Peek("MemoryCard") == null && TempData["MemoryMessage"] is string message)
+    {
+        <p class="mem-confirm" role="status">@message</p>
+    }
     @switch (Model.Section)
     {
         case "calendar":

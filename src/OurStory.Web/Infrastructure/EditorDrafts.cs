@@ -1,6 +1,7 @@
 // Licensed under the MIT License.
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
+using OurStory.Core;
 using OurStory.Core.Entities;
 using OurStory.Data;
 using OurStory.Services.Moments;
@@ -18,8 +19,13 @@ public sealed record SubmissionReceipt(int? MomentId, string Intent);
 public sealed record DraftVersion(int Revision, Guid? LastWriteId);
 
 public sealed class EditorDrafts(OurStoryDbContext db, IDataProtectionProvider protection, IMarkdownRenderer markdown) {
-    public Task<bool> HasAnyAsync(int userId, CancellationToken ct) =>
-        db.EditorDrafts.AnyAsync(d => d.UserId == userId, ct);
+    private IQueryable<EditorDraft> Accessible(int userId) =>
+        db.EditorDrafts.AsNoTracking().Where(d => d.UserId == userId &&
+            (d.MomentId == null || db.Moments.Any(m => m.Id == d.MomentId && m.AuthorId == userId && m.Status != MomentStatus.Trashed)));
+
+    public async Task<bool> HasAnyAsync(int userId, CancellationToken ct) =>
+        await Accessible(userId).AnyAsync(ct) ||
+        await db.Moments.AnyAsync(m => m.AuthorId == userId && m.Status == MomentStatus.Draft, ct);
 
     public async Task<bool> IsPrivateAsync(CancellationToken ct) =>
         !await db.Settings.AnyAsync(s => s.Key == SiteAccess.PrivacyKey && s.Value == "false", ct);
@@ -30,7 +36,7 @@ public sealed class EditorDrafts(OurStoryDbContext db, IDataProtectionProvider p
             .Select(s => new SubmissionReceipt(s.MomentId, s.Intent)).SingleOrDefaultAsync(ct);
 
     public Task<DraftVersion?> VersionAsync(int userId, Guid id, int? momentId, CancellationToken ct) =>
-        db.EditorDrafts.AsNoTracking().Where(d => d.UserId == userId && d.Id == id && d.MomentId == momentId)
+        Accessible(userId).Where(d => d.Id == id && d.MomentId == momentId)
             .Select(d => new DraftVersion(d.Revision, d.LastWriteId)).SingleOrDefaultAsync(ct);
 
     private IDataProtector Protector(EditorDraft draft) =>
@@ -45,21 +51,21 @@ public sealed class EditorDrafts(OurStoryDbContext db, IDataProtectionProvider p
     }
 
     public async Task<IReadOnlyList<DraftSummary>> ListAsync(int userId, CancellationToken ct) {
-        var drafts = db.EditorDrafts.AsNoTracking().Where(d => d.UserId == userId)
+        var drafts = Accessible(userId)
             .OrderByDescending(d => d.UpdatedAt);
         var result = new List<DraftSummary>();
         await foreach (var d in drafts.AsAsyncEnumerable().WithCancellation(ct)) {
             var input = Read(d);
             result.Add(new DraftSummary(d.Id, d.MomentId, d.Revision, d.UpdatedAt,
                 input == null ? "副本无法解密，请检查数据保护密钥" :
-                string.IsNullOrWhiteSpace(input.Title) ? "未命名记录" : input.Title));
+                string.IsNullOrWhiteSpace(input.EffectiveTitle) ? "未命名记录" : input.EffectiveTitle));
         }
         return result;
     }
 
     public async Task<(Input Input, int Revision, long? Version)?> ResumeAsync(int userId, Guid id, int? momentId, CancellationToken ct) {
-        var draft = await db.EditorDrafts.AsNoTracking().SingleOrDefaultAsync(d =>
-            d.Id == id && d.UserId == userId && d.MomentId == momentId, ct);
+        var draft = await Accessible(userId).SingleOrDefaultAsync(d =>
+            d.Id == id && d.MomentId == momentId, ct);
         return draft != null && Read(draft) is { } input ? (input, draft.Revision, draft.SourceVersion) : null;
     }
 
@@ -70,7 +76,7 @@ public sealed class EditorDrafts(OurStoryDbContext db, IDataProtectionProvider p
     public async Task<int> SaveAsync(int userId, Guid id, int revision, int? momentId, long? version, Input input, CancellationToken ct, Guid? writeId = null) {
         if (id == Guid.Empty || revision < 0 || momentId.HasValue != version.HasValue) throw new DbUpdateConcurrencyException();
         if (momentId.HasValue) {
-            var updated = await db.Moments.Where(m => m.Id == momentId && m.AuthorId == userId)
+            var updated = await db.Moments.Where(m => m.Id == momentId && m.AuthorId == userId && m.Status != MomentStatus.Trashed)
                 .Select(m => (DateTimeOffset?)m.UpdatedAt).SingleOrDefaultAsync(ct);
             if (updated?.ToUnixTimeMilliseconds() != version) throw new DbUpdateConcurrencyException();
         }

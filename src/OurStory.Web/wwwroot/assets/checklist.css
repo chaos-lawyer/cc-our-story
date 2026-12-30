@@ -1,0 +1,150 @@
+/* 恋爱清单 */
+.cl-page {
+    --accent:color-mix(in srgb, var(--pink-dark), var(--ink) 18%);
+    --sub:color-mix(in srgb, var(--muted), var(--ink) 25%);
+    width:min(100% - 32px,760px); margin:0 auto; padding:90px 0 68px;
+    line-height:1.65; color:var(--ink); overflow-wrap:anywhere;
+}
+.cl-page :is(h1,h2,p,form) { margin:0 }
+.cl-page :is(h1,h2) { font-family:var(--serif); line-height:1.4; font-weight:600 }
+.cl-page h1 { font-size:clamp(27px,5vw,36px); letter-spacing:.025em }
+.cl-page h2 { font-size:21px }
+.cl-page :is(small,p) { color:var(--sub) }
+.cl-page small { font-size:14px }
+.cl-page :is(a,button,summary) {
+    display:inline-flex; gap:6px; align-items:center; justify-content:center; min-height:44px; padding:0;
+    cursor:pointer; touch-action:manipulation; color:var(--accent); font-weight:550; font-size:15px;
+}
+.cl-page summary { list-style:none }
+.cl-page summary::-webkit-details-marker { display:none }
+.cl-page button:disabled { cursor:default; opacity:.45 }
+.cl-page [hidden] { display:none }
+.cl-page .icon { font-size:18px; flex:none }
+.cl-page [aria-current=page], .cl-page .cl-pill, .cl-page .cl-primary { padding:0 18px; background:var(--pink-soft); border-radius:99px }
+.cl-page .cl-primary { background:#aa3f5f; color:white; flex:none }
+.cl-page .cl-primary:hover { background:#93344f }
+.cl-page .cl-danger { color:var(--danger-strong) }
+.cl-heading,.cl-heading span,.cl-links,.cl-actions,.cl-tabs,.cl-progress,.cl-group header,.cl-pager {
+    display:flex; align-items:center; gap:12px
+}
+.cl-heading { justify-content:space-between; margin:0 2px 14px }
+.cl-heading span { gap:5px; font-size:14px; color:var(--sub) }
+.cl-heading span .icon { font-size:15px }
+.cl-cover {
+    display:grid; grid-template-columns:1fr min(23%,120px); align-items:center; column-gap:10px; padding:24px 30px;
+    border-radius:24px; background:linear-gradient(118deg,var(--pink-softer),var(--surface-soft));
+    border:1px solid color-mix(in srgb,var(--pink) 26%,transparent);
+}
+.cl-art { width:100%; transform:rotate(-3deg) }
+.cl-intro p { margin-top:7px; font-size:15px }
+.cl-progress { grid-column:1 / -1; gap:16px; margin-top:15px }
+.cl-progress span { flex:none; font-size:15px }
+.cl-progress b { color:var(--accent); font:600 24px Georgia,serif }
+.cl-progress progress { flex:1; min-width:0; height:8px; appearance:none; border:none; border-radius:8px; background:var(--line); overflow:hidden }
+.cl-progress progress::-webkit-progress-bar { background:transparent }
+.cl-progress progress::-webkit-progress-value { background:var(--pink); border-radius:8px }
+.cl-progress progress::-moz-progress-bar { background:var(--pink); border-radius:8px }
+.cl-notice { margin-top:12px; background:var(--surface-muted); border-radius:14px; padding:10px 14px; font-size:15px }
+.cl-compose { margin:19px 0 10px }
+.cl-new, .cl-search { display:flex; align-items:center; gap:10px }
+.cl-new { border:1px solid var(--line-strong); border-radius:32px; padding:6px 7px 6px 20px; background:var(--surface); box-shadow:var(--shadow-sm) }
+.cl-new input,.cl-search input,.cl-form :is(input:not([type=checkbox]),textarea) {
+    font:inherit; font-size:16px; padding:10px 12px; line-height:1.5; min-width:0; min-height:44px; width:100%;
+    border:1px solid var(--line-strong); border-radius:12px; color:var(--ink); background:var(--surface)
+}
+.cl-new input { flex:1; padding:4px 0; border:none; outline:none }
+.cl-new:focus-within { border-color:var(--pink-dark) }
+.cl-tools { display:grid; grid-template-columns:1fr auto; padding-inline:6px; align-items:start }
+.cl-tools > a { justify-self:start }
+.cl-batch { text-align:right }
+.cl-batch[open] { grid-column:1 / -1; margin-top:-44px; pointer-events:none }
+.cl-batch[open] :is(summary,form) { pointer-events:auto }
+.cl-tools summary { color:var(--sub) }
+.cl-page .cl-form { display:grid; gap:12px; grid-template-columns:minmax(0,1fr); justify-items:start; text-align:left; padding:18px 0 10px }
+.cl-batch .cl-form { padding:14px; border-radius:18px; background:var(--surface-soft); border:1px solid var(--line) }
+.cl-form label { width:100%; min-width:0; display:grid; gap:5px; font-size:15px; grid-template-columns:minmax(0,1fr) }
+.cl-form .cl-remove-photo { display:flex; align-items:center; gap:9px; min-height:44px }
+.cl-form textarea { resize:vertical }
+.cl-form small { margin-top:-4px }
+.cl-page input[type=checkbox] { margin:0; cursor:pointer; flex:none; width:19px; height:19px; accent-color:var(--pink-dark) }
+.cl-tabs { margin:16px 0; gap:5px; flex-wrap:wrap }
+.cl-tabs a { color:var(--sub); padding:0 14px; gap:6px }
+.cl-tabs a[aria-current] { padding:0 14px; color:var(--accent) }
+.cl-tabs .cl-trash { margin-left:auto }
+.cl-search { padding-bottom:14px }
+.cl-search :is(button,a) { flex:none; min-width:44px }
+.cl-empty { text-align:center; padding:36px 18px; background:var(--surface-soft); border-radius:22px; border:1px dashed var(--line-strong) }
+.cl-empty p { margin:8px auto 18px; max-width:22em; font-size:15px }
+.cl-items { display:grid; gap:12px; grid-template-columns:minmax(0,1fr) }
+.cl-item {
+    display:grid; position:relative; grid-template-columns:44px minmax(0,1fr); gap:0 5px; padding:13px 18px 13px 10px;
+    border:1px solid var(--line); background:var(--surface); border-radius:19px; box-shadow:var(--shadow-sm); scroll-margin-top:95px
+}
+.cl-item.is-done { background:var(--surface-soft) }
+.cl-item[data-selected=true] { border-color:color-mix(in srgb,var(--pink) 65%,transparent) }
+.cl-toggle button { width:44px; height:44px }
+.cl-toggle button span { display:grid; place-items:center; width:24px; height:24px; border:1.5px solid var(--muted); border-radius:50% }
+.is-done .cl-toggle span { border:none; color:#fff; background:#b84867 }
+.cl-toggle .icon { stroke-width:3 }
+.cl-copy { padding:9px 0 7px; min-width:0 }
+.cl-copy h2 { font:600 17px/1.55 var(--sans); padding-right:66px }
+.cl-date { margin-top:6px; color:var(--accent); display:inline-flex; align-items:center; gap:6px }
+.cl-date .icon { width:14px; fill:currentColor }
+.cl-page .cl-text { margin-top:8px; white-space:pre-wrap; line-height:1.8; font-size:15px }
+.cl-photo { display:block; margin-top:12px; border-radius:14px; overflow:hidden }
+.cl-photo img { width:154px; height:114px; object-fit:cover }
+.cl-links { gap:4px 18px; margin-top:6px; flex-wrap:wrap }
+.cl-links a { font-size:14px }
+.cl-links [data-plan-linked] { max-width:100%; min-width:0; text-align:left }
+.cl-links [data-plan-linked] span { min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis }
+.cl-links button { font-size:13px; color:var(--muted); min-height:40px }
+.cl-links a:last-child { color:var(--sub) }
+.cl-edit { grid-column:1/-1; padding-inline:10px 0 }
+.cl-edit > summary { position:absolute; top:13px; right:13px; min-width:58px; font-size:14px; color:var(--sub) }
+.cl-edit[open] > summary { color:var(--accent) }
+.cl-editor { border-top:1px solid var(--line); margin-top:9px }
+.cl-actions { gap:6px 15px; flex-wrap:wrap; padding-top:10px; border-top:1px solid var(--line) }
+.cl-actions .cl-danger { margin-left:auto }
+.cl-actions [data-down] .icon { transform:rotate(180deg) }
+.cl-item:has(.cl-bin) { display:block; padding:10px 18px }
+.cl-bin { display:flex; align-items:start; justify-content:space-between; gap:18px }
+.cl-bin details { text-align:right; font-size:14px }
+.cl-bin summary { color:var(--sub) }
+.cl-bin > button { flex:none }
+.cl-pager { justify-content:center; margin-top:16px }
+.cl-pager a { min-width:84px }
+.cl-library > p { margin:10px 0 18px }
+.cl-pick,.cl-pick label,.cl-option { display:flex; align-items:center; gap:10px }
+.cl-pick { position:sticky; top:78px; z-index:3; background:var(--surface); border:1px solid var(--line); padding:8px 12px 8px 18px; border-radius:18px; box-shadow:var(--shadow-sm) }
+.cl-pick button { margin-left:auto }
+.cl-pick span { color:var(--sub); font-size:14px }
+.cl-pick label { cursor:pointer; min-height:44px }
+.cl-groups { display:flex; flex-wrap:wrap; gap:4px 8px; margin:12px 0 18px }
+.cl-groups a { font-size:14px; color:var(--sub); padding:0 9px }
+.cl-group { padding:14px 20px; border-radius:20px; background:var(--surface); border:1px solid var(--line); margin-bottom:18px; scroll-margin-top:152px }
+.cl-group header { justify-content:space-between }
+.cl-option { min-height:52px; padding:10px 0; cursor:pointer; border-top:1px solid var(--line); font-size:16px }
+.cl-option:has(:checked) { color:var(--accent) }
+.cl-option:has(:disabled) { color:var(--muted); cursor:default }
+.cl-option small { margin-left:auto; flex:none }
+@media(max-width:760px) {
+    .cl-page { padding-top:calc(var(--mobile-top,54px) + 8px); padding-bottom:40px }
+    .cl-heading { margin-bottom:9px }
+    .cl-cover { border-radius:20px; padding:19px 17px 14px; column-gap:3px }
+    .cl-intro p { font-size:14px }
+    .cl-tabs { margin:9px 0 12px; gap:2px }
+    .cl-tabs a,.cl-tabs a[aria-current] { font-size:14px; padding:0 11px; gap:4px }
+    .cl-tabs .cl-trash span { display:none }
+    .cl-trash { min-width:44px }
+    .cl-pick { top:var(--mobile-top,54px); padding:6px 8px 6px 14px }
+    .cl-group { scroll-margin-top:75px; padding:10px 15px }
+    .cl-pick label { gap:6px; font-size:15px }
+    .cl-page .cl-primary { padding-inline:14px }
+    .cl-actions { gap:6px 11px }
+    .cl-actions button { font-size:14px; gap:4px }
+    .cl-item { padding:10px 12px 10px 5px; border-radius:16px; column-gap:1px }
+    .cl-edit > summary { top:10px; right:8px }
+    .cl-copy h2 { font-size:16px; padding-right:55px }
+    .cl-group h2 { font-size:19px }
+    .cl-toggle button span { width:22px; height:22px }
+}

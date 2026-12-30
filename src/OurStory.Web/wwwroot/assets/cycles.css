@@ -561,3 +561,69 @@
         font-size: 15px; overflow-wrap: anywhere
     }
 }
+
+/* 每条记录的可见范围与独立的照顾请求 */
+.cycle-privacy, .cycle-log-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 18px }
+.cycle-privacy { justify-content: center; margin: 8px auto 0 }
+.cycle-privacy button, .cycle-privacy a, .cycle-correction summary {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--pink-dark);
+    font: 600 13px/1.6 var(--sans);
+    cursor: pointer;
+}
+.cycle-care {
+    margin-bottom: 22px;
+    padding: clamp(16px, 3vw, 28px);
+    border: 1px solid var(--line);
+    border-radius: 24px;
+    background: linear-gradient(120deg, var(--surface), var(--pink-softer));
+    scroll-margin-top: 100px;
+}
+.cycle-care h2 { margin: 0 0 12px; font: 500 23px/1.4 var(--serif) }
+.cycle-care article { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; justify-content: space-between }
+.cycle-care-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px }
+.cycle-care-response .cycle-action { font-size: 14px; padding: 5px 8px }
+.cycle-care-response summary { min-height: 44px; align-content: center; cursor: pointer; color: var(--pink-dark); font-size: 14px }
+.cycle-care-response details form { display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr) }
+.cycle-care-response textarea { min-width: 0; width: 100%; font-size: 16px }
+.cycle-care article + article { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 14px }
+.cycle-care article > div { min-width: 0; flex: 1 1 240px; overflow-wrap: anywhere }
+.cycle-care p { margin: 3px 0; white-space: pre-wrap; font-size: 15px; line-height: 1.75 }
+.cycle-care strong, .cycle-log-audience { color: var(--pink-dark); font-size: 13px; line-height: 1.6 }
+.cycle-care small, .cycle-field.cycle-visibility small, .cycle-care-input small, .cycle-correction p, .cycle-agenda-log-meta {
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.65;
+}
+.cycle-field input[type=date] {
+    box-sizing: border-box;
+    min-width: 0;
+    width: 100%;
+    min-height: 44px;
+    padding: 0 10px;
+    border: 1px solid var(--line-strong);
+    border-radius: 12px;
+    background: var(--surface);
+    color: var(--ink);
+    font: 14px var(--sans);
+}
+.cycle-field[hidden] { display: none }
+.cycle-visibility, .cycle-care-input { margin: 10px 0 }
+.cycle-visibility .cycle-select select { min-width: 0; font-size: 14px }
+.cycle-correction { min-width: 0 }
+.cycle-correction .cycle-form { margin-top: 12px }
+.cycle-correction summary::after { content: '＋'; margin-left: 5px }
+.cycle-correction[open] > summary::after { content: '－' }
+.cycle-log-actions .cycle-action, .cycle-care .cycle-action { min-height: 44px }
+.cycle-agenda-log-meta { flex-wrap: wrap }
+.cycle-agenda-log .cycle-agenda-note, .cycle-agenda-log.is-note-only .cycle-agenda-note { font-size: 14px; overflow-wrap: anywhere }
+@media (max-width: 560px) {
+    .cycle-correction .cycle-form { grid-template-columns: minmax(0, 1fr) }
+    .cycle-care .cycle-action { width: 100% }
+    .cycle-care article form { flex: 1 1 100% }
+}

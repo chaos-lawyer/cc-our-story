@@ -333,6 +333,81 @@ public class ShopServiceTests {
         Assert.Equal(ShopItemStatus.Listed, item.Status);
     }
 
+    [Fact]
+    public async Task 直接赠送只给对方且无需心意并在双方同意后才改期() {
+        await using var harness = SqliteHarness.Create();
+        var (boyId, girlId) = await harness.SeedCoupleAsync();
+        var shop = Shop(harness);
+        var today = TestDoubles.Clock().Today;
+        var gift = Wish(isPrivate: false);
+        gift.Gift = true;
+        gift.OfferedDate = today;
+        Assert.True((await shop.PublishAsync(gift, boyId)).Success);
+        var item = Assert.Single(await shop.GetWarehouseAsync(girlId));
+        Assert.True(item.IsPrivate);
+        Assert.True(item.IsGift);
+        Assert.Null(item.Deadline);
+        Assert.Empty((await shop.GetPageAsync(new ShopQuery(), ShopViewer.Guest)).Items);
+        Assert.False((await shop.ChangeAsync(item.Id, boyId, 0, "accept", null)).Success);
+        Assert.False((await shop.ChangeAsync(item.Id, 1234, 0, "accept", null)).Success);
+        Assert.True((await shop.ChangeAsync(item.Id, girlId, 0, "accept", null)).Success);
+        Assert.False((await shop.ChangeAsync(item.Id, boyId, 1, "withdraw", null)).Success);
+        Assert.True((await shop.ChangeAsync(item.Id, girlId, 1, "propose", today.AddDays(3))).Success);
+        Assert.True((await shop.ChangeAsync(item.Id, girlId, 2, "propose", today.AddDays(4))).Success);
+        Assert.False((await shop.ChangeAsync(item.Id, boyId, 2, "accept", null)).Success);
+        var pending = Assert.Single(await shop.GetPromisesAsync(boyId));
+        Assert.Equal(today, pending.AgreedDate);
+        Assert.Equal(today.AddDays(4), pending.DateProposal);
+        Assert.True((await shop.ChangeAsync(item.Id, boyId, 3, "decline", null)).Success);
+        Assert.Equal(today, Assert.Single(await shop.GetPromisesAsync(boyId)).AgreedDate);
+        Assert.True((await shop.ChangeAsync(item.Id, girlId, 4, "propose", today.AddDays(6))).Success);
+        Assert.True((await shop.ChangeAsync(item.Id, boyId, 5, "accept", null)).Success);
+        Assert.Equal(today.AddDays(6), Assert.Single(await shop.GetPromisesAsync(boyId)).AgreedDate);
+        Assert.True((await shop.RequestRedeemAsync(item.Id, girlId)).Success);
+        Assert.Equal(ShopItemStatus.Used, await StatusAsync(harness, item.Id));
+        Assert.False((await shop.ChangeAsync(item.Id, girlId, 7, "propose", today)).Success);
+        Assert.Empty(await harness.Db.HeartPointEntries.ToListAsync());
+    }
+
+    [Fact]
+    public async Task 可收回未兑换心愿并随时将公开心愿转为仅双方() {
+        await using var harness = SqliteHarness.Create();
+        var (boyId, girlId) = await harness.SeedCoupleAsync();
+        var shop = Shop(harness);
+        Assert.True(new ShopPublishModel().IsPrivate);
+        _ = await shop.PublishAsync(Wish(isPrivate: false), boyId);
+        var listed = Assert.Single((await shop.GetPageAsync(new ShopQuery(), ShopViewer.Guest)).Items);
+        Assert.False((await shop.ChangeAsync(listed.Id, girlId, 0, "private", null)).Success);
+        Assert.True((await shop.ChangeAsync(listed.Id, boyId, 0, "private", null)).Success);
+        Assert.Empty((await shop.GetPageAsync(new ShopQuery(), ShopViewer.Guest)).Items);
+        Assert.True((await shop.ChangeAsync(listed.Id, boyId, 1, "withdraw", null)).Success);
+        Assert.Equal(ShopItemStatus.Withdrawn, await StatusAsync(harness, listed.Id));
+        Assert.False((await shop.PurchaseAsync(listed.Id, girlId)).Success);
+        var gift = Wish();
+        gift.Gift = true;
+        _ = await shop.PublishAsync(gift, boyId);
+        var received = Assert.Single(await shop.GetWarehouseAsync(girlId));
+        Assert.True((await shop.ChangeAsync(received.Id, boyId, 0, "withdraw", null)).Success);
+        Assert.Empty(await shop.GetWarehouseAsync(girlId));
+    }
+
+    [Fact]
+    public async Task 兑换后约期不重复扣费也不会出现在公开卡片() {
+        await using var harness = SqliteHarness.Create();
+        var (boyId, girlId) = await harness.SeedCoupleAsync();
+        var shop = Shop(harness);
+        var today = TestDoubles.Clock().Today;
+        var id = await RedeemedItemAsync(harness, boyId, girlId, ShopRedeemMode.MutualConfirm);
+        Assert.False((await shop.ChangeAsync(id, boyId, 1, "withdraw", null)).Success);
+        Assert.False((await shop.ChangeAsync(id, boyId, 1, "propose", today.AddDays(31))).Success);
+        Assert.True((await shop.ChangeAsync(id, boyId, 1, "propose", today)).Success);
+        Assert.True((await shop.ChangeAsync(id, girlId, 2, "accept", null)).Success);
+        Assert.Null(Assert.Single((await shop.GetPageAsync(new ShopQuery(), ShopViewer.Guest)).Items).AgreedDate);
+        Assert.Equal(70, await Points(harness).GetBalanceAsync(girlId));
+        Assert.True((await shop.ChangeAsync(id, boyId, 3, "private", null)).Success);
+        Assert.Empty((await shop.GetPageAsync(new ShopQuery(), ShopViewer.Guest)).Items);
+    }
+
     #region 辅助
 
     private static ShopPublishModel Wish(string title = "洗碗券", int price = 30, bool isPrivate = false) => new() {

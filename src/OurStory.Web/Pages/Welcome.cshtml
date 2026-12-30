@@ -1,0 +1,25 @@
+@page "/welcome"
+@model WelcomeModel
+@{
+    ViewData["Bundle"] = "nest";
+    ViewData["Title"] = "欢迎回家";
+    ViewData["ActiveNav"] = "home";
+}
+<main id="main" class="nest">
+    <header><a href="/">← 回家</a><h1>欢迎回家</h1><p>这里是我们两个人的小窝。先写你想写的，其他的以后再说。</p></header>
+    <form method="post" class="nest-card">
+        <div asp-validation-summary="All" role="alert"></div>
+        <label>我怎么称呼你？<input asp-for="Nickname" required maxlength="32" /></label>
+        <label>名字旁边的小短句<input asp-for="Sentence" maxlength="60" /></label>
+        <small>称呼和短句会显示在首页。<a href="/admin/account">换一张头像</a></small>
+        @if (!Model.HasStart) {
+            <div class="nest-grid">
+                <label>我们是哪一天在一起的？<input type="date" asp-for="FirstDay" min="1900-01-01" max="@Model.Today.ToString("yyyy-MM-dd")" /></label>
+                <label>还记得几点吗？<input type="time" asp-for="FirstTime" /></label>
+            </div>
+            <small>没有填日期就先不计时。只填日期，从那天零点开始算。</small>
+        } else { <a href="/admin/settings">在站点设置里一起调整相恋时间</a> }
+        <label>留给对方的第一句话<textarea asp-for="Greeting" rows="3" maxlength="500" placeholder="选填。保存后会寄到两个人的信箱。"></textarea></label>
+        <div class="nest-row"><button class="primary">保存，回家</button><button asp-page-handler="Skip" formnovalidate>下次再说</button></div>
+    </form>
+</main>

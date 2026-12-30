@@ -21,7 +21,7 @@ public sealed class CycleInsightTests {
     public async Task 未配置模型时使用站内规则生成小结() {
         var service = Insight(out var client, configured: false);
 
-        var summary = await service.WriteAsync(Context());
+        var summary = await service.WriteAsync(Context(), service.ConsentScope);
 
         Assert.Empty(client.Requests);
         Assert.False(summary.FromModel);
@@ -37,7 +37,7 @@ public sealed class CycleInsightTests {
             configured: true,
             ResponsesResult.Success("## 小结\n- 本次与往常基本一致，今晚早点休息，我们一起照顾好状态。"));
 
-        var summary = await service.WriteAsync(Context());
+        var summary = await service.WriteAsync(Context(), service.ConsentScope);
 
         Assert.True(summary.FromModel);
         Assert.Equal("小结本次与往常基本一致，今晚早点休息，我们一起照顾好状态。", summary.Text);
@@ -57,7 +57,7 @@ public sealed class CycleInsightTests {
     public async Task 模型生成失败时回退到站内规则小结(ResponsesFailure failure) {
         var service = Insight(out _, configured: true, ResponsesResult.Failed(failure));
 
-        var summary = await service.WriteAsync(Context());
+        var summary = await service.WriteAsync(Context(), service.ConsentScope);
 
         Assert.False(summary.FromModel);
         Assert.NotEmpty(summary.Text);
@@ -100,7 +100,7 @@ public sealed class CycleInsightTests {
     [Fact]
     public async Task 上下文只携带目标周期之前的记录且基线不含本次() {
         await using var harness = SqliteHarness.Create();
-        var (boyId, _) = await harness.SeedCoupleAsync();
+        var (boyId, girlId) = await harness.SeedCoupleAsync();
         var options = new CycleAnalysisOptions();
         var insight = new CycleInsightStub("模型写的那一段");
         var service = new CycleService(
@@ -112,6 +112,9 @@ public sealed class CycleInsightTests {
             options,
             new CycleWriteCoordinator(),
             TestDoubles.Notifications());
+        var scope = (await service.GetConsentAsync(boyId)).Scope;
+        Assert.True((await service.SetConsentAsync(boyId, scope, true)).IsSuccess);
+        Assert.True((await service.SetConsentAsync(girlId, scope, true)).IsSuccess);
 
         var today = TestDoubles.Clock().Today;
         var first = today.AddDays(-28 * 15);
@@ -165,7 +168,7 @@ public sealed class CycleInsightTests {
     [Fact]
     public async Task 目标周期之后新增记录不会让旧小结失效() {
         await using var harness = SqliteHarness.Create();
-        var (boyId, _) = await harness.SeedCoupleAsync();
+        var (boyId, girlId) = await harness.SeedCoupleAsync();
         var options = new CycleAnalysisOptions();
         var service = new CycleService(
             harness.Db,
@@ -176,6 +179,9 @@ public sealed class CycleInsightTests {
             options,
             new CycleWriteCoordinator(),
             TestDoubles.Notifications());
+        var scope = (await service.GetConsentAsync(boyId)).Scope;
+        Assert.True((await service.SetConsentAsync(boyId, scope, true)).IsSuccess);
+        Assert.True((await service.SetConsentAsync(girlId, scope, true)).IsSuccess);
 
         var today = TestDoubles.Clock().Today;
         var first = today.AddDays(-100);
@@ -194,7 +200,7 @@ public sealed class CycleInsightTests {
     [Fact]
     public async Task 改动携带窗口之外但仍影响基线的旧周期会让目标小结失效() {
         await using var harness = SqliteHarness.Create();
-        var (boyId, _) = await harness.SeedCoupleAsync();
+        var (boyId, girlId) = await harness.SeedCoupleAsync();
         var options = new CycleAnalysisOptions();
         var service = new CycleService(
             harness.Db,
@@ -205,6 +211,9 @@ public sealed class CycleInsightTests {
             options,
             new CycleWriteCoordinator(),
             TestDoubles.Notifications());
+        var scope = (await service.GetConsentAsync(boyId)).Scope;
+        Assert.True((await service.SetConsentAsync(boyId, scope, true)).IsSuccess);
+        Assert.True((await service.SetConsentAsync(girlId, scope, true)).IsSuccess);
 
         var today = TestDoubles.Clock().Today;
         var first = today.AddDays(-28 * 15);
@@ -235,7 +244,7 @@ public sealed class CycleInsightTests {
     [Fact]
     public async Task 已生成的小结在事实变化后自动失效() {
         await using var harness = SqliteHarness.Create();
-        var (boyId, _) = await harness.SeedCoupleAsync();
+        var (boyId, girlId) = await harness.SeedCoupleAsync();
         var options = new CycleAnalysisOptions();
         var insight = new CycleInsightStub("模型写的那一段");
         var service = new CycleService(
@@ -247,6 +256,9 @@ public sealed class CycleInsightTests {
             options,
             new CycleWriteCoordinator(),
             TestDoubles.Notifications());
+        var scope = (await service.GetConsentAsync(boyId)).Scope;
+        Assert.True((await service.SetConsentAsync(boyId, scope, true)).IsSuccess);
+        Assert.True((await service.SetConsentAsync(girlId, scope, true)).IsSuccess);
 
         var today = TestDoubles.Clock().Today;
         var start = today.AddDays(-10);
@@ -280,7 +292,7 @@ public sealed class CycleInsightTests {
     [Fact]
     public async Task 进行中的记录不生成模型小结() {
         await using var harness = SqliteHarness.Create();
-        var (boyId, _) = await harness.SeedCoupleAsync();
+        var (boyId, girlId) = await harness.SeedCoupleAsync();
         var options = new CycleAnalysisOptions();
         var service = new CycleService(
             harness.Db,
@@ -291,6 +303,9 @@ public sealed class CycleInsightTests {
             options,
             new CycleWriteCoordinator(),
             TestDoubles.Notifications());
+        var scope = (await service.GetConsentAsync(boyId)).Scope;
+        Assert.True((await service.SetConsentAsync(boyId, scope, true)).IsSuccess);
+        Assert.True((await service.SetConsentAsync(girlId, scope, true)).IsSuccess);
 
         _ = await service.StartAsync(boyId, Guid.NewGuid().ToString(), false);
 
@@ -299,7 +314,7 @@ public sealed class CycleInsightTests {
     }
 
     [Fact]
-    public async Task 后台试写取最新一次记录且不写入站点() {
+    public async Task 后台试写在已有记录时也只使用虚构示例且不落库() {
         await using var harness = SqliteHarness.Create();
         var (boyId, _) = await harness.SeedCoupleAsync();
         var options = new CycleAnalysisOptions();
@@ -318,27 +333,13 @@ public sealed class CycleInsightTests {
         _ = await service.CreateAsync(boyId, Submission(first, first.AddDays(4)));
         _ = await service.CreateAsync(boyId, Submission(first.AddDays(28), first.AddDays(32)));
 
-        // 试写复用页面与补写的同一份投影，因此看到的事实与正式生成时一致。
-        var narrative = await service.LatestNarrativeAsync(boyId);
-        Assert.NotNull(narrative);
-        Assert.Equal(2, narrative.Ordinal);
-        Assert.Equal(first.AddDays(28), narrative.StartDate);
-        Assert.Equal([1], narrative.History.Select(item => item.Ordinal));
-
-        var probe = await Insight(out var client, configured: true, ResponsesResult.Success("试写的一段")).ProbeAsync(narrative);
+        var probe = await Insight(out var client, configured: true, ResponsesResult.Success("试写的一段")).ProbeAsync();
         Assert.True(probe.Ok);
         Assert.Equal("试写的一段", probe.Text);
-        Assert.Contains("最新一次花信记录", probe.Message, StringComparison.Ordinal);
-        Assert.Contains("分析目标：第 2 个周期", Assert.Single(client.Requests).Text, StringComparison.Ordinal);
-
-        // 试写不落库，正式小结仍由后台任务补写。
+        Assert.Contains("虚构记录", probe.Message, StringComparison.Ordinal);
+        Assert.Contains("分析目标：第 3 个周期", Assert.Single(client.Requests).Text, StringComparison.Ordinal);
+        Assert.Contains("本次较少使用暖宝宝", Assert.Single(client.Requests).Text, StringComparison.Ordinal);
         Assert.Equal(0, await harness.Db.CycleRecords.CountAsync(item => item.Summary != string.Empty));
-
-        // 不属于这段关系的用户拿不到记录，试写回退到内置示例。
-        Assert.Null(await service.LatestNarrativeAsync(9999));
-        var sample = await Insight(out _, configured: true, ResponsesResult.Success("示例小结")).ProbeAsync();
-        Assert.Equal("示例小结", sample.Text);
-        Assert.Contains("示例小结", sample.Message, StringComparison.Ordinal);
     }
 
     #region 私有方法

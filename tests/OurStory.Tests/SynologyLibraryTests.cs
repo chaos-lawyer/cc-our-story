@@ -123,7 +123,8 @@ public sealed class SynologyLibraryTests : IDisposable {
         Assert.False(after.IsTrip);
         Assert.Equal("/uploads/personal.png", after.CoverUrl);
         Assert.False(new SynologyOptions("").Enabled);
-        Assert.True(await service.UpdateAsync(after.Id, Entry(b, "/uploads/ordinary.png")));
+        Assert.False(await service.UpdateAsync(after.Id, Entry(b, "/uploads/ordinary.png")));
+        Assert.True(await service.UpdateAsync(after.Id, Entry(after.AuthorId, "/uploads/ordinary.png")));
         Assert.Empty(await db.SynologyBindings.ToListAsync());
         Assert.Empty(await db.SynologyReferences.ToListAsync());
     }
@@ -248,8 +249,11 @@ public sealed class SynologyLibraryTests : IDisposable {
         db.ChangeTracker.Clear();
         Assert.False(await Moments(db).DeleteAsync(moment.Id, a));
         Assert.True(await Moments(db).DeleteAsync(moment.Id, b));
-        Assert.Empty(await db.SynologyReferences.ToListAsync());
+        Assert.Single(await db.SynologyReferences.ToListAsync());
         Assert.Null(await library.ReadAsync(b, Id(url), SynologySize.Thumb, default));
+        Assert.True(await Moments(db).RestoreAsync(moment.Id, b));
+        Assert.NotNull(await library.ReadAsync(b, Id(url), SynologySize.Thumb, default));
+        Assert.Null(await library.ReadAsync(a, Id(url), SynologySize.Thumb, default));
         Assert.Equal("B", (await library.StatusAsync(b, default)).Account);
     }
 
@@ -527,6 +531,57 @@ public sealed class SynologyLibraryTests : IDisposable {
     private static readonly byte[] Gif = Convert.FromHexString("47494638396101000100800000FF00000000FF2C00000000010001000002024401003B");
 
     [Fact]
+    public async Task DiaryDefaultIsBoundToTheOwnerAndRequiresCurrentSessionAndPrivateAlbum() {
+        await using var harness = SqliteHarness.Create();
+        var (a, b) = await harness.SeedCoupleAsync();
+        var library = Library(harness.Db);
+        await library.ConnectAsync(a, "A", "pw", null, default);
+        var scope = (await library.PickerStateAsync(a, default)).Scope;
+        await library.SetDefaultAlbumAsync(a, 17, scope, default);
+        Assert.Empty(_client.Uploads);
+        await Assert.ThrowsAsync<SynologyException>(() => library.SetDefaultAlbumAsync(a, 0, scope, default));
+        await Assert.ThrowsAsync<SynologyException>(() => library.SetDefaultAlbumAsync(a, 99, scope, default));
+        await Assert.ThrowsAsync<SynologyException>(() => library.SetDefaultAlbumAsync(a, null, null, default));
+        await library.ConnectAsync(b, "B", "pw", null, default);
+        await Assert.ThrowsAsync<SynologyException>(() => library.SetDefaultAlbumAsync(b, 17, scope, default));
+        Assert.Null((await library.UploadAlbumsAsync(b, 0, default, diary: true)).DefaultAlbumId);
+        Assert.Null((await library.UploadAlbumsAsync(a, 0, default)).DefaultAlbumId); // 头像不沿用日记选择。
+
+        await using var other = harness.CreateContext();
+        var restarted = Library(other);
+        await restarted.ConnectAsync(a, "A", "pw", null, default);
+        await Assert.ThrowsAsync<SynologyException>(() => restarted.SetDefaultAlbumAsync(a, null, scope, default));
+        var page = await restarted.UploadAlbumsAsync(a, 0, default, diary: true);
+        Assert.Equal(17, page.DefaultAlbumId);
+        Assert.Equal(17, Assert.Single(page.Items).Id);
+        _ = await restarted.UploadAsync(a, Gif, null, default, page.Scope);
+        Assert.Null(Assert.Single(_client.Uploads).AlbumId); // 本批明确选择仅存图库。
+        await restarted.SetDefaultAlbumAsync(a, null, page.Scope, default);
+        Assert.Null((await restarted.UploadAlbumsAsync(a, 0, default, diary: true)).DefaultAlbumId);
+    }
+
+    [Fact]
+    public async Task DiaryCanPreselectALaterAlbumButMustNotSubstituteWhenItBecomesUnavailable() {
+        await using var harness = SqliteHarness.Create();
+        var (a, _) = await harness.SeedCoupleAsync();
+        var library = Library(harness.Db);
+        await library.ConnectAsync(a, "A", "pw", null, default);
+        var scope = (await library.PickerStateAsync(a, default)).Scope;
+        await library.SetDefaultAlbumAsync(a, 28, scope, default);
+        var page = await library.UploadAlbumsAsync(a, 0, default, diary: true);
+        Assert.Equal(28, page.DefaultAlbumId);
+        Assert.Equal([28L, 17L], page.Items.Select(x => x.Id));
+        _client.AlbumAvailable = false;
+        page = await library.UploadAlbumsAsync(a, 0, default, diary: true);
+        Assert.Equal(28, page.DefaultAlbumId);
+        Assert.Equal(17, Assert.Single(page.Items).Id);
+        await Assert.ThrowsAsync<SynologyException>(() => library.SetDefaultAlbumAsync(a, 28, scope, default));
+        await library.SetDefaultAlbumAsync(a, null, scope, default);
+        Assert.Null((await library.UploadAlbumsAsync(a, 0, default, diary: true)).DefaultAlbumId);
+        Assert.Empty(_client.Uploads);
+    }
+
+    [Fact]
     public async Task OriginalGoesToTheBoundAccountAndOnlyItCanCropOrSelectTheResult() {
         await using var harness = SqliteHarness.Create();
         var (a, b) = await harness.SeedCoupleAsync();
@@ -599,6 +654,9 @@ public sealed class SynologyLibraryTests : IDisposable {
         public SynologyUploadResult Result { get; set; } = new(new SynologyPhoto(88, "upload.png", "uploaded-key"));
         public Task<SynologyPage<SynologyAlbum>> UploadAlbumsAsync(SynologySession session, int offset, int limit, CancellationToken cancellationToken) =>
             Task.FromResult(new SynologyPage<SynologyAlbum>([new SynologyAlbum(17, session.UserId!)], false));
+        public bool AlbumAvailable { get; set; } = true;
+        public Task<SynologyAlbum?> UploadAlbumAsync(SynologySession session, long albumId, CancellationToken ct) =>
+            Task.FromResult(AlbumAvailable && albumId is 17 or 28 ? new SynologyAlbum(albumId, session.UserId!) : null);
         public bool UploadExists { get; set; } = true;
         public Task<bool> UploadedItemExistsAsync(SynologySession session, SynologyPhoto photo, CancellationToken ct) =>
             Task.FromResult(UploadExists);

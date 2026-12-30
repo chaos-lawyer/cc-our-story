@@ -1,0 +1,162 @@
+@page "/collections/{id:int}/{mode?}"
+@model OurStory.Web.Pages.Collections.DetailModel
+@using OurStory.Web.Synology
+@inject MediaUrls Media
+@inject SynologyOptions Synology
+@{
+    ViewData["ActiveNav"] = "collections";
+    ViewData["Bundle"] = "collections";
+    var album = Model.Album;
+    var volume = Model.Volume;
+    var book = Model.Book;
+    var path = Model.PathFor;
+    ViewData["Title"] = album.Title + (book ? " · 纪念册" : " · 故事集");
+    var chapters = volume.Items.GroupBy(i => i.Date).ToArray();
+}
+<main id="main" class="sc-page @(book ? "sc-book" : "")">
+    <h1 class="sc-hidden">@ViewData["Title"]</h1>
+    <div class="sc-top sc-screen">
+        <a class="sc-link" href="@(book ? path : "/collections")">@Icon("arrow-left")@(book ? "返回故事集" : "全部故事集")</a>
+        @if (book) {
+            <button class="sc-primary" data-print-volume hidden>打印或另存为 PDF</button>
+        } else {
+            <a class="sc-link" href="@path/book">@Icon("book-heart")翻阅纪念册</a>
+        }
+    </div>
+    @if (TempData["CollectionNotice"] is string notice) {
+        <p role="status" class="sc-confirm sc-screen">@notice</p>
+    }
+    <header class="sc-opening">
+        <partial name="_CollectionCover" model="album" />
+        @if (!string.IsNullOrWhiteSpace(album.Description)) {
+            <p>@album.Description</p>
+        }
+        @if (volume.Items.Count > 0) {
+            <div class="sc-counts">
+                @foreach (var group in volume.Items.GroupBy(i => i.Label)) {
+                    <span>@group.Key <b>@group.Count()</b></span>
+                }
+                @if (volume.Places.Count != 0) { <a href="#places">足迹 <b>@volume.Places.Count</b></a> }
+            </div>
+        }
+    </header>
+    @if (!book) {
+        @if (album.SharedPlanId is int project) {
+            <a class="sc-link" href="@PlanBook.Link(project)" data-trip-plan>@Icon("map-pin")回到旅行计划</a>
+        }
+        <nav class="sc-actions sc-sources" id="story-actions" aria-label="整理故事集">
+            <a href="/collections/pick/@album.Id?kind=diary">@Icon("plus")选日记</a>
+            <a href="/collections/pick/@album.Id?kind=photo">@Icon("image")选照片</a>
+            @if (Synology.Enabled && User.IsOwner() && User.UserId().HasValue && SynologyEndpoints.IsSecure(Request)) {
+                <a href="@path/videos?pick=true">
+                    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+                        <rect x="2" y="5" width="14" height="14" rx="3" />
+                        <path d="m16 10 6-4v12l-6-4" />
+                    </svg>选视频
+                </a>
+            }
+            <a href="/collections/pick/@album.Id?kind=check">@Icon("list-checks")清单</a>
+            <a href="/collections/pick/@album.Id?kind=date">@Icon("calendar-heart")纪念日</a>
+        </nav>
+        @if (chapters.Length == 0) {
+            <div class="sc-empty">挑选一篇日记或一张照片，写下第一页。<br>加入日记时，作者已授权的足迹会一起显示。</div>
+        }
+    } else {
+        <p class="sc-hint sc-screen" role="status" data-print-status>打印包含所选日记的正文、精选照片、清单和纪念日。视频和地图仅在线查看，请妥善保管导出的文件。</p>
+        @if (chapters.Length == 0) {
+            <p class="sc-empty">还没有可印制的回忆。<a class="sc-link" href="@path">返回挑选</a></p>
+        } else {
+            <nav class="sc-chapters sc-screen" aria-label="按日期翻阅">
+                @for (var i = 0; i < chapters.Length; i++) {
+                    <a href="#chapter-@i">@(chapters[i].Key?.ToString("yyyy.MM.dd") ?? "未定日期")</a>
+                }
+            </nav>
+        }
+    }
+    @for (var n = 0; n < chapters.Length; n++) {
+        var chapter = chapters[n];
+        <section class="sc-chapter" id="chapter-@n">
+            <h2>@(chapter.Key?.ToString("yyyy 年 M 月 d 日") ?? "记不清日期的小事")</h2>
+            <div class="sc-cards">
+                @foreach (var piece in chapter.OrderBy(i => i.Kind == "photo" ? 0 : 1)) {
+                    var picture = piece.Picture;
+                    var photo = piece.Kind == "photo";
+                    <article class="sc-piece sc-@piece.Kind">
+                        @if (picture != null && (piece.Kind != "diary" || !book && !chapter.Any(i => i.Kind == "photo" && i.Picture == picture))) {
+                            var preview = piece.Kind == "check" ? picture : Media.Preview(picture);
+                            @if (book) {
+                                <img class="sc-print-photo" src="@preview" alt="@piece.Title" loading="eager">
+                            } else {
+                                <button class="sc-zoom" type="button" data-lightbox="collection" data-preview="@preview"
+                                    data-full="@MediaUrls.Original(picture)" data-caption="@piece.Title" aria-label="放大照片 · @piece.Title">
+                                    @if (piece.Kind == "check") {
+                                        <img src="@picture" loading="lazy" alt="">
+                                    } else {
+                                        <partial name="_MemoryThumb" model="picture" />
+                                    }
+                                </button>
+                            }
+                        }
+                        <div class="sc-copy">
+                            <small>@piece.Label @(piece.Diary == null ? "" : " · " + Model.Site.RoleName(piece.Diary.Author))</small>
+                            <h3><a href="@piece.Url">@piece.Title</a></h3>
+                            @if (!string.IsNullOrWhiteSpace(piece.Note)) { <p>@piece.Note</p> }
+                            @if (photo && volume.Captions.TryGetValue(picture!, out var captions)) {
+                                @foreach (var note in captions) {
+                                    <p><b>@Model.Site.RoleName(note.Author)</b> @note.Text</p>
+                                }
+                            }
+                            @if (book && piece.Kind == "diary" && volume.Readings.TryGetValue(piece.Source, out var text)) {
+                                <p class="sc-reading">@text.Body</p>
+                            }
+                            @if (!book) {
+                                <form method="post" class="sc-remove">
+                                    <input type="hidden" name="version" value="@album.Version">
+                                    <input type="hidden" name="entry" value="@piece.SelectionId">
+                                    <button name="action" value="remove" aria-label="从故事集移出@piece.Title">移出</button>
+                                </form>
+                            }
+                        </div>
+                    </article>
+                }
+            </div>
+            @if (book && chapters.Length > 1) {
+                <nav class="sc-top sc-screen">
+                    @if (n > 0) { <a class="sc-link" href="#chapter-@(n - 1)">上一页</a> }
+                    <small>@(n + 1) / @chapters.Length</small>
+                    @if (n + 1 < chapters.Length) { <a class="sc-link" href="#chapter-@(n + 1)">下一页</a> }
+                </nav>
+            }
+        </section>
+    }
+    @if (volume.Places.Count > 0 || album.IsTrip && !book) {
+        <section id="places" class="sc-screen">
+            <div class="sc-top">
+                <h2>一起走过的路</h2>
+                <a href="/memories/map/manage" class="sc-link">管理我的照片位置</a>
+            </div>
+            <partial name="_MemoryMap" model="volume.Places" />
+        </section>
+    }
+    @if (!book) {
+        <partial name="_StoryVideos" model="album.Id" />
+        <details class="sc-editor" open="@(!ViewData.ModelState.IsValid)">
+            <summary>@Icon("pen-line")编辑故事集</summary>
+            <form method="post">
+                <input type="hidden" name="version" value="@album.Version">
+                <partial name="_CollectionFields" for="Info" />
+                <button class="sc-primary" name="action" value="update">保存修改</button>
+            </form>
+            @if (Model.Creator) {
+                <details class="sc-delete">
+                    <summary>删除故事集</summary>
+                    <form method="post">
+                        <input type="hidden" name="version" value="@album.Version">
+                        <label class="sc-tick"><input name="confirm" type="checkbox" value="true" required>确认从两人的书架删除本集及视频引用。原始记录和群晖原件保留。</label>
+                        <button name="action" value="delete" class="sc-primary">永久删除故事集</button>
+                    </form>
+                </details>
+            }
+        </details>
+    }
+</main>

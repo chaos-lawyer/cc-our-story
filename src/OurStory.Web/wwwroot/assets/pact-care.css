@@ -1,0 +1,9 @@
+.care-page .care-agreed {
+    background: linear-gradient(130deg, var(--surface), var(--pink-softer));
+    gap: 6px;
+}
+.care-page .care-ticket { background: var(--surface-soft); border: 1px dashed var(--pink) }
+.care-page small .icon { color: var(--pink-dark); margin-right: 4px }
+.care-page .nest-row a { display: inline-flex; align-items: center }
+.care-page form[data-pact-reply] { border-top: 1px solid var(--line); padding-top: 15px }
+.care-page .nest-words { font-size: 17px; line-height: 1.85 }

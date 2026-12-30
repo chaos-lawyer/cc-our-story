@@ -36,7 +36,7 @@ internal class SettingsService(OurStoryDbContext db, IMemoryCache cache) : ISett
             // 昵称和头像由各自的账号页单独更新，保存旧的站点设置时也不能覆盖。
             [SettingKeys.BoySentence] = settings.BoySentence,
             [SettingKeys.GirlSentence] = settings.GirlSentence,
-            [SettingKeys.LoveStartedAt] = settings.LoveStartedAt.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture),
+            [SettingKeys.LoveStartedAt] = settings.LoveStartedAt == default ? "" : settings.LoveStartedAt.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture),
             [SettingKeys.HomeGirlOnLeft] = settings.HomeGirlOnLeft ? "1" : "0",
             [SettingKeys.HomeSentence] = settings.HomeSentence,
             [SettingKeys.DailyNote] = settings.DailyNote,
@@ -120,6 +120,7 @@ internal class SettingsService(OurStoryDbContext db, IMemoryCache cache) : ISett
             settings.LoveStartedAt = DateTime.SpecifyKind(parsedStart, DateTimeKind.Unspecified);
         }
 
+        if (startedAt == "") settings.LoveStartedAt = default;
         settings.LoveLetters = ParseLoveLetters(raw);
         settings.MomentsPageSize = Math.Clamp(Number(raw, SettingKeys.MomentsPageSize, settings.MomentsPageSize), 1, 100);
         settings.HeartbeatDailyLimit = Math.Clamp(Number(raw, SettingKeys.HeartbeatDailyLimit, settings.HeartbeatDailyLimit), 1, 9999);

@@ -60,8 +60,14 @@ public sealed class SynologyApiModel(SynologyLibrary library, SynologyOptions op
         return new JsonResult(await library.PhotosAsync(userId, albumId, offset, ct, day));
     });
 
-    public Task<IActionResult> OnGetUploadAlbumsAsync(int offset, CancellationToken ct) => RunAsync(async userId =>
-        new JsonResult(await library.UploadAlbumsAsync(userId, offset, ct)));
+    public Task<IActionResult> OnGetUploadAlbumsAsync(int offset, bool diary, CancellationToken ct) => RunAsync(async userId =>
+        new JsonResult(await library.UploadAlbumsAsync(userId, offset, ct, diary)));
+
+    public Task<IActionResult> OnPostDefaultAlbumAsync([FromForm] long? albumId, [FromForm] string? scope, CancellationToken ct) =>
+        RunAsync(async userId => {
+            await library.SetDefaultAlbumAsync(userId, albumId, scope, ct);
+            return new JsonResult(new { defaultAlbumId = albumId });
+        });
 
     public Task<IActionResult> OnPostUploadAsync([FromForm] IFormFile? file, [FromForm] long? albumId, [FromForm] string? scope, CancellationToken ct) =>
         RunAsync(async userId => {

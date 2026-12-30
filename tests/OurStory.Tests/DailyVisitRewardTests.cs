@@ -46,6 +46,19 @@ public class DailyVisitRewardTests {
     }
 
     [Fact]
+    public async Task 导航自动同步不签到也不影响真正来访() {
+        await using var harness = SqliteHarness.Create();
+        var (boyId, _) = await harness.SeedCoupleAsync();
+        var (pipeline, services) = Build(harness);
+        var refresh = Request(services, Owner(boyId));
+        refresh.Request.Path = "/api/navigation";
+        await pipeline(refresh);
+        Assert.Empty(await harness.Db.HeartPointEntries.ToListAsync());
+        await pipeline(Request(services, Owner(boyId)));
+        Assert.Single(await harness.Db.HeartPointEntries.ToListAsync());
+    }
+
+    [Fact]
     public async Task 提交表单不签到() {
         await using var harness = SqliteHarness.Create();
         var (boyId, _) = await harness.SeedCoupleAsync();

@@ -36,12 +36,56 @@
       const value = url.searchParams.get(key);
       if (value && (key === 'author' ? /^(boy|girl)$/ : /^[1-9]\d{0,5}$/).test(value)) clean.searchParams.set(key, value);
     }
+    const query = url.searchParams.get('q');
+    if (query && query.length <= 100 && path === '/moments') clean.searchParams.set('q', query);
+    if (path === '/moments') {
+      for (const key of ['date', 'focus']) {
+        const value = url.searchParams.get(key);
+        if (/^\d{4}-\d{2}-\d{2}$/.test(value)) clean.searchParams.set(key, value);
+      }
+      if (url.searchParams.get('view') === 'month') clean.searchParams.set('view', 'month');
+      const tag = url.searchParams.get('tag');
+      if (tag && tag.length <= 256) clean.searchParams.set('tag', tag);
+    }
+    if (path.startsWith('/moments/')) document.querySelector('[data-write-finished] a.btn-ghost').textContent = '返回原日记';
     const relative = clean.pathname + clean.search;
     $('[data-write-return]').href = relative;
     document.querySelector('[data-write-finished] a.btn-ghost').href = relative;
     history.replaceState({ ...history.state, editorSource: relative }, '');
   }
   restoreOrigin();
+
+  // 两种写法共用一个表单、选图队列和副本。展开完整日记不会重置任何字段。
+  const title = input('Title');
+  const isQuick = () => form.dataset.quick === '1';
+  const quickPhoto = () => isQuick() && /^\/private\/photos\/[\da-f]{32}$/i.test(cover.value.trim());
+  function defaultTitle() {
+    const [year, month, day] = input('MomentDate').value.split('-');
+    return year + '年' + Number(month) + '月' + Number(day) + '日 · 随手记';
+  }
+  function bodyRequired() {
+    editor.required = !quickPhoto();
+  }
+  function mode(quick) {
+    if (form.writer.busy() || isQuick() === quick) return;
+    form.dataset.quick = quick ? '1' : '0';
+    input('Quick').value = String(quick);
+    form.querySelectorAll('[data-mode]').forEach(button =>
+      button.setAttribute('aria-pressed', String((button.dataset.mode === 'quick') === quick)));
+    $('[data-title-field]').hidden = quick && !title.value.trim();
+    title.required = !quick;
+    editor.placeholder = quick ? '写一句话，或留下一张照片……' : '写下这一刻发生的故事……';
+    bodyRequired();
+    const url = new URL(location.href);
+    if (quick) url.searchParams.set('quick', 'true');
+    else url.searchParams.delete('quick');
+    history.replaceState(history.state, '', url);
+    if (form.writer.guarded() || Number(form.elements.namedItem('DraftRevision').value))
+      input('Quick').dispatchEvent(new Event('input', { bubbles: true }));
+  }
+  form.querySelectorAll('[data-mode]').forEach(b => b.addEventListener('click', () => mode(b.dataset.mode === 'quick')));
+  cover.addEventListener('input', bodyRequired);
+  bodyRequired();
 
   function audience() {
     const isPrivate = scope.value.toLowerCase() === 'true';
@@ -90,7 +134,18 @@
     $('[data-cover-label]').textContent = explicit ? (imageUrl(explicit) ? '自选封面' : '自选封面链接') : '封面随正文首图';
     thumbnail($('[data-cover-image]'), url);
     if (dialog.open) thumbnail($('[data-review-cover]'), url);
-    $('[data-review-date]').textContent = input('MomentDate').value + (estimate ? ' · 正文预估 ' : ' · 正文 ') + list.length + ' 张图片';
+    const imageInfo = quickPhoto() && !editor.value.trim() ? ' · 封面照片会放入正文' :
+      (estimate ? ' · 正文预估 ' : ' · 正文 ') + list.length + ' 张图片';
+    $('[data-review-date]').textContent = input('MomentDate').value + imageInfo;
+    const photos = new Set([explicit, ...list]
+      .map(value => value.match(/^\/private\/photos\/([a-f0-9]{32})(?:\/(?:cover|preview))?$/i)?.[1])
+      .filter(Boolean));
+    const shared = $('[data-shared-photos]');
+    // 更新期间，已经打开的编辑页可能尚无照片数量提示。
+    if (shared) {
+      shared.hidden = !photos.size;
+      shared.textContent = (estimate ? '预计有 ' : '这 ') + photos.size + ' 张群晖照片会随日记给对方看。';
+    }
     $('[data-external]').hidden = ![explicit, ...list].some(v => v && !v.startsWith('/private/photos/')) &&
       !/(?:https?:\/\/|\/uploads\/)/i.test(editor.value);
   }
@@ -131,7 +186,7 @@
     const busy = form.dataset.photoBusy === '1';
     $('[data-pending]').hidden = !count && !busy;
     $('[data-pending-info]').textContent = busy ? '照片仍在处理，请等本次操作完成。' :
-      '还有 ' + count + ' 项选图或上传未添加到日记。它们不会保存在私人副本里。';
+      '还有 ' + count + ' 项选图或上传未添加到日记。未插入的照片不会发布，已上传的原图留在群晖个人空间。';
     exclude.disabled = busy;
     confirm.disabled = busy || (count > 0 && !exclude.checked) || form.writer.stopped();
     return count > 0 || busy;
@@ -156,7 +211,18 @@
     confirm.classList.toggle('btn-danger', intent === 'withdraw');
     const heading = $('#write-review-title');
     heading.textContent = intent === 'withdraw' ? '确认撤回' : intent === 'draft' ? '保存草稿' : '核对发布内容';
-    $('[data-review-title]').textContent = input('Title').value;
+    $('[data-review-title]').textContent = title.value.trim() || defaultTitle();
+    const scene = $('[data-review-scene]');
+    const tags = input('Tags').value.split(/[\s,，、#＃;；]+/).filter(Boolean);
+    const seen = new Set();
+    const labels = tags.filter(tag => {
+      const key = tag.toLowerCase();
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    }).map(tag => '#' + tag);
+    scene.textContent = [input('Weather').value, ...labels].filter(Boolean).join(' · ');
+    scene.hidden = !scene.textContent;
     $('[data-visibility]').hidden = intent === 'withdraw' || intent === 'draft';
     $('[data-withdraw-note]').hidden = intent !== 'withdraw';
     $('[data-draft-note]').hidden = intent !== 'draft';
@@ -232,7 +298,8 @@
     document.querySelector('[data-write-finished]').hidden = false;
     const heading = document.querySelector('[data-receipt]');
     heading.textContent = result.message;
-    document.querySelector('[data-saved-title]').textContent = input('MomentDate').value + ' · ' + input('Title').value;
+    document.querySelector('[data-saved-title]').textContent = isQuick() && !title.value.trim()
+      ? result.title || defaultTitle() : input('MomentDate').value + ' · ' + (result.title || title.value);
     const link = document.querySelector('[data-view-saved]');
     link.href = result.published ? result.view : result.path;
     link.textContent = result.published ? '查看日记' : '我的草稿';

@@ -16,7 +16,25 @@ namespace OurStory.Web.Pages.Affinity;
 /// 获取心有灵犀页面模型
 /// </summary>
 [Authorize]
+[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public class IndexModel(IAffinityService affinity, ISettingsService settings) : PageModel {
+    [BindProperty(SupportsGet = true)]
+    public int? Talk { get; set; }
+
+    public HashSet<int> PactSources { get; private set; } = [];
+
+    public async Task<IActionResult> OnGetRevealedAsync(int id, CancellationToken cancellationToken) {
+        if (User.UserId() is not { } userId || User.Role() is not (UserRole.Boy or UserRole.Girl)) return Forbid();
+        return new JsonResult(new { revealed = await affinity.IsRevealedAsync(id, userId, cancellationToken) });
+    }
+
+    public async Task<IActionResult> OnPostDeferAsync(int id, CancellationToken cancellationToken) {
+        if (User.UserId() is null || User.Role() is not (UserRole.Boy or UserRole.Girl)) return Forbid();
+        TempData["AffinityFlash"] = await affinity.DeferAsync(id, User.Role(), cancellationToken)
+            ? "这题先收好，以后再聊。" : "题目有新进展，先看看吧。";
+        return RedirectToPage(new { talk = 0 });
+    }
+
     private const int PageSize = PageNumbers.AffinityHistoryPageSize;
 
     /// <summary>
@@ -55,7 +73,7 @@ public class IndexModel(IAffinityService affinity, ISettingsService settings) : 
     /// <summary>
     /// 获取心有灵犀页面数据
     /// </summary>
-    public async Task<IActionResult> OnGetAsync(CancellationToken cancellationToken) {
+    public async Task<IActionResult> OnGetAsync([FromServices] PactAffinity pacts, CancellationToken cancellationToken) {
         if (User.UserId() is not { } userId || User.Role() is not (UserRole.Boy or UserRole.Girl)) {
             return Forbid();
         }
@@ -63,6 +81,9 @@ public class IndexModel(IAffinityService affinity, ISettingsService settings) : 
         Flash = TempData["AffinityFlash"] as string;
         Error = TempData["AffinityError"] as string;
         await LoadAsync(userId, cancellationToken);
+        var ids = Dashboard.History.Items.Select(i => i.DailyQuestionId).ToHashSet();
+        if (Dashboard.Today is { IsRevealed: true } today) ids.Add(today.DailyQuestionId);
+        if (ids.Count != 0) PactSources = await pacts.EligibleAsync(userId, [.. ids], cancellationToken);
         return Page();
     }
 
@@ -95,7 +116,7 @@ public class IndexModel(IAffinityService affinity, ISettingsService settings) : 
                 TempData["AffinityFlash"] = "答案已经提交啦，等两个人都完成后一起揭晓。";
                 break;
             case AffinitySubmitResult.AlreadyAnswered:
-                TempData["AffinityError"] = "今天已经回答过啦，每个人每天只能提交一次。";
+                TempData["AffinityError"] = "这道题的答案已经收好啦。";
                 break;
             case AffinitySubmitResult.InvalidAnswer:
                 TempData["AffinityError"] = "请按题型要求填写答案后再提交。";
@@ -107,14 +128,15 @@ public class IndexModel(IAffinityService affinity, ISettingsService settings) : 
                 return Forbid();
         }
 
-        return RedirectToPage();
+        return RedirectToPage(new { talk = Talk });
     }
 
     private async Task LoadAsync(int userId, CancellationToken cancellationToken) {
         Site = await settings.GetAsync(cancellationToken);
-        Dashboard = await affinity.GetDashboardAsync(
+        Dashboard = await affinity.GetConversationAsync(
             userId,
             User.Role(),
+            Talk,
             Request.PageNumber(),
             PageSize,
             cancellationToken);

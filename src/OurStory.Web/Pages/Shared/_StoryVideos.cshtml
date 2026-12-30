@@ -1,0 +1,51 @@
+@model int
+@using OurStory.Web.Synology
+@inject SynologyLibrary Library
+@inject SynologyOptions Options
+@inject AssetVersionProvider Assets
+@inject OurStory.Core.Time.SiteClock Clock
+@if (Options.Enabled && User.IsOwner() && User.UserId() is { } me) {
+    var manage = ViewData["StoryVideoPage"] is true;
+    var secure = SynologyEndpoints.IsSecure(Context.Request);
+    var videos = await Library.StoryVideosAsync(me, Model, Context.RequestAborted);
+    <link rel="stylesheet" href="@Assets.Url("assets/story-videos.css")" />
+    <script src="@Assets.Url("assets/story-videos.js")" defer></script>
+    <section class="story-clips" id="videos">
+        <div class="clip-head">
+            <h2>短视频 @(videos.Count == 0 ? "" : $"· {videos.Count}")</h2>
+            @if (!manage && secure) {
+                <a href="/collections/@Model/videos@(videos.Count == 0 ? "?pick=true" : "")">@(videos.Count == 0 ? "从群晖选片" : "选片与管理") →</a>
+            }
+        </div>
+        @if (!secure) { <p>请通过 HTTPS 查看或添加短视频。</p> }
+        else if (videos.Count == 0) { <p>选一段视频，把当时的声音也留下来。</p> }
+        else {
+            <div class="clip-grid">
+                @foreach (var clip in manage ? videos : videos.Take(2)) {
+                    var path = $"/private/videos/{clip.Id:N}";
+                    <article>
+                        @if (clip.Available) {
+                            <video src="@path" poster="@(path + "/poster")" preload="none" controls playsinline
+                                   aria-label="@(clip.Mine ? "我" : "对方")分享的视频"></video>
+                            <p role="status" hidden>无法播放。请检查原片、群晖登录状态或设备支持的格式。</p>
+                        } else {
+                            <p>群晖访问已暂停或服务器已变更。</p>
+                        }
+                        <small>@(clip.Mine ? "我" : "对方")分享于 @Clock.ToLocal(clip.CreatedAt).ToString("yyyy.MM.dd")</small>
+                        @if (manage && clip.Mine) {
+                            <details>
+                                <summary>移出故事集</summary>
+                                <form method="post" asp-page="/Collections/Videos" asp-page-handler="Remove" asp-route-id="@Model">
+                                    <input type="hidden" name="video" value="@clip.Id" />
+                                    <small>移出后，原链接将失效。群晖原片会保留。</small>
+                                    <button type="submit">确认移出</button>
+                                </form>
+                            </details>
+                        }
+                    </article>
+                }
+            </div>
+            @if (!manage && videos.Count > 2) { <a href="/collections/@Model/videos#videos">看全部 @videos.Count 段视频 →</a> }
+        }
+    </section>
+}

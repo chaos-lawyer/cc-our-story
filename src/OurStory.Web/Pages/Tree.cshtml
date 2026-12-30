@@ -1,0 +1,167 @@
+@page "/tree"
+@model OurStory.Web.Pages.TreeModel
+@{
+    ViewData["Title"] = "爱情树";
+    ViewData["Bundle"] = "tree";
+    ViewData["ActiveNav"] = "tree";
+    var garden = Model.Garden;
+    var month = Model.Month ?? Model.Today;
+    var stage = Model.Rings switch { 0 => "初遇", 1 => "新枝", 2 => "舒展", 3 => "繁茂", _ => "长青" };
+    var flowers = new[] { (144, 115), (275, 177), (218, 53), (86, 170) };
+    var fruits = new[] { (269, 104), (146, 197), (202, 142), (331, 150) };
+    var leaves = new[] { (81, 129), (249, 71), (174, 162), (309, 129), (109, 195), (188, 86), (224, 186),
+        (298, 72), (102, 98), (160, 67), (303, 209), (62, 187), (220, 105), (258, 211) };
+    var calendar = OurStory.Web.Pages.Memories.IndexModel.CalendarUrl(month);
+}
+<main id="main" class="garden" data-rings="@Model.Rings">
+    <nav class="garden-head" aria-label="爱情树导航">
+        <a href="/">@Icon("arrow-left") 回家</a>
+        <a href="@calendar">@Icon("calendar-days") 双人日历</a>
+    </nav>
+    <section class="garden-scene" aria-label="爱情树">
+        <div class="garden-land">
+            <svg viewBox="0 0 420 316" role="group" aria-label="点花读日记，点果实重温完成的清单" xmlns="http://www.w3.org/2000/svg">
+                <defs>
+                    <linearGradient id="grove-crown" x2="0" y2="1">
+                        <stop stop-color="#b9cf85"/><stop offset="1" stop-color="#609f81"/>
+                    </linearGradient>
+                    <linearGradient id="grove-bark" x2="0.9" y2=".4">
+                        <stop stop-color="#82523e"/><stop offset="1" stop-color="#b67b50"/>
+                    </linearGradient>
+                    <linearGradient id="grove-peach" x2=".2" y2="1">
+                        <stop stop-color="#ffb788"/><stop offset="1" stop-color="#df5e58"/>
+                    </linearGradient>
+                    <g id="grove-leaf">
+                        <path d="M0 0Q-21 1-15-16Q0-13 0 0M0 0Q3-20 17-15Q18 0 0 0" fill="currentColor"/>
+                        <path d="M-10-9L0 0 10-10" stroke="#557446" stroke-width="1.2" fill="none"/>
+                    </g>
+                    <g id="grove-blossom">
+                        <circle r="25" fill="transparent"/>
+                        <path d="M-7-8C-6-26 8-26 9-9C26-13 27 3 12 5C22 19 6 26 0 13C-8 27-21 15-12 5C-28 3-24-14-7-8Z" fill="#fff5e7" stroke="#c5776c" stroke-width="1.3"/>
+                        <circle r="8" fill="#f3ac9f"/><circle r="4" fill="#f9d669"/>
+                        <circle cx="-2" cy="-2" r="1.6" fill="#fff5dc"/>
+                    </g>
+                    <g id="grove-fruit">
+                        <circle r="25" fill="transparent"/>
+                        <path d="M-1-5Q5-13 0-20" stroke="#71482a" stroke-width="3" fill="none"/>
+                        <path d="M2-12Q5-26 19-19Q16-7 2-12" fill="#356d52"/>
+                        <path d="M0-8C-23-21-26 10 0 21C25 11 24-22 0-8Z" fill="url(#grove-peach)" stroke="#b55543" stroke-width="1.2"/>
+                        <path d="M-10 2Q-10-3-6-3" fill="none" stroke="#ffe1be" stroke-linecap="round" stroke-width="4"/>
+                    </g>
+                    <g id="grove-drop">
+                        <path d="M0-8C-3-3-6 1-5 4C-4 10 4 10 5 4Q6 1 0-8" fill="#95deea" stroke="#357e91"/>
+                        <path d="M-2 1v3" stroke="white" stroke-width="2" stroke-linecap="round"/>
+                    </g>
+                </defs>
+                <g aria-hidden="true">
+                    <circle class="garden-sun" cx="354" cy="51" r="32" fill="#f9cc87" opacity=".8"/>
+                    <path class="garden-moon" d="M353 19A32 32 0 1 0 386 54A27 27 0 0 1 353 19Z" fill="#fff3bc"/>
+                    <path d="M3 87Q14 75 30 78Q45 59 57 76Q75 76 86 87M303 69Q312 53 327 62Q346 38 360 60Q388 57 397 69" fill="var(--surface)" opacity=".8"/>
+                    <path d="M0 238Q84 190 226 245Q321 222 420 206V316H0" fill="#9ec3a4" opacity=".32"/>
+                    <path d="M0 246Q132 270 294 235Q358 220 420 243V316H0" fill="#87b49a" opacity=".42"/>
+                    <path d="M0 276Q155 224 420 277V316H0" fill="var(--tree-meadow)"/>
+                    <ellipse cx="218" cy="281" rx="97" ry="10" fill="#558555" opacity=".31"/>
+                    <g class="garden-crown">
+                        <path d="M201 207Q137 240 89 211C26 217 15 144 62 122Q53 68 124 68Q141 26 178 41Q216-5 264 43Q310 33 324 85C392 87 407 155 365 183Q371 228 291 222Q254 238 201 207Z" fill="url(#grove-crown)"/>
+                        <path d="M60 123Q97 129 106 105Q147 112 152 81Q196 101 214 66Q277 87 282 55Q343 83 307 122Q267 156 220 140Q146 169 60 123" fill="#d2df89" opacity=".55"/>
+                        <path d="M84 137Q107 178 156 154Q199 191 251 154Q313 177 373 125Q379 157 352 168Q335 200 319 192Q309 224 237 219L194 207Q71 230 84 137" fill="#4e9372" opacity=".46"/>
+                        @for (var i = 0; i < Math.Min(Model.Rings, 4); i++)
+                        {
+                            <g transform="translate(@(i % 2 == 0 ? 80 + i * 20 : 363 - i * 12) @(i < 2 ? 151 : 95))">
+                                <circle r="36" fill="@(i < 2 ? "#81b478" : "#aec976")"/>
+                                <circle cx="-12" cy="-15" r="13" fill="#c6e088" opacity=".52"/>
+                            </g>
+                        }
+                        <path fill="url(#grove-bark)" d="M173 283Q204 264 196 232Q191 208 133 178Q92 171 74 138Q96 157 128 163Q111 135 122 105Q127 158 162 173L201 192Q204 148 174 120Q150 103 144 78Q177 118 201 122Q213 93 194 60Q219 81 217 125Q250 108 264 71Q254 115 220 143L219 202Q263 184 284 140Q296 104 285 88Q307 110 295 148Q324 145 349 121Q330 157 286 161Q281 178 260 193Q304 192 322 167Q310 198 260 204Q212 222 229 263Q235 278 262 283Q219 277 210 289Q205 278 173 283Z"/>
+                        <path d="M211 216Q211 255 219 271M205 207L167 182M226 221Q241 207 260 200" fill="none" stroke="#d99d68" stroke-width="3" stroke-linecap="round"/>
+                        @for (var i = 0; i < Math.Min(Model.Rings, 4); i++)
+                        {
+                            <ellipse cx="213" cy="250" rx="@(11 + i)" ry="@(13 + 2 * i)" fill="none" stroke="#ffd5ae" stroke-width=".8"/>
+                        }
+                        <path d="M213 259C196 248 207 238 213 245C221 237 228 249 213 259" fill="#ffd5ae"/>
+                        @for (var i = 0; i < Math.Min(garden.Leaves, leaves.Length); i++)
+                        {
+                            <use href="#grove-leaf" transform="translate(@leaves[i].Item1 @leaves[i].Item2) rotate(@(i * 71 % 80 - 40))" color="#eef28b"/>
+                        }
+                    </g>
+                    @for (var i = 0; i < Math.Min(garden.Water, 8); i++)
+                    {
+                        <use href="#grove-drop" transform="translate(@(i % 2 == 0 ? 162 - i * 14 : 249 + i * 15) @(i % 3 == 0 ? 252 : 236))"/>
+                    }
+                    <use href="#grove-leaf" transform="translate(51 276) rotate(-15)" color="#638e64"/>
+                    <use href="#grove-leaf" transform="translate(316 277) scale(.7)" color="#709b64"/>
+                    <use href="#grove-leaf" transform="translate(351 282) rotate(22)" color="#7ca35e"/>
+                    <path d="M32 52q10-2 14 5q3-12 13-13m12-8q9 1 10 7q5-8 12-7" fill="none" stroke="#957052" stroke-width="2.4" stroke-linecap="round"/>
+                </g>
+                @for (var i = 0; i < garden.Blossoms.Count; i++)
+                {
+                    var entry = garden.Blossoms[i];
+                    <a href="@entry.Url" class="garden-flower" aria-label="日记：@entry.Title" transform="translate(@flowers[i].Item1 @flowers[i].Item2)">
+                        <title>@entry.Title</title><use href="#grove-blossom"/>
+                    </a>
+                }
+                @for (var i = 0; i < garden.Harvest.Count; i++)
+                {
+                    var entry = garden.Harvest[i];
+                    <a href="@entry.Url" class="garden-fruit" aria-label="清单：@entry.Title" transform="translate(@fruits[i].Item1 @fruits[i].Item2)">
+                        <title>@entry.Title</title><use href="#grove-fruit"/>
+                    </a>
+                }
+            </svg>
+            @if (garden.Flowers > 0 || garden.Fruits > 0) {
+                <p class="garden-guide">@(garden.Flowers > 0 ? "点花朵读日记" : "")@(garden.Flowers > 0 && garden.Fruits > 0 ? " · " : "")@(garden.Fruits > 0 ? "点果实看清单" : "")</p>
+            }
+        </div>
+        <div class="garden-info">
+            <p class="garden-stage">@stage · @(Model.Rings) 圈年轮</p>
+            <h1>我们的爱情树</h1>
+            @if (Model.LoveDay > 0) {
+                <p>相恋第 @Model.LoveDay 天。每到周年，树上便多一圈年轮。</p>
+            } else {
+                <p><a href="/welcome">设置相恋日</a>，从那天起数年轮。</p>
+            }
+            <form method="post" asp-page-handler="Water" class="garden-water">
+                <button type="submit">@Icon("heart") 浇水，记一次想你</button>
+                @if (Model.Notice != null) { <span role="status">@Model.Notice</span> }
+            </form>
+            <div class="garden-filter">
+                <a href="/tree" aria-current="@(Model.Month == null ? "true" : null)">全部</a>
+                <form method="get" action="/tree">
+                    <input type="month" name="period" aria-label="回看月份" min="0002-01" max="9998-12" required value="@Model.MonthKey">
+                    <button type="submit">回看</button>
+                </form>
+            </div>
+            <div class="garden-tally" aria-label="@(Model.Month == null ? "全部记录" : Model.MonthKey)">
+                <span><b data-water>@garden.Water</b>次想你</span>
+                <a href="/affinity"><b data-leaves>@garden.Leaves</b>片新叶</a>
+                <a href="#flowers"><b data-blooms>@garden.Flowers</b>朵花</a>
+                <a href="#harvest"><b data-fruits>@garden.Fruits</b>颗果实</a>
+            </div>
+            <details class="garden-about">
+                <summary>小树是怎么长大的？</summary>
+                <p>每一次想你都是一滴水。每日一题两人答完，便长一片新叶。每篇已发布的日记开一朵花，每完成一项清单结一颗果实。树上各展示最近四篇日记和四项清单，数字统计全部记录。</p>
+                <p>小树不会因缺席而枯萎。撤回日记或取消勾选后，相应的花果也会收起。按月回看时只计算有日期的记录，年轮始终显示到今天。</p>
+            </details>
+        </div>
+    </section>
+    <div class="garden-stories">
+        @foreach (var cluster in new[] { (Id: "flowers", Name: "日记开花", Items: garden.Blossoms, Link: "/moments", Action: "看日记"),
+            (Id: "harvest", Name: "清单结果", Items: garden.Harvest, Link: "/checklist?view=done", Action: "看清单") }) {
+            <section id="@cluster.Id">
+                <header>
+                    <h2>@cluster.Name</h2>
+                    <a href="@cluster.Link">@cluster.Action @Icon("arrow-right")</a>
+                </header>
+                @if (cluster.Items.Count == 0) {
+                    <p>@(Model.Month == null ? cluster.Id == "flowers" ? "写下一件小事，等第一朵花开。" : "勾选一起做过的事，留下一颗果实。" : "这个月还没有记录。")</p>
+                }
+                @foreach (var item in cluster.Items) {
+                    <a href="@item.Url" class="garden-item">
+                        <span>@(item.Date?.ToString("yyyy.MM.dd") ?? "日期待补")</span>
+                        <strong>@item.Title</strong>@Icon("chevron-right")
+                    </a>
+                }
+            </section>
+        }
+    </div>
+</main>

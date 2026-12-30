@@ -5,6 +5,15 @@
 .page-heading > p { margin: 0 0 8px; color: var(--pink-dark); font: 700 10px Arial, sans-serif; letter-spacing: .2em }
 .page-heading h1 { margin: 12px 0; font: 400 clamp(38px, 6vw, 62px)/1.1 var(--serif); letter-spacing: -.04em }
 .page-heading > span { display: block; color: var(--muted); font-size: 13px }
+.shop-coupon-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    margin-block: -10px;
+    color: var(--pink-dark);
+    font-weight: 600;
+}
+.shop-coupon-link:hover { text-decoration: underline }
 
 .shop-stats {
     display: flex;
@@ -515,4 +524,62 @@
     .shop-desc-toggle, .shop-page .shop-link { min-height: 44px }
     .shop-meta, .shop-desc { font-size: 14px; overflow-wrap: anywhere }
     .shop-meta span { max-width: 100%; white-space: normal }
+}
+
+.wish-controls, .wish-date form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center }
+.wish-controls { padding-top: 8px }
+.shop-card > .wish-controls { padding: 0 16px 14px; justify-content: end }
+.wish-date { margin-top: 12px; padding: 12px 14px; background: var(--surface-soft); border-radius: 16px; color: var(--ink); font-size: 14px; line-height: 1.6 }
+.wish-date p { margin: 0 0 6px; overflow-wrap: anywhere }
+.wish-date p .icon { color: var(--pink-dark); margin-right: 6px }
+.wish-date summary { padding-block: 9px; color: var(--pink-dark); cursor: pointer }
+.wish-date small { display: block; margin: 8px 0 2px; color: var(--muted); font-size: 12px }
+.wish-controls button, .wish-date :is(button,a,input) { display: inline-flex; align-items: center; gap: 5px; min-height: 42px; max-width: 100%; padding: 8px 13px; color: var(--ink); background: var(--paper); border: 1px solid var(--line-strong); border-radius: 20px; font: 500 13px var(--sans); cursor: pointer }
+.wish-date input { min-width: 0; font-size: 16px; border-radius: 12px }
+.wish-date button:is([value="accept"],[value="propose"]), .wish-date a { color: var(--surface); background: var(--ink) }
+.wish-controls button:hover, .wish-date :is(a,button):hover { border-color: var(--pink) }
+.shop-row.is-done:has(.wish-date), .shop-card.is-done:has(.wish-controls) { opacity: 1 }
+
+.shop-page .shop-link, .shop-page .shop-buy, .shop-page .shop-ghost { min-height: 44px; font-size: 13px }
+.shop-row .shop-meta, .shop-row .shop-status, .shop-section-head > span { font-size: 12px; color: var(--muted) }
+.shop-row .shop-status.is-used { color: var(--surface) }
+@media (max-width: 700px) {
+    .content-page.shop-page { padding: 86px 14px 110px }
+    .shop-page .shop-heading { margin-bottom: 22px }
+    .shop-page .shop-heading h1 { font-size: 33px }
+    .shop-stats, .shop-links { margin-top: 14px; gap: 8px }
+    .shop-section-head { flex-direction: row; flex-wrap: wrap; align-items: end; gap: 8px; margin-bottom: 12px; padding-bottom: 10px }
+    .shop-row { padding: 14px; gap: 10px; grid-template-columns: minmax(0, 1fr) }
+    .shop-row .shop-row-mark { display: none }
+    .shop-row .wish-date { margin-top: 10px }
+}
+
+/* 情侣券使用普通赠礼流程，只预填名称和寄语。 */
+.coupon-shelf { max-width: 880px; margin: 0 auto 28px; scroll-margin-top: calc(var(--mobile-top) + 14px) }
+.coupon-shelf header, .coupon-shelf h2, .coupon-shelf a, .coupon-sample :is(span,b) { display: flex; align-items: center; gap: 7px }
+.coupon-shelf header { justify-content: space-between; flex-wrap: wrap }
+.coupon-shelf h2 { margin: 0; font: 500 22px/1.4 var(--serif) }
+.coupon-shelf header > a { min-height: 44px; font-size: 14px; color: var(--pink-dark) }
+.coupon-shelf p { margin: 0 0 12px; color: var(--muted); font-size: 14px; line-height: 1.65 }
+.coupon-tray { display: flex; overflow-x: auto; scroll-snap-type: x proximity; gap: 12px; padding-block: 3px 12px; scrollbar-width: thin }
+.coupon-tray .coupon-sample {
+    flex: 0 0 min(250px, 84%); padding: 17px 20px; flex-direction: column; align-items: stretch; gap: 12px;
+    scroll-snap-align: start; border-radius: 17px; background: var(--card-peach); color: var(--ink);
+    mask: radial-gradient(circle 7px at left 70%, transparent 99%, #000) left / 51% 100% no-repeat,
+          radial-gradient(circle 7px at right 70%, transparent 99%, #000) right / 51% 100% no-repeat;
+}
+.coupon-sample:hover { box-shadow: inset 0 0 0 1px var(--pink) }
+.coupon-sample:nth-child(4n+2) { background: var(--card-mint) }
+.coupon-sample:nth-child(4n+3) { background: var(--card-rose) }
+.coupon-sample:nth-child(4n) { background: var(--card-lilac) }
+.coupon-sample span { font: 600 18px var(--serif) }
+.coupon-sample small { font-size: 14px; line-height: 1.6; flex: 1 }
+.coupon-sample b { border-top: 1px dashed var(--line-strong); padding-top: 10px; justify-content: space-between; font-size: 14px }
+.shop-row.is-gift { background: linear-gradient(110deg, var(--surface), var(--surface-soft)); border-color: var(--line-strong) }
+.shop-row.is-gift .shop-row-mark { background: var(--card-rose); color: var(--pink-dark); transform: rotate(-10deg) }
+.shop-row.is-gift .shop-row-title strong { font-size: 20px; overflow-wrap: anywhere }
+.shop-row.is-gift .coupon-note { color: var(--ink); font: 16px/1.7 var(--serif); overflow-wrap: anywhere; white-space: pre-wrap; margin: 12px 0; padding: 12px 0; border-block: 1px dashed var(--line-strong) }
+@media(max-width:440px) {
+    .coupon-shelf h2 { font-size: 18px }
+    .coupon-shelf header > a { font-size: 13px; gap: 2px }
 }

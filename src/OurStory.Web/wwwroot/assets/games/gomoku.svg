@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="160" viewBox="0 0 320 160">
+  <defs>
+    <linearGradient id="peach" x2=".8" y2="1">
+      <stop stop-color="#fff0dc"/><stop offset="1" stop-color="#ffc7ab"/>
+    </linearGradient>
+    <linearGradient id="honey" x2=".35" y2="1">
+      <stop stop-color="#ffdc92"/><stop offset="1" stop-color="#f4a95b"/>
+    </linearGradient>
+    <radialGradient id="ink" cx=".33" cy=".17" r=".82">
+      <stop stop-color="#777083"/><stop offset=".62" stop-color="#3a3446"/><stop offset="1" stop-color="#251f30"/>
+    </radialGradient>
+    <radialGradient id="pearl" cx=".36" cy=".23" r=".83">
+      <stop stop-color="#fff"/><stop offset=".65" stop-color="#fffaed"/><stop offset="1" stop-color="#efdac8"/>
+    </radialGradient>
+    <filter id="lift" x="-.3" y="-.3" width="1.6" height="1.6">
+      <feDropShadow dx="1" dy="5" stdDeviation="4" flood-color="#a45828" flood-opacity=".27"/>
+    </filter>
+    <path id="spark" d="M0-11Q1-1 9 0Q1 1 0 11Q-1 1-9 0Q-1-1 0-11Z"/>
+    <g id="black">
+      <ellipse cx="1" cy="2" rx="11" ry="8" fill="#ac562e" opacity=".48"/>
+      <ellipse rx="10.5" ry="8.2" fill="#1f1a29"/>
+      <ellipse cy="-2.5" rx="10.5" ry="8.2" fill="url(#ink)"/>
+      <ellipse cx="-4" cy="-6.7" rx="2.4" ry="1.2" fill="#e6dffa" opacity=".6"/>
+    </g>
+    <g id="white">
+      <ellipse cx="1" cy="2" rx="11" ry="8" fill="#ac562e" opacity=".48"/>
+      <ellipse rx="10.5" ry="8.2" fill="#d6bda9"/>
+      <ellipse cy="-2.5" rx="10.5" ry="8.2" fill="url(#pearl)"/>
+    </g>
+  </defs>
+  <path fill="url(#peach)" d="M0 0h320v160H0z"/>
+  <path fill="#fff" opacity=".33" d="M0 117Q41 95 114 131T320 105V160H0ZM0 54Q63 52 97 0H0Z"/>
+  <path d="M-5 70C34 114 75 60 44 56C11 53 22 117 93 97M233 68C302 102 301 42 276 51S299 111 329 72" fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="3 6" stroke-linecap="round"/>
+  <use href="#spark" transform="translate(47 33)" fill="#fff"/>
+  <use href="#spark" transform="translate(32 45) scale(.6)" fill="#e29462"/>
+  <use href="#spark" transform="translate(273 112)" fill="#fff"/>
+  <use href="#spark" transform="translate(289 102) scale(.64)" fill="#e58662"/>
+  <circle cx="46" cy="121" r="3" fill="#fff"/>
+  <circle cx="283" cy="30" r="3" fill="#fff"/>
+  <g transform="translate(160 76) rotate(6)">
+    <rect x="-89" y="-51" width="178" height="116" rx="12" fill="#c4713e" filter="url(#lift)"/>
+    <rect x="-89" y="-58" width="178" height="116" rx="12" fill="url(#honey)" stroke="#ffe8ad" stroke-width="2.5"/>
+    <path d="M-75-48H75V48H-75ZM-50-48V48M-25-48V48M0-48V48M25-48V48M50-48V48M-75-32H75M-75-16H75M-75 0H75M-75 16H75M-75 32H75" fill="none" stroke="#ae652c" stroke-width="1.65" opacity=".78"/>
+    <g fill="#8c5029">
+      <circle cx="50" cy="-32" r="2.4"/><circle cx="-50" cy="32" r="2.4"/>
+    </g>
+    <use href="#black" x="-50" y="-32"/>
+    <use href="#black" x="-25" y="-16"/>
+    <use href="#white" y="-16"/>
+    <use href="#black"/>
+    <use href="#white" x="-25"/>
+    <use href="#white" x="25" y="-16"/>
+    <use href="#white" x="-25" y="16"/>
+    <use href="#black" x="25" y="16"/>
+    <use href="#black" x="50" y="32"/>
+  </g>
+  <path d="M207 102L218 94M218 110L230 107" fill="none" stroke="#fff9ce" stroke-linecap="round" stroke-width="4"/>
+</svg>

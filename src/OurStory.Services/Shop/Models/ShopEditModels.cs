@@ -33,7 +33,10 @@ public class ShopPublishModel {
     /// <summary>
     /// 获取或设置是否仅情侣双方可见
     /// </summary>
-    public bool IsPrivate { get; set; }
+    public bool IsPrivate { get; set; } = true;
+
+    public bool Gift { get; set; }
+    public DateOnly? OfferedDate { get; set; }
 
     /// <summary>
     /// 获取或设置核销方式

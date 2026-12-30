@@ -4,7 +4,7 @@
   const root = document.documentElement;
   const stack = [];
   const top = () => stack.at(-1);
-  const tabbable = 'button:not(:disabled), a[href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex="0"]';
+  const tabbable = 'button:not(:disabled), a[href], input:not(:disabled), summary, select:not(:disabled), textarea:not(:disabled), [tabindex="0"]';
   const focusable = (node) => [...node.querySelectorAll(tabbable)].filter(item =>
     item.tabIndex >= 0 && item.getClientRects().length && !item.closest('[inert]'));
   let sequence = 0;
@@ -66,7 +66,24 @@
     if (top() === entry) close(entry.node);
     return true;
   }
-  window.storyLayers = { open, close };
+  // 导航菜单用目标页替换自己的临时历史，返回一次即可回到来处。
+  // 点击同页锚点时，先关闭弹层并解除滚动锁。
+  function followMenuLink(event) {
+    const link = event.target.closest('a[href]');
+    const entry = top();
+    if (!link || entry?.node !== event.currentTarget || event.defaultPrevented || event.button !== 0 ||
+        event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || link.target) return;
+    if (!entry.marked || history.state?.storyLayer !== entry.id) {
+      dismiss(entry);
+      return;
+    }
+    event.preventDefault();
+    // WebKit 替换片段时可能沿用原状态，先移除菜单自己的标记。
+    const { storyLayer, ...pageState } = history.state;
+    history.replaceState(pageState, '');
+    if (dismiss(entry)) location.replace(link.href);
+  }
+  window.storyLayers = { open, close, followMenuLink };
   window.addEventListener('popstate', () => {
     if (removing) {
       removing = false;
@@ -97,30 +114,46 @@
       if (i < 0 || (event.shiftKey ? i === 0 : i === items.length - 1)) {
         event.preventDefault();
         (event.shiftKey ? items.at(-1) : items[0])?.focus();
+      } else if (entry.node === menu) {
+        // WebKit 默认的 Tab 行为可能跳过链接。菜单内按可见项顺序移动，折叠区不参与。
+        event.preventDefault();
+        items[i + (event.shiftKey ? -1 : 1)].focus();
       }
     }
   }, true);
 
   const menu = document.getElementById('more-places');
-  const more = document.querySelector('[data-more-open]');
-  if (menu && more && menu.showModal) {
+  const triggers = [...document.querySelectorAll('[data-more-open]')];
+  if (menu?.showModal && triggers.length) {
     root.classList.add('dock-ready');
+    const expanded = value => triggers.forEach(button => button.setAttribute('aria-expanded', value));
     const hide = () => {
       menu.close();
-      more.setAttribute('aria-expanded', 'false');
+      expanded('false');
       close(menu);
+      // 打开期间旋转设备或跨过桌面断点时，原按钮可能已隐藏。
+      if (document.activeElement === document.body) {
+        triggers.find(button => button.getClientRects().length)?.focus({ preventScroll: true });
+      }
     };
-    more.addEventListener('click', () => {
-      menu.showModal();
-      more.setAttribute('aria-expanded', 'true');
-      open(menu, hide, more);
-    });
+    for (const trigger of triggers) {
+      trigger.addEventListener('click', () => {
+        menu.showModal();
+        menu.scrollTop = 0;
+        expanded('true');
+        open(menu, hide, trigger);
+      });
+    }
     menu.querySelector('[data-more-close]').addEventListener('click', hide);
     menu.addEventListener('cancel', event => { event.preventDefault(); hide(); });
+    menu.addEventListener('click', followMenuLink);
     menu.addEventListener('click', event => {
-      if (event.target === menu && event.clientY < menu.getBoundingClientRect().top) hide();
+      if (event.target === menu) {
+        const rect = menu.getBoundingClientRect();
+        if (event.clientY < rect.top || event.clientY > rect.bottom ||
+            event.clientX < rect.left || event.clientX > rect.right) hide();
+      }
     });
-    matchMedia('(max-width:1040px)').addEventListener('change', e => { if (!e.matches && menu.open) hide(); });
   }
 
   // 在前后台使用同一选择，自动模式继续跟随系统。
@@ -138,7 +171,7 @@
     root.dataset.theme = theme;
     bars.forEach((bar, i) => { bar.content = colors[mode === 'auto' ? i : theme === 'dark' ? 1 : 0]; });
     buttons.forEach(button => {
-      const label = '配色：' + modes[mode] + '，点击切换到' + modes[next];
+      const label = (button.closest('.more-utils') ? '外观：' : '配色：') + modes[mode] + '，点击切换到' + modes[next];
       button.setAttribute('aria-label', label);
       button.title = label;
       const text = button.querySelector('[data-mode-label]');

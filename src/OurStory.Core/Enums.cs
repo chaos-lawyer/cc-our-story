@@ -34,7 +34,10 @@ public enum MomentStatus {
     /// <summary>
     /// 已发布状态
     /// </summary>
-    Published = 1
+    Published = 1,
+
+    /// <summary>仅在作者的回收站可见，恢复时回到草稿。</summary>
+    Trashed = 2
 }
 
 /// <summary>
@@ -295,7 +298,10 @@ public enum ShopItemStatus {
     /// <summary>
     /// 兑换后未在有效期内使用，终态
     /// </summary>
-    Expired = 5
+    Expired = 5,
+
+    /// <summary>发布者已收回。</summary>
+    Withdrawn = 6
 }
 
 /// <summary>

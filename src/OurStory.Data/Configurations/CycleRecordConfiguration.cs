@@ -15,6 +15,7 @@ public sealed class CycleRecordConfiguration : IEntityTypeConfiguration<CycleRec
     public void Configure(EntityTypeBuilder<CycleRecord> builder) {
         _ = builder.ToTable("cycle_records");
         _ = builder.HasKey(item => item.Id);
+        _ = builder.Property(item => item.Revision).IsConcurrencyToken();
         _ = builder.Property(item => item.Note).HasMaxLength(500).IsRequired();
         _ = builder.Property(item => item.RequestKey).HasMaxLength(36).IsRequired();
         _ = builder.Property(item => item.Summary).HasMaxLength(1200).IsRequired();
@@ -23,6 +24,9 @@ public sealed class CycleRecordConfiguration : IEntityTypeConfiguration<CycleRec
         _ = builder.HasIndex(item => new { item.RelationshipId, item.StartDate });
         _ = builder.HasIndex(item => new { item.RelationshipId, item.RequestKey }).IsUnique();
         _ = builder.HasIndex(item => item.RelationshipId)
+            .IsUnique()
+            .HasFilter("\"EndDate\" IS NULL AND \"Visibility\" = 0");
+        _ = builder.HasIndex(item => new { item.RelationshipId, item.CreatedByUserId })
             .IsUnique()
             .HasFilter("\"EndDate\" IS NULL");
 

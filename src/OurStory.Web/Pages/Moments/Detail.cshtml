@@ -12,7 +12,14 @@
         <header>
             <a class="back-moments" href="/moments">@Icon("arrow-left")返回点点滴滴</a>
             <div class="article-moment-meta">
-                <span>@Icon("heart")@detail.Mood</span>
+                @if (detail.Mood.Length > 0)
+                {
+                    <span>@Icon("heart")@detail.Mood</span>
+                }
+                @if (User.IsOwner() && detail.Weather.Length > 0)
+                {
+                    <partial name="_MomentWeather" model="detail.Weather" />
+                }
                 @if (detail.Location.Length > 0)
                 {
                     <span>@Icon("map-pin")@detail.Location</span>
@@ -28,10 +35,37 @@
             </div>
             <time datetime="@detail.MomentDate.ToString("yyyy-MM-ddTHH:mm:ss")">@detail.MomentDate.ToString("yyyy 年 MM 月 dd 日")</time>
             <h1>@detail.Title</h1>
+            @if (User.IsOwner() && detail.Tags.Count > 0)
+            {
+                <div class="moment-tags">
+                    @foreach (var tag in detail.Tags)
+                    {
+                        <a class="moment-tag" href="/moments?tag=@Uri.EscapeDataString(tag)">#@tag</a>
+                    }
+                </div>
+            }
             <p class="article-byline">
                 <partial name="_StoryAuthor" model="@((detail.AuthorRole, detail.AuthorName, detail.AuthorAvatar))" />
-                <a href="#comments">@Icon("message-circle-heart")@(detail.CommentCount switch { 0 => "暂无留言", 1 => "1 条留言", var count => $"{count} 条留言" })</a>
+                @if (!detail.IsDraft)
+                {
+                    <a href="#comments">@Icon("message-circle-heart")@(detail.CommentCount switch { 0 => "暂无留言", 1 => "1 条留言", var count => $"{count} 条留言" })</a>
+                }
+                else
+                {
+                    <span>@Icon("lock")仅我可见 · 草稿预览</span>
+                }
+                @if (detail.IsMine)
+                {
+                    <a href="/admin/moments/edit/@detail.Id?from=moments">@Icon("pen-line")@(detail.IsDraft ? "继续写" : "编辑原文")</a>
+                }
             </p>
+            @if (Model.Links.Count > 0) {
+                <nav class="moment-tags" aria-label="相关回忆">
+                    @foreach (var link in Model.Links) {
+                        <a class="moment-tag" href="@link.Url">@Icon(link.ItemId == 0 ? "book-heart" : "list-checks") @link.Title</a>
+                    }
+                </nav>
+            }
         </header>
         <div class="article-body">
             @if (detail.IsLocked)
@@ -51,6 +85,52 @@
         </div>
     </article>
 
+    @if (User.IsOwner() && !detail.IsDraft)
+    {
+        <section class="day-stories" id="day-stories" aria-labelledby="day-stories-heading">
+            <h2 id="day-stories-heading">同一天，两个人的故事</h2>
+            @if (TempData["PairNote"] is string note)
+            {
+                <p role="status">@note</p>
+            }
+            @if (detail.OtherStories.Count == 0)
+            {
+                <p>@(detail.IsMine ? "如果对方也写了这一天，两篇日记会在这里相遇。" : "你还记得这一天的哪个瞬间？写下来，就能放在一起读。")</p>
+            }
+            @foreach (var story in detail.OtherStories)
+            {
+                <div class="day-story">
+                    <a href="/moments/@story.Slug">
+                        <small>@(story.Author)记得的那一刻@(story.Paired ? " · 已配对" : "")</small>
+                        <strong>@story.Title</strong>
+                        @if (story.Summary.Length > 0)
+                        {
+                            <span>@story.Summary</span>
+                        }
+                    </a>
+                    @if (story.Paired || story.CanPair)
+                    {
+                        <form method="post" asp-page-handler="Pair" asp-route-slug="@detail.Slug">
+                            <input type="hidden" name="otherId" value="@story.Id">
+                            <input type="hidden" name="unlink" value="@(story.Paired ? "true" : "false")">
+                            <button type="submit">@(story.Paired ? "解除配对" : "配成一对")</button>
+                        </form>
+                    }
+                </div>
+            }
+            @if (!detail.IsMine)
+            {
+                @if (detail.AllowComment)
+                {
+                    <a class="day-story-write" href="#respond">@Icon("message-circle-heart")补一句</a>
+                }
+                <a class="day-story-write" href="/admin/moments/edit?from=moments&amp;date=@detail.MomentDate.ToString("yyyy-MM-dd")">@Icon("pen-line")写下我眼里的这一天</a>
+            }
+        </section>
+    }
+
+    @if (!detail.IsDraft)
+    {
     <nav class="post-nav" aria-label="上一篇 / 下一篇">
         @if (detail.Previous is not null)
         {
@@ -84,4 +164,5 @@
     </nav>
 
     <partial name="_Comments" model="Model.Comments" />
+    }
 </main>

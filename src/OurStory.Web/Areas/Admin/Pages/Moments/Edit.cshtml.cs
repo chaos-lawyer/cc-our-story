@@ -5,10 +5,12 @@
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
+using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.EntityFrameworkCore;
 using OurStory.Core;
 using OurStory.Core.Text;
 using OurStory.Core.Time;
+using OurStory.Data;
 using OurStory.Services.Moments;
 using OurStory.Web.Infrastructure;
 using System.ComponentModel.DataAnnotations;
@@ -19,7 +21,7 @@ namespace OurStory.Web.Areas.Admin.Pages.Moments;
 /// <summary>
 /// 表示 EditModel
 /// </summary>
-public class EditModel(IMomentService moments, SiteClock clock, EditorDrafts drafts) : PageModel {
+public class EditModel(IMomentService moments, SiteClock clock, EditorDrafts drafts, OurStoryDbContext? db = null) : PageModel {
     [BindProperty] public Guid DraftId { get; set; }
     [BindProperty] public Guid SubmissionId { get; set; }
     [BindProperty] public Guid? WriteId { get; set; }
@@ -30,20 +32,54 @@ public class EditModel(IMomentService moments, SiteClock clock, EditorDrafts dra
     [BindProperty] public bool ConfirmWithdrawal { get; set; }
     [BindProperty(SupportsGet = true, Name = "from")] public string? Origin { get; set; }
     [BindProperty(SupportsGet = true, Name = "date")] public string? OriginDate { get; set; }
+    [BindProperty(SupportsGet = true, Name = "wishId")] public int? WishId { get; set; }
+    [BindProperty(SupportsGet = true, Name = "item")] public int? FromChecklist { get; set; }
+    [BindProperty(SupportsGet = true, Name = "project")] public int? FromProject { get; set; }
+    [BindProperty(SupportsGet = true, Name = "anniversary")] public int? FromAnniversary { get; set; }
+    [BindProperty(SupportsGet = true, Name = "album")] public int? FromAlbum { get; set; }
+    [BindProperty(SupportsGet = true, Name = "q")] public string? PickTerm { get; set; }
+    [BindProperty(SupportsGet = true, Name = "all")] public bool PickAll { get; set; }
+    [BindProperty(SupportsGet = true, Name = "p")] public int PickPage { get; set; }
     public bool Published { get; private set; }
     public bool OtherCopies { get; private set; }
     private bool WantsJson => Request.Headers["X-Requested-With"] == "XMLHttpRequest";
 
-    private DateOnly? CalendarDay => Origin == "calendar" &&
+    private DateOnly? CalendarDay => (Origin is "calendar" or "moments" or "wish" or "wedding" or "plans" or "anniversaries" or "checklist") &&
         DateOnly.TryParseExact(OriginDate, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day)
         && day.Year is >= 2 and <= 9998 ? day : null;
 
     public string ReturnPath => Origin switch {
         "home" => "/",
+        "collection" when FromAlbum is > 0 => QueryHelpers.AddQueryString($"/collections/pick/{FromAlbum}",
+            new Dictionary<string, string?> {
+                ["kind"] = "photo", ["q"] = PickTerm?.Length <= 100 ? PickTerm : null,
+                ["all"] = PickAll.ToString(), ["p"] = Math.Max(1, PickPage).ToString(CultureInfo.InvariantCulture)
+            }),
+        "wish" => "/shop/warehouse",
+        "checklist" when Input.ChecklistItemId is int item => $"/checklist?focus={item}#item-{item}",
+        "checklist" => "/checklist",
+        "wedding" => "/wedding",
+        "plans" when FromProject is > 0 => $"/plans/detail?project={FromProject}",
+        "plans" => "/plans",
+        "anniversaries" when FromAnniversary is > 0 => $"/anniversaries/{FromAnniversary}",
+        "anniversaries" => "/anniversaries",
+        "moments" when CalendarDay is { } selected => $"/moments?date={selected:yyyy-MM-dd}",
         "moments" => "/moments",
         "memories" => "/memories",
         "calendar" when CalendarDay is { } day => $"/memories/calendar?year={day.Year}&month={day.Month}#day-{day.Day}",
         _ => "/admin/moments"
+    };
+    public string ReturnLabel => Origin switch {
+        "home" => "返回首页",
+        "collection" when FromAlbum is > 0 => "返回挑选照片",
+        "wish" => "返回我的心愿",
+        "checklist" => "返回恋爱清单",
+        "plans" or "wedding" => "返回一起计划",
+        "anniversaries" => "返回纪念日",
+        "moments" => "返回点点滴滴",
+        "memories" => "返回回忆",
+        "calendar" when CalendarDay.HasValue => "返回日历",
+        _ => "返回日记管理"
     };
     [BindProperty] public int DraftRevision { get; set; }
     [BindProperty] public long? SourceVersion { get; set; }
@@ -84,7 +120,40 @@ public class EditModel(IMomentService moments, SiteClock clock, EditorDrafts dra
         ReviewedPrivate = await drafts.IsPrivateAsync(cancellationToken);
         if (id is null) {
             OtherCopies = !resume.HasValue && await drafts.HasAnyAsync(userId, cancellationToken);
-            Input = new InputModel { MomentDate = CalendarDay?.ToDateTime(TimeOnly.MinValue) ?? clock.LocalNow };
+            Input = new InputModel {
+                MomentDate = CalendarDay?.ToDateTime(TimeOnly.MinValue) ?? clock.LocalNow,
+                Quick = Request.Query["quick"] == "true"
+            };
+            if (Origin == "collection" && db != null) {
+                if (PickTerm?.Length > 100) return BadRequest();
+                var album = await db.StoryCollections.AsNoTracking().Where(a => a.Id == FromAlbum &&
+                    db.Users.Any(u => u.Id == userId && u.IsActive && u.CoupleRelationshipId == a.RelationshipId &&
+                        u.CoupleRelationship!.IsActive))
+                    .Select(a => new { a.StartDate, a.EndDate }).SingleOrDefaultAsync(cancellationToken);
+                if (album == null) return NotFound();
+                if (!PickAll && !resume.HasValue && (clock.Today < album.StartDate || clock.Today > album.EndDate))
+                    Input.MomentDate = (album.StartDate ?? album.EndDate)!.Value.ToDateTime(TimeOnly.MinValue);
+            }
+            if (Origin == "checklist" && !resume.HasValue && FromChecklist is > 0 && db != null) {
+                var source = await db.ChecklistItems.AsNoTracking().Where(i => i.Id == FromChecklist && i.RemovedAt == null &&
+                    db.Users.Any(u => u.Id == userId && u.IsActive && u.CoupleRelationshipId == i.RelationshipId && u.CoupleRelationship!.IsActive))
+                    .Select(i => new { i.Id, i.CompletedOn }).SingleOrDefaultAsync(cancellationToken);
+                if (source == null) return NotFound();
+                Input.ChecklistItemId = source.Id;
+                if (source.CompletedOn is { } done) Input.MomentDate = done.ToDateTime(TimeOnly.MinValue);
+            }
+            if (Origin == "wish" && !resume.HasValue && WishId is > 0 && db != null) {
+                Input.Title = await db.ShopItems.AsNoTracking().Where(i =>
+                    i.Id == WishId && i.Status == ShopItemStatus.Used && (i.BuyerId == userId || i.SellerId == userId))
+                    .Select(i => i.Title).SingleOrDefaultAsync(cancellationToken) ?? "";
+                if (Input.Title.Length != 0) {
+                    Input.ChecklistItemId = await db.WeekendRounds.Where(r => r.ShopItemId == WishId &&
+                            (r.BoyId == userId || r.GirlId == userId) && db.Users.Any(u => u.Id == userId && u.IsActive &&
+                                u.CoupleRelationshipId == r.RelationshipId && u.CoupleRelationship!.IsActive) &&
+                            db.ChecklistItems.Any(c => c.Id == r.ChecklistItemId && c.RelationshipId == r.RelationshipId && c.RemovedAt == null))
+                        .Select(r => r.ChecklistItemId).FirstOrDefaultAsync(cancellationToken);
+                }
+            }
             return await RestoreAsync(resume, cancellationToken);
         }
 
@@ -94,8 +163,7 @@ public class EditModel(IMomentService moments, SiteClock clock, EditorDrafts dra
         }
 
         CanPickSynology = moment.AuthorId == User.UserId();
-        if (!CanPickSynology && SynologyPictures.HasPhotos(moment)) {
-            TempData["Flash"] = "含群晖照片的记录只能由原作者编辑。";
+        if (!CanPickSynology) {
             return Redirect($"/moments/{moment.Slug}");
         }
 
@@ -113,6 +181,8 @@ public class EditModel(IMomentService moments, SiteClock clock, EditorDrafts dra
             CoverUrl = SynologyPictures.IsPhoto(moment.CoverUrl) && moment.CoverUrl == HtmlText.FirstImage(moment.ContentHtml)
                 ? null : moment.CoverUrl,
             Mood = moment.Mood,
+            Weather = moment.Weather,
+            Tags = moment.Tags,
             IsTrip = moment.IsTrip,
             Location = moment.Location,
             MomentDate = clock.ToLocal(moment.MomentDate),
@@ -152,6 +222,46 @@ public class EditModel(IMomentService moments, SiteClock clock, EditorDrafts dra
             isPrivate = await drafts.IsPrivateAsync(ct),
             token = antiforgery.GetAndStoreTokens(HttpContext).RequestToken
         });
+    }
+
+    public async Task<IActionResult> OnGetCompareAsync(int? id, int owner, Guid draft, long? source, CancellationToken ct) {
+        if (User.UserId() is not { } userId || owner != userId) return Unauthorized();
+        Response.Headers.CacheControl = "private, no-store";
+        if (id is { } momentId) {
+            var current = await moments.GetByIdAsync(momentId, ct, userId);
+            if (current == null || current.AuthorId != userId) return NotFound();
+            if (current.UpdatedAt.ToUnixTimeMilliseconds() != source)
+                return new JsonResult(new { current.Title, current.Content, label = "最新原文" });
+        }
+        var copy = await drafts.ResumeAsync(userId, draft, id, ct);
+        if (!copy.HasValue) return NotFound();
+        return new JsonResult(new { copy.Value.Input.Title, copy.Value.Input.Content, label = "最新私人副本" });
+    }
+
+    public async Task<IActionResult> OnPostForkAsync(int? id, Guid fork, CancellationToken ct) {
+        if (User.UserId() is not { } userId || EditorId != userId) return Unauthorized();
+        if (fork == Guid.Empty || fork == DraftId || Input.Title?.Length > 180 || Input.Content?.Length > 1_000_000 ||
+            ModelState.ContainsKey("Input.MomentDate") && ModelState["Input.MomentDate"]!.Errors.Count > 0)
+            return BadRequest();
+        if (id.HasValue && (await moments.GetByIdAsync(id.Value, ct, userId))?.AuthorId != userId) return NotFound();
+        // 一个按钮操作对应一个独立副本。丢失响应后重试不会覆盖、重复创建或发布。
+        var version = await drafts.VersionAsync(userId, fork, null, ct);
+        if (version == null) {
+            var text = new InputModel {
+                Title = SynologyPictures.CopyText(Input.Title),
+                Content = SynologyPictures.CopyText(Input.Content),
+                MomentDate = Input.MomentDate
+            };
+            try {
+                await drafts.SaveAsync(userId, fork, 0, null, null, text, ct, fork);
+            } catch (DbUpdateException ex) when (ex is DbUpdateConcurrencyException ||
+                     ex.InnerException is Microsoft.Data.Sqlite.SqliteException { SqliteErrorCode: 19 }) {
+                return StatusCode(409);
+            }
+        } else if (version.Revision != 1 || version.LastWriteId != fork) {
+            return StatusCode(409);
+        }
+        return new JsonResult(new { path = $"/admin/moments/edit?resume={fork:N}" });
     }
 
     public async Task<IActionResult> OnPostAutosaveAsync(int? id, CancellationToken ct) {
@@ -209,6 +319,24 @@ public class EditModel(IMomentService moments, SiteClock clock, EditorDrafts dra
 
         // 只由明确动作决定发布状态，旧表单的 Input.Status 不具备发布权限。
         Input.Status = Intent is "publish" or "update" ? MomentStatus.Published : MomentStatus.Draft;
+        // 随手记仅简化新建。避免从正文截取标题，导致上锁日记的内容出现在访客列表或通知中。
+        Input.Quick &= IsNew;
+        if (!Input.Quick && string.IsNullOrWhiteSpace(Input.Title))
+            ModelState.AddModelError("Input.Title", "标题不能为空");
+        if (string.IsNullOrWhiteSpace(Input.Content)) {
+            var cover = Input.CoverUrl?.Trim();
+            if (Input.Quick && SynologyPictures.IsPhoto(cover) &&
+                Guid.TryParseExact(cover![SynologyPictures.Prefix.Length..], "N", out var photoId)) {
+                // 只选了群晖封面，也要能在正文中查看照片。引用归属仍由 AttachAsync 校验。
+                Input.Content = $"![照片]({SynologyPictures.Url(photoId)})";
+            } else {
+                ModelState.AddModelError("Input.Content", Input.Quick ? "请写一句话或插入照片。" : "请填写正文");
+            }
+        }
+        if (MomentMetadata.Validate(Input.Weather, null) is { } weatherError)
+            ModelState.AddModelError("Input.Weather", weatherError);
+        if (MomentMetadata.Validate(null, Input.Tags) is { } tagsError)
+            ModelState.AddModelError("Input.Tags", tagsError);
         if (!ModelState.IsValid) return ProblemPage();
         try {
             return await SaveAsync(id, userId, cancellationToken);
@@ -250,8 +378,9 @@ public class EditModel(IMomentService moments, SiteClock clock, EditorDrafts dra
         };
         var path = published ? "/admin/moments" : "/admin/moments?filter=drafts";
         if (check || WantsJson) return new JsonResult(new {
-            complete = true, userId, message, path, published, view = $"/moments/{moment.Slug}", intent = receipt.Intent
+            complete = true, userId, message, path, published, moment.Title, view = $"/moments/{moment.Slug}", intent = receipt.Intent
         });
+        if (published && Origin == "collection" && FromAlbum is > 0) return LocalRedirect(ReturnPath);
         TempData["Flash"] = message;
         return Redirect(path);
     }
@@ -259,18 +388,21 @@ public class EditModel(IMomentService moments, SiteClock clock, EditorDrafts dra
     private async Task<IActionResult> SaveAsync(int? id, int userId, CancellationToken cancellationToken) {
         var model = new MomentEditModel {
             EditorId = userId,
+            ChecklistItemId = IsNew ? Input.ChecklistItemId : null,
             SubmissionId = SubmissionId,
             ReviewedPrivate = ReviewedPrivate,
             Intent = Intent,
             EditorDraftId = DraftId,
             DraftRevision = DraftRevision,
             SourceVersion = SourceVersion,
-            Title = Input.Title,
+            Title = Input.EffectiveTitle,
             Slug = Input.Slug,
             Content = Input.Content,
             Summary = Input.Summary,
             CoverUrl = Input.CoverUrl,
             Mood = Input.Mood,
+            Weather = Input.Weather,
+            Tags = Input.Tags,
             IsTrip = Input.IsTrip,
             Location = Input.Location,
             MomentDate = Input.MomentDate,
@@ -291,12 +423,20 @@ public class EditModel(IMomentService moments, SiteClock clock, EditorDrafts dra
     /// 表示 InputModel
     /// </summary>
     public class InputModel {
+        public int? ChecklistItemId { get; set; }
         public bool IsTrip { get; set; }
+        public bool Quick { get; set; }
+        [StringLength(16)] public string? Weather { get; set; }
+        [StringLength(256)] public string? Tags { get; set; }
+
+        [System.Text.Json.Serialization.JsonIgnore]
+        public string EffectiveTitle => Quick && string.IsNullOrWhiteSpace(Title)
+            ? MomentDate.ToString("yyyy年M月d日 · 随手记", CultureInfo.InvariantCulture) : Title;
 
         /// <summary>
         /// 获取或设置 Title
         /// </summary>
-        [Required(ErrorMessage = "标题不能为空")]
+        [DisplayFormat(ConvertEmptyStringToNull = false)]
         [StringLength(180)]
         public string Title { get; set; } = string.Empty;
 
@@ -309,7 +449,7 @@ public class EditModel(IMomentService moments, SiteClock clock, EditorDrafts dra
         /// <summary>
         /// 获取或设置 Content
         /// </summary>
-        [Required(ErrorMessage = "请填写正文")]
+        [DisplayFormat(ConvertEmptyStringToNull = false)]
         [StringLength(1_000_000)]
         public string Content { get; set; } = string.Empty;
 

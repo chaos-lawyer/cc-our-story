@@ -80,6 +80,16 @@ public static class AnniversaryTimeline {
         return ChineseLunarCalendar.RecurrenceInYear(originalLunar, dateLunar.Year) == date;
     }
 
+    /// <summary>按纪念日原有历法找到第几周年的公历日期。0 为首次发生日。</summary>
+    public static DateOnly DateAt(AnniversaryOccurrence item, int ordinal) {
+        if (ordinal == 0) return item.OriginalDate;
+        if (ordinal < 0 || !item.RepeatYearly) throw new ArgumentOutOfRangeException(nameof(ordinal));
+        if (item.CalendarType == AnniversaryCalendarType.Solar)
+            return InYear(item.OriginalDate, item.OriginalDate.Year + ordinal);
+        var lunar = item.LunarDate;
+        return ChineseLunarCalendar.RecurrenceInYear(lunar, lunar.Year + ordinal);
+    }
+
     private static DateOnly NextLunarDate(DateOnly originalDate, DateOnly today) {
         var originalLunar = ChineseLunarCalendar.FromSolar(originalDate);
         var todayLunarYear = ChineseLunarCalendar.FromSolar(today).Year;

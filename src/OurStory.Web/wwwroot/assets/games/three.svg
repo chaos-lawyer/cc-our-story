@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="160" viewBox="0 0 320 160">
+  <defs>
+    <linearGradient id="mint" x2=".8" y2="1">
+      <stop stop-color="#e5f8ed"/><stop offset="1" stop-color="#b8e2d6"/>
+    </linearGradient>
+    <linearGradient id="sunrise" x2=".2" y2="1">
+      <stop stop-color="#ffb381"/><stop offset="1" stop-color="#fa6f70"/>
+    </linearGradient>
+    <linearGradient id="twilight" x2=".2" y2="1">
+      <stop stop-color="#ae93ed"/><stop offset="1" stop-color="#8462be"/>
+    </linearGradient>
+    <filter id="lift" x="-.3" y="-.3" width="1.6" height="1.6">
+      <feDropShadow dx="1" dy="5" stdDeviation="4" flood-color="#2a6a61" flood-opacity=".22"/>
+    </filter>
+    <path id="spark" d="M0-11Q1-1 9 0Q1 1 0 11Q-1 1-9 0Q-1-1 0-11Z"/>
+    <g id="sun">
+      <path d="M0-16V-13M0 13V16M-16 0H-13M13 0H16M-11-11L-9-9M9 9L11 11M-11 11L-9 9M9-9L11-11" stroke="#eb7167" stroke-width="3.2" stroke-linecap="round"/>
+      <circle cy="1" r="10" fill="#e86065"/>
+      <circle cy="-1" r="10" fill="url(#sunrise)"/>
+      <path d="M-6-3Q-5-6-2-7" fill="none" stroke="#ffe7bf" stroke-width="2" stroke-linecap="round"/>
+    </g>
+    <g id="moon">
+      <path d="M0-12A14 14 0 1 0 14 6A12 12 0 0 1 0-12Z" fill="#6847a0"/>
+      <path d="M0-14A14 14 0 1 0 14 4A12 12 0 0 1 0-14Z" fill="url(#twilight)"/>
+      <use href="#spark" transform="translate(9 -8) scale(.65)" fill="#9870d8"/>
+    </g>
+  </defs>
+  <path fill="url(#mint)" d="M0 0h320v160H0z"/>
+  <path fill="#fff" opacity=".32" d="M0 100Q41 95 114 131T320 106V160H0ZM223 0Q258 51 320 52V0Z"/>
+  <path d="M-9 75C33 112 69 41 36 46C9 50 58 116 108 61M211 109C268 146 313 89 279 82S274 139 332 104" fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="3 6" stroke-linecap="round"/>
+  <use href="#spark" transform="translate(65 39)" fill="#fff"/>
+  <use href="#spark" transform="translate(78 26) scale(.65)" fill="#6abaac"/>
+  <use href="#spark" transform="translate(250 104)" fill="#fff"/>
+  <use href="#spark" transform="translate(266 96) scale(.65)" fill="#71bcac"/>
+  <circle cx="43" cy="110" r="3" fill="#fff"/>
+  <circle cx="280" cy="57" r="3" fill="#fff"/>
+  <g transform="translate(160 78) rotate(-6)">
+    <rect x="-63" y="-59" width="126" height="126" rx="17" fill="#88c1ad" filter="url(#lift)"/>
+    <rect x="-63" y="-63" width="126" height="126" rx="17" fill="#fffef7"/>
+    <rect x="-59" y="-59" width="118" height="118" rx="14" fill="none" stroke="#e6eee2" stroke-width="2"/>
+    <path d="M-19-52V52M19-52V52M-52-19H52M-52 19H52" fill="none" stroke="#96c9be" stroke-width="4.5" stroke-linecap="round"/>
+    <use href="#sun" x="-38" y="-38"/>
+    <use href="#moon" x="38" y="-38"/>
+    <use href="#sun"/>
+    <use href="#moon" x="-38" y="38"/>
+    <use href="#sun" x="38" y="38"/>
+  </g>
+  <path d="M80 105L66 100M81 116L69 121" fill="none" stroke="#f88b78" stroke-width="4" stroke-linecap="round"/>
+  <path d="M242 54L251 43M247 64L261 61" fill="none" stroke="#9c84d8" stroke-width="4" stroke-linecap="round"/>
+</svg>

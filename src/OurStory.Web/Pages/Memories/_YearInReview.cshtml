@@ -11,6 +11,45 @@
     <a href="/memories/year" class="mem-link">回到今年</a>
     @if (Model.Year < 9998) { <a class="mem-link" href="?year=@(Model.Year + 1)">下一年 @Icon("arrow-right")</a> }
 </nav>
+<section class="mem-year-block mem-front" id="front">
+    <div class="mem-tools">
+        <h3>@Model.Year 年 · 我们的扉页</h3>
+        <a class="mem-action" href="/memories/book?year=@Model.Year">@Icon("book-heart")阅读年度纪念册</a>
+    </div>
+    @if (TempData["MemoryMessage"] is string message)
+    {
+        <p class="mem-confirm" role="status">@message</p>
+    }
+    <partial name="_YearFront" model="@((Model.Front, Model.Site))" />
+    @if (Model.Front.Signatures.FirstOrDefault(s => s.Mine) is { } mine)
+    {
+        <details class="mem-sign">
+            <summary>@Icon("pen-line")写下我的一句话，挑一张照片</summary>
+            <form method="post" asp-page-handler="Signature" asp-route-view="year">
+                <input type="hidden" name="year" value="@Model.Year">
+                <label>我的这一年
+                    <textarea name="words" maxlength="240" rows="3" placeholder="最想和你一起记住的是……">@mine.Words</textarea>
+                </label>
+                <fieldset>
+                    <legend>从我这一年已发布的日记里选一张照片</legend>
+                    <label><input type="radio" name="photo" value="" checked="@(mine.Photo == null)"> 只写文字</label>
+                    <div class="mem-choices">
+                        @foreach (var choice in Model.Front.Choices)
+                        {
+                            <label>
+                                <partial name="_MemoryThumb" model="choice.Url" />
+                                <input type="radio" name="photo" value="@choice.Url" checked="@(mine.Photo == choice.Url)">
+                                @choice.Story.Date.ToString("MM.dd") · @choice.Story.Title
+                            </label>
+                        }
+                    </div>
+                </fieldset>
+                <small>保存后只有我们两个人可见。清空文字、选择「只写文字」后保存，即可收回我的这一页。</small>
+                <button type="submit" class="mem-action">保存我的扉页</button>
+            </form>
+        </details>
+    }
+</section>
 <section class="mem-review">
     <h3>@Model.Year 年，我们记录了 @days 天</h3>
     <div class="mem-stats">

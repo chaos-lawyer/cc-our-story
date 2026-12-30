@@ -1,0 +1,81 @@
+@page "/collections/pick/{id:int?}"
+@model OurStory.Web.Pages.Collections.PickModel
+@{
+    ViewData["ActiveNav"] = Model.Check == null ? "collections" : "checklist";
+    ViewData["Bundle"] = "collections";
+    ViewData["Title"] = Model.Check == null ? "挑选回忆" : "关联日记";
+    var kinds = new[] { ("diary", "日记"), ("photo", "照片"), ("check", "已完成清单"), ("date", "纪念日") };
+}
+<main class="sc-page" id="main">
+    <a href="@Model.Back" class="sc-link">@Icon("arrow-left")返回@(Model.Check == null ? "故事集" : "清单")</a>
+    <header class="sc-head">
+        <small>@ViewData["Title"]</small>
+        <h1>@(Model.Album?.Title ?? Model.Check!.Title)</h1>
+    </header>
+    @if (Model.Album != null) {
+        <nav class="sc-actions" aria-label="挑选来源">
+            @foreach (var (key, label) in kinds) {
+                <a href="@Model.Go(key)" aria-current="@(Model.Kind == key ? "page" : null)">@label</a>
+            }
+        </nav>
+        @if (Model.Kind == "photo") {
+            var quick = Url.Page("/Moments/Edit", new {
+                area = "Admin", quick = "true", from = "collection", album = Model.Album.Id,
+                q = Model.Term, all = Model.All, p = Model.Results.Page
+            });
+            <p>从双方已发布的日记里选照片。想加入新照片，可以先<a class="sc-link" href="@quick" data-pick-write>写一条随手记</a>，发布后回来挑选。</p>
+        }
+    }
+    <form method="get" class="sc-search">
+        @if (Model.Check != null) { <input type="hidden" name="item" value="@Model.Check.Id"> }
+        <input type="hidden" name="kind" value="@Model.Kind">
+        @if (Model.Range) {
+            <label class="sc-tick"><input type="checkbox" name="all" value="true" checked="@Model.All">不限日期（默认 @(Model.Album!.StartDate?.ToString("yyyy.MM.dd") ?? "从前") — @(Model.Album.EndDate?.ToString("yyyy.MM.dd") ?? "至今")）</label>
+        }
+        <input type="search" name="q" value="@Model.Term" maxlength="100" aria-label="查找回忆" placeholder="查找回忆">
+        <button class="sc-primary">查找</button>
+    </form>
+    @if (TempData["PickNotice"] is string notice) {
+        <p class="sc-warning" role="alert">@notice</p>
+    }
+    @if (Model.Results.Items.Count == 0) {
+        <div class="sc-empty">这里还没有符合条件的回忆。试试更换关键词或日期范围。</div>
+    }
+    <form method="post" class="sc-pick" data-selection="@Model.DraftKey(string.Empty)">
+        <input type="hidden" name="version" value="@(Model.Album?.Version ?? 0)">
+        <input type="hidden" name="kind" value="@Model.Kind">
+        <input type="hidden" name="q" value="@Model.Term">
+        <input type="hidden" name="p" value="@Model.Results.Page">
+        <input type="hidden" name="all" value="@Model.All.ToString()">
+        <input type="hidden" name="item" value="@Model.Check?.Id">
+        <div class="sc-options @(Model.Kind == "photo" ? "sc-images" : "")">
+            @foreach (var option in Model.Results.Items) {
+                var taken = Model.Selected.Contains(option.Key);
+                <label>
+                    <input type="@(Model.Check == null ? "checkbox" : "radio")" name="picked" data-choice="@Model.DraftKey(option.Key)" disabled="@taken" checked="@(taken && Model.Check == null)" value="@option.Key">
+                    @if (option.Picture is string picture) {
+                        if (option.Kind == "check") {
+                            <img src="@picture" alt="" loading="lazy">
+                        } else {
+                            <partial name="_MemoryThumb" model="picture" />
+                        }
+                    }
+                    <span>@option.Title<small>@option.Date?.ToString("yyyy.MM.dd") @(taken ? " · 已加入" : option.Note)</small></span>
+                </label>
+            }
+        </div>
+        @if (Model.Results.Items.Count > 0) {
+            <div class="sc-save">
+                <span data-pick-count>勾选后请先保存本页</span>
+                <button class="sc-primary">@(Model.Check == null ? "加入故事集" : "关联日记")</button>
+            </div>
+        }
+    </form>
+    @if (Model.Results.Last > 1) {
+        <nav class="sc-actions">
+            @if (Model.Results.Page > 1) { <a href="@Model.Go(Model.Kind, Model.Results.Page - 1)">上一页</a> }
+            <span>@Model.Results.Page / @Model.Results.Last</span>
+            @if (Model.Results.Page < Model.Results.Last) { <a href="@Model.Go(Model.Kind, Model.Results.Page + 1)">下一页</a> }
+        </nav>
+    }
+</main>

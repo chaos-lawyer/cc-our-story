@@ -19,7 +19,14 @@
     <header class="page-heading shop-heading">
         <p>HEART SHOP</p>
         <h1>心意商城</h1>
-        <span>把想为彼此做的事，变成可以兑换的小心愿。</span>
+        @if (User.IsOwner())
+        {
+            <span>攒心意换心愿，也可以<a class="shop-coupon-link" href="#coupons">免费送一张情侣券 @Icon("chevron-right")</a></span>
+        }
+        else
+        {
+            <span>看看两个人公开的小心愿。</span>
+        }
 
         <div class="shop-stats">
             <span>
@@ -38,7 +45,10 @@
             @if (User.IsOwner())
             {
                 <a class="shop-link" href="/shop/warehouse">
-                    @Icon("package")心愿仓库
+                    @Icon("package")我的心愿
+                </a>
+                <a class="shop-link" href="/admin/shop/publish?gift=true">
+                    @Icon("gift")送你一次
                 </a>
                 <a class="shop-link" href="/admin/shop/publish">
                     @Icon("plus")发布心愿
@@ -51,6 +61,11 @@
         </div>
     </header>
 
+    @if (User.IsOwner())
+    {
+        <partial name="_CoupleCoupons" />
+    }
+
     <section class="shop-help" id="shop-help" aria-labelledby="shop-help-title">
         <h2 id="shop-help-title">@Icon("store")心意商城 · 使用说明</h2>
 
@@ -61,7 +76,7 @@
             </li>
             <li>
                 <b>Step 2</b>
-                <span>挂心愿 —— 在后台「发布心愿」，写下你愿意为对方做的事</span>
+                <span>送你一次 —— 直接送出一份心愿，不花心意，只有你们看得到</span>
             </li>
             <li>
                 <b>Step 3</b>
@@ -69,11 +84,11 @@
             </li>
             <li>
                 <b>Step 4</b>
-                <span>用心愿 —— 到「心愿仓库」发起使用，对方完成并确认后，这份心愿才算完成</span>
+                <span>一起约时间 —— 在「我的心愿」里商量日期，完成后写进日记</span>
             </li>
         </ol>
 
-        <p>温馨提示：心愿发布后不能修改或删除；已使用、已过期的心愿也无法恢复</p>
+        <p>发布者可随时把公开心愿改成仅双方可见。未兑换的心愿和还未约好时间的礼物都能收回。</p>
     </section>
 
     @if (!string.IsNullOrEmpty(Model.Flash))
@@ -179,7 +194,7 @@
                             @if (!item.IsOnSale && item.BuyerName is not null)
                             {
                                 <span>
-                                    @Icon("ticket")@item.BuyerName 已兑换
+                                    @Icon("ticket")@item.BuyerName @(item.IsGift ? "收到礼物" : "已兑换")
                                 </span>
                             }
                         </div>
@@ -187,7 +202,14 @@
 
                     <div class="shop-foot">
                         <span class="shop-price">
-                            @Icon("coins")<strong>@item.Price</strong> 心意
+                            @if (item.IsGift)
+                            {
+                                @Icon("gift")<strong>礼物</strong>
+                            }
+                            else
+                            {
+                                @Icon("coins")<strong>@item.Price</strong><text> 心意</text>
+                            }
                         </span>
 
                         @if (buyable)
@@ -207,6 +229,10 @@
                                 </button>
                             </form>
                         }
+                        else if (User.IsOwner() && item.Status is ShopItemStatus.Redeemed or ShopItemStatus.PendingConfirm or ShopItemStatus.Used)
+                        {
+                            <a href="/shop/warehouse?focus=@item.Id" class="shop-buy">@(item.Status == ShopItemStatus.Used ? "留个纪念" : "看看约定")</a>
+                        }
                         else
                         {
                             <span class="shop-buy is-off">
@@ -214,6 +240,7 @@
                             </span>
                         }
                     </div>
+                    <partial name="_WishControls" model="item" />
                 </article>
             }
         </div>

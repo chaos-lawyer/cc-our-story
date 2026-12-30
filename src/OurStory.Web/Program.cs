@@ -15,6 +15,7 @@ using OurStory.Services;
 using OurStory.Services.Storage;
 using OurStory.Web.Api;
 using OurStory.Web.Infrastructure;
+using OurStory.Web.Infrastructure.Games;
 using OurStory.Web.Synology;
 using System.Text.Encodings.Web;
 using System.Text.Unicode;
@@ -45,14 +46,30 @@ if (lanUrl is not null) {
 }
 
 builder.Services.AddOurStory(store, loaded.Configuration, store.DataDirectory);
+builder.Services.AddSingleton(new PrivateFonts(store.DataDirectory));
 
 builder.Services.AddSingleton(_ => new PrivatePhotoCache(PrivatePhotoCache.Capacity(builder.Configuration)));
 builder.Services.AddSiteAccess(builder.Configuration);
 builder.Services.AddScoped<EditorDrafts>();
+builder.Services.AddScoped<NavigationPreferences>();
+builder.Services.AddScoped<Mailbox>();
+builder.Services.AddScoped<TogetherService>();
+builder.Services.AddScoped<GamePhotos>();
+builder.Services.AddScoped<GameRoom>();
+builder.Services.AddScoped<CoupleChecklist>();
+builder.Services.AddScoped<CouplePacts>();
+builder.Services.AddScoped<PactCare>();
+builder.Services.AddScoped<PactAffinity>();
+builder.Services.AddScoped<PactReviews>();
+builder.Services.AddScoped<PactNotices>();
+builder.Services.AddScoped<VisitorPreview>();
+builder.Services.AddHostedService<LetterScheduler>();
+builder.Services.AddHostedService<FamilyReviewCleanup>();
 builder.Services.AddSingleton<NotificationLinks>();
 builder.Services.AddSingleton<OurStory.Services.Notifications.INotificationLinks>(sp => sp.GetRequiredService<NotificationLinks>());
 builder.Services.AddScoped<MemoryBook>();
 builder.Services.AddScoped<MemoryLocations>();
+builder.Services.AddScoped<StoryShelf>();
 
 // 持久化数据保护密钥，确保容器重启后登录状态与解锁记录保持有效。
 builder.Services.AddDataProtection()
@@ -74,6 +91,10 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
         options.AccessDeniedPath = "/login";
         options.ExpireTimeSpan = TimeSpan.FromDays(30);
         options.SlidingExpiration = true;
+        options.Events.OnCheckSlidingExpiration = context => {
+            if (NavigationEndpoints.IsRefresh(context.Request) || GameRoom.IsRefresh(context.Request)) context.ShouldRenew = false;
+            return Task.CompletedTask;
+        };
         options.Events.OnValidatePrincipal = SiteAccess.ValidateAsync;
         options.Events.OnRedirectToLogin = context => {
             var request = context.Request;
@@ -92,6 +113,10 @@ builder.Services.AddRazorPages(options => {
     // 后台区域统一要求登录；登录页位于前台区域，不受该规则影响。
     _ = options.Conventions.AuthorizeAreaFolder("Admin", "/");
     _ = options.Conventions.AuthorizeFolder("/Memories");
+    _ = options.Conventions.AuthorizeFolder("/Checklist");
+    _ = options.Conventions.AuthorizeFolder("/Pacts");
+    _ = options.Conventions.AuthorizeFolder("/Plans");
+    _ = options.Conventions.AuthorizeFolder("/Collections");
 });
 
 builder.Services.Configure<RouteOptions>(options => options.LowercaseUrls = true);
@@ -158,8 +183,18 @@ app.UseStaticFiles(new StaticFileOptions {
 app.UseAuthorization();
 app.UseDailyVisitReward();
 app.MapRazorPages();
+app.MapFamilyLinks();
 app.MapHeartbeatEndpoints();
+app.MapNavigationEndpoints();
 app.MapMediaEndpoints();
+// 字体只用于两人的页面，即使开放访客浏览也不公开提供字库。
+app.MapGet("/private/fonts/{name}.woff2", (string name, HttpContext context, PrivateFonts fonts) => {
+    if (!context.User.IsOwner()) return Results.NotFound();
+    var stream = fonts.Open(name);
+    if (stream is null) return Results.NotFound();
+    context.Response.Headers.CacheControl = "private, max-age=604800";
+    return Results.Stream(stream, "font/woff2");
+});
 app.MapGet("/avatars/{role}/{id:guid}.webp", async (
     string role, Guid id, HttpContext context, AccountAvatars avatars, CancellationToken ct) => {
     context.Response.Headers.CacheControl = "private, no-store";

@@ -6,6 +6,8 @@
     ViewData["Bundle"] = "anniversaries";
 
     var item = Model.Item;
+    var date = item.NextDate ?? item.OriginalDate;
+    var day = date.ToString("yyyy-MM-dd");
 }
 <main id="main" class="anniversary-detail-page kind-@item.Kind.ToString().ToLowerInvariant()">
     <article class="anniversary-story">
@@ -29,7 +31,7 @@
                 <span class="anniversary-story-lunar">@item.LunarDate.DisplayText</span>
             }
             <h1>@item.Title</h1>
-            <p>@(item.IsToday ? "就在今天" : item.NextDate is null ? "一次被好好收藏的日子" : $"下一次还有 {item.DaysUntil} 天")</p>
+            <p>@(item.IsToday ? "就是今天" : item.OriginalDate > Model.Today ? $"还有 {item.DaysUntil} 天" : item.NextDate is null ? "一次被好好收藏的日子" : $"下一次还有 {item.DaysUntil} 天")</p>
         </header>
 
         <div class="anniversary-story-layout">
@@ -50,18 +52,36 @@
 
             <aside class="anniversary-story-facts">
                 <a class="anniversary-facts-back" href="/anniversaries">@Icon("arrow-left")返回纪念日</a>
-                <div><span>公历日期</span><strong>@item.OriginalDate.ToString("yyyy.MM.dd")</strong></div>
+                <div>
+                    <span>公历日期</span>
+                    <strong>@item.OriginalDate.ToString("yyyy.MM.dd")</strong>
+                    @if (item.RepeatYearly && item.OriginalDate < Model.Today && Model.History.Any(y => y.Ordinal == 0)) {
+                        <a class="anniversary-origin" href="#year-0">回看第一次 @Icon("chevron-down")</a>
+                    }
+                </div>
                 @if (item.CalendarType == AnniversaryCalendarType.Lunar)
                 {
                     <div><span>原农历日期</span><strong>@item.LunarDate.ShortText</strong></div>
                 }
-                @if (item.NextDate is not null)
+                @if (item.NextDate is not null && item.NextDate != item.OriginalDate)
                 {
-                    <div><span>下一次</span><strong>@item.NextDate.Value.ToString("yyyy.MM.dd")</strong></div>
+                    <div><span>@(item.IsToday ? "今天" : "下一次")</span><strong><time datetime="@day">@item.NextDate.Value.ToString("yyyy.MM.dd")</time></strong></div>
                 }
-                <div><span>已经走过</span><strong>@Math.Max(1, Model.Today.DayNumber - item.OriginalDate.DayNumber + 1) 天</strong></div>
+                @if (item.OriginalDate < Model.Today) {
+                    <div><span>从那天算起</span><strong>第 @(Model.Today.DayNumber - item.OriginalDate.DayNumber + 1) 天</strong></div>
+                }
                 @if (User.IsOwner())
                 {
+                    var occasion = item.RepeatYearly && item.Years > 0 ? $"第 {item.Years} 周年" : "这一天";
+                    <a class="anniversary-edit-link anniversary-prepare" href="/plans/detail?day=@item.Id">@(Model.CurrentPlan == null
+                        ? $"一起准备{occasion}" : $"查看{occasion}的计划")</a>
+                    @if (date >= Model.Today) {
+                        <a class="anniversary-edit-link" href="/letters?date=@day">留到那天拆</a>
+                    } else if (!item.RepeatYearly) {
+                        <p>这天成了我们的纪念日吗？编辑时可以选择每年重逢。</p>
+                    }
+                    <a class="anniversary-edit-link" href="/admin/moments/edit?date=@day&from=anniversaries&anniversary=@item.Id">我眼里的这一天</a>
+                    <a class="anniversary-edit-link" href="/memories/calendar?year=@date.Year&month=@date.Month#day-@date.Day">翻到这一天</a>
                     <a class="anniversary-edit-link" href="/admin/anniversaries/edit/@item.Id">@Icon("pen-line")编辑这篇纪念日</a>
                 }
                 <nav class="anniversary-story-nav" aria-label="纪念日文章导航">
@@ -86,5 +106,27 @@
                 </nav>
             </aside>
         </div>
+        @if (Model.History.Count > 0) {
+            <section class="anniversary-years" aria-labelledby="year-heading">
+                <h2 id="year-heading">@(item.RepeatYearly || Model.History.Count > 1 ? "历年的这一天" : "这一天的日记")</h2>
+                @foreach (var year in Model.History) {
+                    var iso = year.Date.ToString("yyyy-MM-dd");
+                    <div id="year-@year.Ordinal">
+                        <div>
+                            <time datetime="@iso">@year.Date.ToString("yyyy.MM.dd")@(year.Ordinal > 0 ? $" · 第 {year.Ordinal} 周年" : item.RepeatYearly ? " · 最初的日子" : "")</time>
+                            @if (year.Date <= Model.Today) {
+                                <a href="/admin/moments/edit?date=@iso&from=anniversaries&anniversary=@item.Id" aria-label="写下 @iso 的故事">@Icon("pen-line") @(year.Date == Model.Today ? "写今天" : "补记")</a>
+                            }
+                        </div>
+                        @if (year.Plan is {} plan) {
+                            <a href="@PlanBook.Link(plan.Id)">@(plan.Archived ? "已归档" : "一起计划") · @plan.Title</a>
+                        }
+                        @foreach (var diary in year.Diaries) {
+                            <a href="/moments/@diary.Slug">@Icon("book-heart") @diary.Title</a>
+                        }
+                    </div>
+                }
+            </section>
+        }
     </article>
 </main>

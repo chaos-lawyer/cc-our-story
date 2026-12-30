@@ -41,8 +41,23 @@
 
         <div class="editor-side">
             <div class="admin-panel">
-                <h2>@Icon("settings")题目参数</h2>
+                <h2>@Icon("settings")一起聊聊</h2>
 
+                <label class="field">
+                    <span>什么时候聊？</span>
+                    <select asp-for="Input.When" data-affinity-when>
+                        <option value="queue">排进每日一题</option>
+                        <option value="tonight">今晚就聊（现在开启）</option>
+                        <option value="date">留到指定的一天</option>
+                    </select>
+                    <small>今晚和指定日的话题单独保留，随时都能回来答，不额外计心意。</small>
+                </label>
+                <div data-affinity-date>
+                    <label class="field">
+                        <span>哪一天打开</span>
+                        <input asp-for="Input.OpenOn" type="date" min="@Model.Today.ToString("yyyy-MM-dd")">
+                    </label>
+                </div>
                 <label class="field">
                     <span>题型</span>
                     <select asp-for="Input.Type" data-affinity-question-type>
@@ -69,10 +84,10 @@
             <div class="admin-panel affinity-seal-panel">
                 <h2>@Icon("lock")封存确认</h2>
                 <ul>
-                    <li>题目按创建顺序等待使用</li>
+                    <li>到约好的日子才能一起打开问题</li>
                     <li>后台不再显示题干和选项</li>
                     <li>不能编辑或删除已封存题目</li>
-                    <li>每道题只会成为一次每日题</li>
+                    <li>跳过的每日题会放回题库</li>
                 </ul>
                 <div class="form-actions">
                     <button class="btn" type="submit">@Icon("lock")检查并封存</button>

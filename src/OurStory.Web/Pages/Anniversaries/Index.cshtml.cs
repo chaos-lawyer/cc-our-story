@@ -55,12 +55,12 @@ public class IndexModel(IAnniversaryService anniversaries, SiteClock clock, Medi
     }
 
     /// <summary>
-    /// 按剩余天数返回年度提醒，用于滚动加载
+    /// 按剩余天数返回近期提醒，用于滚动加载
     /// </summary>
     public async Task<JsonResult> OnGetUpcomingAsync(int skip = 0, int take = 10, CancellationToken cancellationToken = default) {
         var today = clock.Today;
         var all = (await anniversaries.GetForViewerAsync(User.IsOwner(), cancellationToken))
-            .Where(item => item.RepeatYearly && !item.IsArchived)
+            .Where(item => !item.IsArchived && item.NextDate != null)
             .OrderBy(item => item.DaysUntil)
             .ThenBy(item => item.Title)
             .ToArray();
@@ -181,7 +181,7 @@ public class IndexModel(IAnniversaryService anniversaries, SiteClock clock, Medi
             originalDate = item.OriginalDate.ToString("yyyy-MM-dd"),
             nextDate = item.NextDate?.ToString("yyyy-MM-dd"),
             daysUntil = item.DaysUntil,
-            dayNumber = Math.Max(1, today.DayNumber - item.OriginalDate.DayNumber + 1),
+            dayNumber = today.DayNumber - item.OriginalDate.DayNumber + 1,
             repeatYearly = item.RepeatYearly,
             isPrivate = item.IsPrivate,
             isArchived = item.IsArchived

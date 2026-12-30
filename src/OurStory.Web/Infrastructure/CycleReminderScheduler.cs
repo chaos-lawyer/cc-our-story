@@ -77,11 +77,11 @@ internal sealed class CycleReminderScheduler(
             // 标记当天已完成检查，避免在无待发送提醒时重复计算。
             setting.LastCycleOn = today;
 
-            foreach (var reminder in await cycles.GetDueRemindersAsync(setting.UserId, cancellationToken)) {
+            if ((await cycles.GetDueRemindersAsync(setting.UserId, cancellationToken)).Count > 0) {
                 _ = queue.Enqueue(NotificationRequest.ToUser(
                     NotificationTopic.Cycle,
                     setting.UserId,
-                    new PushMessage(reminder.Title, reminder.Body, "/cycles", reminder.Tag)));
+                    new PushMessage("小窝有一条提醒", "打开小窝查看。", "/cycles", "private-reminder")));
             }
         }
 

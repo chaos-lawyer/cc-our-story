@@ -362,13 +362,26 @@
     if (!slider || !output) return;
 
     const unit = output.dataset.sliderUnit || '';
-    const show = () => { output.textContent = slider.value + unit; };
+    const show = () => {
+      output.textContent = slider.value + unit;
+      slider.setAttribute('aria-valuetext', output.textContent);
+    };
 
     show();
     slider.addEventListener('input', show);
   });
 
   document.querySelectorAll('[data-affinity-question-editor]').forEach((editor) => {
+    const when = editor.querySelector('[data-affinity-when]');
+    const date = editor.querySelector('[data-affinity-date]');
+    const showDate = () => {
+      date.hidden = when.value !== 'date';
+      const field = date.querySelector('input');
+      field.disabled = date.hidden;
+      field.required = !date.hidden;
+    };
+    when.addEventListener('change', showDate);
+    showDate();
     const type = editor.querySelector('[data-affinity-question-type]');
     const optionsContainer = editor.querySelector('[data-affinity-options-container]');
     const options = optionsContainer && optionsContainer.querySelector('textarea');
@@ -388,6 +401,21 @@
     };
 
     type.addEventListener('change', refresh);
+    refresh();
+  });
+
+  document.querySelectorAll('[data-shop-form]').forEach(form => {
+    const gift = form.querySelector('[name="Input.Gift"][value="true"]');
+    const paid = form.querySelector('[data-paid-wish]');
+    const date = form.querySelector('[data-gift-date]');
+    const note = form.querySelector('[data-gift-note]');
+    const refresh = () => {
+      paid.hidden = gift.checked;
+      note.hidden = date.hidden = !gift.checked;
+      date.querySelector('input').disabled = date.hidden;
+      paid.querySelectorAll('input').forEach(input => { input.disabled = paid.hidden; });
+    };
+    form.querySelectorAll('[name="Input.Gift"]').forEach(option => option.addEventListener('change', refresh));
     refresh();
   });
 

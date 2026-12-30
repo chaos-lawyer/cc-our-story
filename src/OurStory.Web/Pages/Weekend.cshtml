@@ -1,0 +1,126 @@
+@page "/weekend"
+@model OurStory.Web.Pages.WeekendModel
+@{
+    ViewData["Title"] = "周末默契";
+    ViewData["ActiveNav"] = "weekend";
+    ViewData["Bundle"] = "together";
+    var round = Model.Round;
+    var sat = round.Saturday;
+    var stamp = sat.ToString("yyyy-MM-dd");
+    var sun = sat.AddDays(1);
+    var next = Model.Current.AddDays(7);
+}
+<main class="tg-page" id="main">
+    <header class="tg-head">
+        <a href="/">@Icon("arrow-left") 回家</a>
+        <a href="/habits">一起坚持 @Icon("chevron-right")</a>
+    </header>
+    <section class="tg-hero tg-outing">
+        <div>
+            <h1>周末默契</h1>
+            <p>@sat.ToString("M 月 d 日") 至 @sun.ToString("M 月 d 日")，选出我们都想去的约会。</p>
+        </div>
+        <div class="tg-emblem" aria-hidden="true">@Icon("calendar-heart")@Icon("sparkles")</div>
+    </section>
+    <nav class="tg-weeks tg-row" aria-label="切换周末">
+        <a href="/weekend" aria-current="@(sat == Model.Current ? "page" : null)">这个周末</a>
+        <a href="/weekend?date=@next.ToString("yyyy-MM-dd")" aria-current="@(sat == next ? "page" : null)">下个周末</a>
+        <a class="tg-right" href="/shop/warehouse">我的心愿 @Icon("chevron-right")</a>
+    </nav>
+    @if (Model.WeekendNotice != null) {
+        <p class="tg-message" role="status">@Model.WeekendNotice</p>
+    }
+    @if (round.Mine.Count == 0 && round.Open) {
+        <h2>挑出最想做的三件事</h2>
+        <p class="tg-sub">@(round.PartnerSubmitted ? "对方已经选好。你选好后就能一起揭晓。" : "各自选三件，提交后不能更改。两个人都选好才揭晓。")</p>
+        <form method="post" asp-page-handler="Vote" class="tg-vote">
+            <input type="hidden" name="date" value="@stamp">
+            <div class="tg-choices">
+                @foreach (var idea in TogetherService.Ideas) {
+                    <label class="tg-option">
+                        <input type="checkbox" name="choices" value="@idea.Id">
+                        @Icon(idea.Icon)
+                        <strong>@idea.Title</strong><small>@idea.Detail</small>
+                    </label>
+                }
+            </div>
+            <div class="tg-submit tg-row">
+                <span role="status" data-picks>选三件告诉对方</span>
+                <button type="submit" class="tg-primary tg-right">收好我的选择 @Icon("arrow-right")</button>
+            </div>
+        </form>
+    } else if (!round.Revealed) {
+        <section class="tg-card">
+            <h2>@(round.Open ? "等对方选好，再一起看" : "这次没能一起揭晓")</h2>
+            @if (round.Mine.Count > 0) {
+                <p>我选了 @string.Join("、", round.Mine.Select(i => i.Title))。</p>
+            }
+            @if (round.Open) { <a class="tg-link" href="/weekend?date=@stamp">@Icon("history") 看看进展</a> }
+        </section>
+    } else {
+        <section class="tg-card tg-results">
+            <h2>@(round.Matches.Count > 0 ? $"我们都想做的 {round.Matches.Count} 件事" : "这次想的有点不一样")</h2>
+            @if (round.Plan is { Withdrawn: false } plan) {
+                <div class="tg-plan">
+                    <strong>@Icon("calendar-heart") @plan.Title</strong>
+                    @if (plan.Finished is { } day) {
+                        <p>@day.ToString("yyyy 年 M 月 d 日") 一起完成了</p>
+                        <div class="tg-row">
+                            <a class="tg-primary" href="/admin/moments/edit?from=wish&amp;wishId=@plan.Id&amp;date=@day.ToString("yyyy-MM-dd")">@Icon("pen-line") 写日记</a>
+                            @if (round.ChecklistId is { } id) {
+                                <a class="tg-link" href="/checklist?focus=@id#item-@id">@Icon("camera") 去清单补照片</a>
+                            } else {
+                                <form method="post" asp-page-handler="Keep">
+                                    <input type="hidden" name="date" value="@stamp">
+                                    <button type="submit">@Icon("camera") 加入清单并补照片</button>
+                                </form>
+                            }
+                        </div>
+                    } else {
+                        @if (plan.Agreed is { } agreed) { <p>约好了，@agreed.ToString("M 月 d 日") 见。</p> }
+                        @if (plan.Proposed is { } proposed) { <p>@proposed.ToString("M 月 d 日") 的提议还在等回应。</p> }
+                        <a class="tg-primary" href="/shop/warehouse?focus=@plan.Id">查看约会安排 @Icon("arrow-right")</a>
+                    }
+                </div>
+                @if (round.Matches.Count > 1) {
+                    <p>还想一起做 @string.Join("、", round.Matches.Where(i => i.Title != plan.Title).Select(i => i.Title))。</p>
+                }
+            } else if (round.Matches.Count == 0) {
+                <p>各挑一件说说为什么喜欢，或给对方送一张情侣券。</p>
+                <a class="tg-link" href="/shop#coupons">@Icon("ticket") 挑一张券</a>
+            } else {
+                @if (round.Open) { <p>先约一件，等对方确认日期。之后还可以商量改期。</p> }
+                @foreach (var idea in round.Matches) {
+                    <div class="tg-match" data-match="@idea.Id">
+                        <strong>@Icon(idea.Icon) @idea.Title</strong>
+                        @if (round.Open) {
+                            <form method="post" asp-page-handler="Plan" class="tg-row">
+                                <input type="hidden" name="date" value="@stamp">
+                                <input type="hidden" name="idea" value="@idea.Id">
+                                <select aria-label="约会日期，@idea.Title" name="when">
+                                    @if (sat >= Model.Today) { <option value="@stamp">周六 @sat.ToString("M/d")</option> }
+                                    <option value="@sun.ToString("yyyy-MM-dd")">周日 @sun.ToString("M/d")</option>
+                                </select>
+                                <button class="tg-primary" type="submit">加入约会</button>
+                            </form>
+                        }
+                    </div>
+                }
+            }
+        </section>
+        <section class="tg-answers">
+            <div><h2>我选的</h2>@foreach (var item in round.Mine) { <p>@item.Title</p> }</div>
+            <div><h2>对方选的</h2>@foreach (var item in round.Theirs) { <p>@item.Title</p> }</div>
+        </section>
+    }
+    @if (round.History.Count > 0) {
+        <details class="tg-guide">
+            <summary>一起选过的周末</summary>
+            <div class="tg-row">
+                @foreach (var date in round.History) {
+                    <a class="tg-link" href="/weekend?date=@date.ToString("yyyy-MM-dd")">@date.ToString("yyyy 年 M 月 d 日")</a>
+                }
+            </div>
+        </details>
+    }
+</main>

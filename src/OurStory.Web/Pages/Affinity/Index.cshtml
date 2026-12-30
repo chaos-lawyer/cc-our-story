@@ -13,7 +13,7 @@
         <p>DAILY HEART TALK</p>
         <h1>心有灵犀</h1>
         <span>每天一个小问题，离彼此更近一点</span>
-        <a class="affinity-manage" href="/admin/affinity">@Icon("pen-line")管理心有灵犀</a>
+        <a class="affinity-manage" href="/admin/affinity/create">@Icon("pen-line")留一个问题给你</a>
     </section>
 
     <div class="affinity-shell">
@@ -26,20 +26,32 @@
             <p class="affinity-notice is-error">@Icon("circle-alert")@Model.Error</p>
         }
 
-        <section class="affinity-stats" aria-label="答题统计">
-            <article class="affinity-stat is-rose"><span>@Icon("message-circle-heart")累计答题</span><strong>@stats.TotalAnswers</strong><small>次认真写下自己的答案</small></article>
-            <article class="affinity-stat is-gold"><span>@Icon("history")连续答题</span><strong>@stats.CurrentStreak</strong><small>天一直在认真回答</small></article>
-            <article class="affinity-stat is-lilac"><span>@Icon("circle-check")答案相同</span><strong>@stats.SameChoiceAnswerDays</strong><small>次在选择题中选择相同</small></article>
-            <article class="affinity-stat is-mint"><span>@Icon("pen-line")我的出题</span><strong>@stats.CreatedQuestions</strong><small>道由我留给彼此的问题</small></article>
-        </section>
+        @if (Model.Dashboard.Invitations.Count > 0 || Model.Dashboard.TalkId != 0)
+        {
+            var dates = Model.Dashboard.Invitations.ToLookup(item => item.OpenOn);
+            <nav class="talk-links talk-topics" aria-label="选择话题">
+                <a href="/affinity?talk=0" aria-current="@(Model.Dashboard.TalkId == 0 ? "page" : null)">每日一题</a>
+                @foreach (var invitation in Model.Dashboard.Invitations)
+                {
+                    <a href="/affinity?talk=@invitation.Id" aria-current="@(Model.Dashboard.TalkId == invitation.Id ? "page" : null)">
+                        @invitation.OpenOn.ToString("M月d日") · 手写题
+                        @if (dates[invitation.OpenOn].Count() > 1)
+                        {
+                            <text>#@invitation.Id</text>
+                        }
+                        @(invitation.Revealed ? "已揭晓" : "")
+                    </a>
+                }
+            </nav>
+        }
 
         @if (today is null)
         {
             <section class="today-card affinity-empty">
                 <span>@Icon("sparkles")</span>
                 <h2>今天的题目还在路上</h2>
-                <p>题库中暂时没有启用的题目，请先在后台添加或启用题目。</p>
-                <a class="affinity-button" href="/admin/affinity">管理题库</a>
+                <p>今天先歇一歇，或写下一个想听对方回答的问题。</p>
+                <a class="affinity-button" href="/admin/affinity/create">写一个问题</a>
             </section>
         }
         else
@@ -59,12 +71,13 @@
                         <span class="category">@today.Category</span>
                     </span>
                 </header>
-                <p class="today-question-label">TODAY'S QUESTION</p>
+                <p class="today-question-label">@(Model.Dashboard.TalkId == 0 ? "TODAY’S QUESTION" : "A QUESTION FOR US")</p>
                 <h2 id="daily-question">@today.Question</h2>
 
                 @if (!today.HasAnswered)
                 {
                     <form method="post" asp-page-handler="Answer" class="answer-form" autocomplete="off" data-answer-form>
+                        <input type="hidden" name="talk" value="@Model.Dashboard.TalkId">
                         <input type="hidden" name="dailyQuestionId" value="@today.DailyQuestionId">
                         @if (today.Type == AffinityQuestionType.OpenEnded)
                         {
@@ -72,7 +85,7 @@
                                 <span>写下你的回答</span>
                                 <textarea name="textAnswer" rows="5" maxlength="1000" required
                                           placeholder="把此刻真实的想法告诉 TA……"></textarea>
-                                <small>最多 1000 字；双方提交后才会一起揭晓</small>
+                                <small>最多 1000 字</small>
                             </label>
                         }
                         else
@@ -104,16 +117,27 @@
                             </div>
                         </dialog>
                     </form>
+                    <div class="talk-links">
+                        <a href="/">稍后再答</a>
+                        @if (today.CanDefer)
+                        {
+                            <form method="post" asp-page-handler="Defer">
+                                <input type="hidden" name="id" value="@today.DailyQuestionId">
+                                <button type="submit">换一题，这题留到以后</button>
+                            </form>
+                        }
+                    </div>
                 }
                 else if (!today.IsRevealed)
                 {
                     var myAnswer = today.Type == AffinityQuestionType.OpenEnded
                         ? today.MyAnswer!.Text
                         : string.Join("、", today.MyAnswer!.SelectedOptionIndexes.Select(index => today.Options[index]));
-                    <div class="waiting-state">
+                    <div class="waiting-state" data-waiting-id="@today.DailyQuestionId" data-talk="@Model.Dashboard.TalkId">
                         <span class="waiting-hearts">@Icon("heart")@Icon("sparkles")</span>
                         <h3>你的答案已经提交</h3>
-                        <p>等待 @Model.PartnerName 回答……双方完成后会在这里一起揭晓。</p>
+                        <p>等待 @Model.PartnerName 回答……双方完成后会自动揭晓。</p>
+                        <div class="talk-links"><a href="/affinity?talk=@Model.Dashboard.TalkId">刷新看看</a></div>
                         <div class="waiting-answer-meta">
                             <span class="my-hidden-answer">@Icon("lock")你的选择：@myAnswer</span>
                             @if (today.MyAnsweredAt is { } answeredAt)
@@ -158,11 +182,31 @@
                                 <strong>@partnerAnswer</strong>
                             </div>
                         </div>
-                        <p class="reveal-note">@(Icon("sparkles"))<span>每一个答案，都在帮你们更了解彼此</span>@(Icon("sparkles"))</p>
+                        <p class="reveal-note">@(today.HasSameAnswer ? "原来我们想到一起了。什么时候去试试？" : "有点好奇，你当时想到了什么？")</p>
+                        <div class="talk-links">
+                            <a href="/letters?text=想听听你写下这个答案时想到了什么。">@(today.Type == AffinityQuestionType.OpenEnded ? "写信问问你" : "为什么选这个？")</a>
+                            <a href="/admin/shop/publish?gift=true">把它约下来</a>
+                            @if (Model.PactSources.Contains(today.DailyQuestionId))
+                            {
+                                <a href="/pacts/write?affinity=@today.DailyQuestionId">商量成公约</a>
+                            }
+                        </div>
                     </div>
                 }
             </section>
         }
+
+        <details class="talk-stats">
+            <summary>看看我们的答题统计</summary>
+            <section class="affinity-stats" aria-label="答题统计">
+                <article class="affinity-stat is-rose"><span>@Icon("message-circle-heart")答题天数</span><strong>@stats.TotalAnswers</strong><small>天认真写下自己的答案</small></article>
+                <article class="affinity-stat is-gold"><span>@Icon("history")连续答题</span><strong>@stats.CurrentStreak</strong><small>天一直在认真回答</small></article>
+                <article class="affinity-stat is-lilac"><span>@Icon("circle-check")答案相同</span><strong>@stats.SameChoiceAnswerDays</strong><small>次在选择题中选择相同</small></article>
+                <article class="affinity-stat is-mint"><span>@Icon("pen-line")我的出题</span><strong>@stats.CreatedQuestions</strong><small>道由我留给彼此的问题</small></article>
+            </section>
+
+        </details>
+        <a class="affinity-manage" href="/admin/affinity">查看封存记录</a>
 
         <section class="affinity-history" aria-labelledby="history-title">
             <header>
@@ -217,6 +261,10 @@
                                     <p>@item.PartnerAnswer</p>
                                 </section>
                             </div>
+                            @if (item.DailyQuestionId != today?.DailyQuestionId && Model.PactSources.Contains(item.DailyQuestionId))
+                            {
+                                <a class="history-pact" href="/pacts/write?affinity=@item.DailyQuestionId">商量成公约 @Icon("arrow-right")</a>
+                            }
                         </article>
                     }
                 </div>

@@ -1,0 +1,16 @@
+<section id="coupons" tabindex="-1" class="coupon-shelf" aria-labelledby="coupon-title">
+    <header>
+        <h2 id="coupon-title">@Icon("ticket") 送你一张情侣券</h2>
+        <a href="/weekend">周末默契 @Icon("chevron-right")</a>
+    </header>
+    <p>挑一张，再写上自己的话。只送给对方，不扣心意，没有期限。</p>
+    <div class="coupon-tray" tabindex="0" aria-label="左右滑动挑选情侣券">
+        @foreach (var coupon in CoupleCoupon.All) {
+            <a href="@coupon.Url" class="coupon-sample" data-coupon="@coupon.Key">
+                <span>@Icon(coupon.Icon) @coupon.Title</span>
+                <small>@coupon.Message</small>
+                <b>写给你 @Icon("arrow-right")</b>
+            </a>
+        }
+    </div>
+</section>

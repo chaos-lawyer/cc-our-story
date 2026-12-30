@@ -14,8 +14,10 @@ using System.Text.Json;
 namespace OurStory.Web.Synology;
 
 public sealed record PhotoUploadResponse(PhotoChoice? Item, string Message, bool Partial, bool Duplicate = false);
+public sealed record UploadAlbumPage(IReadOnlyList<SynologyAlbum> Items, bool HasMore, int? NextOffset,
+    long? DefaultAlbumId, string Scope);
 public sealed record BindingStatus(string? Account, string? Warning = null, bool Paused = false,
-    int PhotoCount = 0, int MomentCount = 0, string? ForgetToken = null);
+    int PhotoCount = 0, int MomentCount = 0, string? ForgetToken = null, int VideoCount = 0);
 public sealed record PickerState(int User, string? Account, string? Scope, string? Warning);
 public sealed record PhotoChoice(string Id, string Name, string Token, string ThumbUrl);
 
@@ -62,16 +64,16 @@ public sealed partial class SynologyLibrary(
                 warning = ex.Message;
             }
         }
-        var (photos, moments) = await ImpactAsync(binding, ct);
-        var token = ForgetProtector(binding).Protect($"{photos}/{moments}", TimeSpan.FromMinutes(15));
-        return new(binding.Account, warning, paused, photos, moments, token);
+        var (photos, moments, videos) = await ImpactAsync(binding, ct);
+        var token = ForgetProtector(binding).Protect($"{photos}/{moments}/{videos}", TimeSpan.FromMinutes(15));
+        return new(binding.Account, warning, paused, photos, moments, token, videos);
     }
 
-    private async Task<(int Photos, int Moments)> ImpactAsync(SynologyBinding binding, CancellationToken ct) {
+    private async Task<(int Photos, int Moments, int Videos)> ImpactAsync(SynologyBinding binding, CancellationToken ct) {
         var refs = db.SynologyReferences.Where(x => x.BindingId == binding.Id);
         var photos = await refs.CountAsync(ct);
         var moments = await refs.Where(x => x.MomentId.HasValue).Select(x => x.MomentId).Distinct().CountAsync(ct);
-        return (photos, moments);
+        return (photos, moments, await db.SynologyVideos.CountAsync(v => v.BindingId == binding.Id, ct));
     }
 
     public async Task ConnectAsync(int userId, string account, string password, string? otp, CancellationToken ct) {
@@ -138,7 +140,7 @@ public sealed partial class SynologyLibrary(
         if (binding is null) {
             return;
         }
-        var (photos, moments) = await ImpactAsync(binding, ct);
+        var (photos, moments, videos) = await ImpactAsync(binding, ct);
         string? confirmed = null;
         try {
             if (!string.IsNullOrWhiteSpace(token) && token.Length < 2048) {
@@ -147,8 +149,8 @@ public sealed partial class SynologyLibrary(
         } catch (CryptographicException) {
             // 对过期、伪造和其他账号的确认一律要求重新查看影响范围。
         }
-        if (confirmed != $"{photos}/{moments}") {
-            throw new SynologyException("删除确认已失效或照片数量已变化，请刷新页面并重新确认。");
+        if (confirmed != $"{photos}/{moments}/{videos}") {
+            throw new SynologyException("删除确认已失效或引用数量已变化，请刷新页面并重新确认。");
         }
         db.SynologyBindings.Remove(binding);
         await db.SaveChangesAsync(ct);
@@ -177,9 +179,36 @@ public sealed partial class SynologyLibrary(
             token, "/admin/synology?handler=Thumb&token=" + token);
     }
 
-    public async Task<SynologyPage<SynologyAlbum>> UploadAlbumsAsync(int userId, int offset, CancellationToken ct) {
+    public async Task<UploadAlbumPage> UploadAlbumsAsync(int userId, int offset, CancellationToken ct, bool diary = false) {
         var binding = await CurrentAsync(userId, ct);
-        return await uploads.UploadAlbumsAsync(Session(binding), offset, PageSize, ct);
+        var session = Session(binding);
+        var page = await uploads.UploadAlbumsAsync(session, offset, PageSize, ct);
+        var items = page.Items;
+        var preferred = diary ? binding.DefaultUploadAlbumId : null;
+        // 默认相册可能在后面的分页。只按编号额外查一次，不改变群晖的翻页偏移。
+        if (offset == 0 && preferred is long id && !items.Any(x => x.Id == id)) {
+            try {
+                if (await uploads.UploadAlbumAsync(session, id, ct) is { } album) {
+                    items = [album, .. items];
+                }
+            } catch (SynologyException error) when (!error.Expired) {
+                // 相册已删除或暂时无法验证。保留默认编号，让用户明确改选后再上传。
+            }
+        }
+        return new(items, page.HasMore, page.NextOffset, preferred, SessionKey(binding));
+    }
+
+    public async Task SetDefaultAlbumAsync(int userId, long? albumId, string? scope, CancellationToken ct) {
+        using var lease = await receipts.EnterAsync(userId, ct);
+        var binding = await CurrentAsync(userId, ct, tracking: true);
+        if (scope != SessionKey(binding)) {
+            throw new SynologyException("绑定发生变化，请重新确认上传目标。", true);
+        }
+        if (albumId is long id && (id <= 0 || await uploads.UploadAlbumAsync(Session(binding), id, ct) is null)) {
+            throw new SynologyException("只能选择自己未共享的手动相册，请刷新相册后重选。");
+        }
+        binding.DefaultUploadAlbumId = albumId;
+        await db.SaveChangesAsync(ct);
     }
 
     public async Task<PhotoUploadResponse> UploadAsync(int userId, byte[] bytes, long? albumId, CancellationToken ct, string? expectedScope = null) {
@@ -247,7 +276,7 @@ public sealed partial class SynologyLibrary(
     public async Task<SynologyImage?> ReadAsync(int viewerId, Guid id, SynologySize size, CancellationToken ct, Action<string>? issue = null) {
         var cutoff = DateTimeOffset.UtcNow - SynologyPictures.PendingLifetime;
         var allowed = db.SynologyReferences.AsNoTracking()
-            .Where(x => x.Id == id &&
+            .Where(x => x.Id == id && (x.MomentId == null || x.Moment!.Status != MomentStatus.Trashed) &&
                 (x.MomentId != null || x.EditorDraftId != null || x.CreatedAt >= cutoff))
             .Where(x => (x.Binding.UserId == viewerId && db.Users.Any(u => u.Id == viewerId && u.IsActive && u.Role != UserRole.Guest)) ||
                 (x.Moment != null && x.Moment.Status == MomentStatus.Published &&
@@ -295,8 +324,9 @@ public sealed partial class SynologyLibrary(
 
     private bool SameServer(SynologyBinding binding) => binding.Server == options.Server?.AbsoluteUri;
 
-    private async Task<SynologyBinding> CurrentAsync(int userId, CancellationToken ct) {
-        var binding = await db.SynologyBindings.AsNoTracking().SingleOrDefaultAsync(x => x.UserId == userId, ct);
+    private async Task<SynologyBinding> CurrentAsync(int userId, CancellationToken ct, bool tracking = false) {
+        var bindings = tracking ? db.SynologyBindings : db.SynologyBindings.AsNoTracking();
+        var binding = await bindings.SingleOrDefaultAsync(x => x.UserId == userId, ct);
         if (binding is null || !SameServer(binding)) {
             throw new SynologyException("请先在账号页绑定当前群晖服务器。", true);
         }

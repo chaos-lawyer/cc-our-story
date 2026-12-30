@@ -30,7 +30,7 @@ async function substitute(route) {
       return route.fulfill({ json: { items, hasMore: false } });
     }
     if (handler === 'Albums' || handler === 'UploadAlbums') {
-      return route.fulfill({ json: { items: [{ id: 32, name: '测试相册' }], hasMore: false } });
+      return route.fulfill({ json: { items: [{ id: 32, name: '测试相册' }], hasMore: false, scope } });
     }
     if (handler === 'Thumb' || handler === 'Preview') return route.fulfill({ contentType: 'image/png', body: image });
     if (handler === 'Upload') {

@@ -1,0 +1,76 @@
+@page "/plans/new"
+@model OurStory.Web.Pages.Plans.NewModel
+@{
+    ViewData["Title"] = "新建计划";
+    ViewData["Bundle"] = "nest";
+    ViewData["ActiveNav"] = "plans";
+    var kind = Model.Kind;
+    var wish = Model.Wish;
+}
+<main id="main" class="nest plan-book">
+    <header>
+        @if (wish != null) {
+            <a href="@PlanBook.WishLink(wish.Id)">← 恋爱清单</a>
+            <h1>把心愿变成计划</h1>
+            <p>心愿会留在清单里，等真正实现了再打勾。</p>
+        } else {
+            <a href="/plans">← 一起计划</a>
+            @if (Model.Day != null) {
+                <h1>一起准备这一天</h1>
+                <p>为这个纪念日建一份计划，一起商量和分工。</p>
+            } else {
+                <h1>@(kind.Key == "custom" ? "自定义计划" : kind.Name)</h1>
+                <p>@kind.Hint</p>
+            }
+        }
+    </header>
+    @if (wish != null && Model.Destinations.Count > 0) {
+        <details class="nest-card" id="link-plan">
+            <summary>已有安排？关联到现有计划</summary>
+            <form method="post" asp-page-handler="Link">
+                <input type="hidden" name="item" value="@wish.Id" />
+                <input type="hidden" name="version" value="@wish.Version" />
+                <label>把「@wish.Title」放进<select required name="project">
+                    @foreach (var plan in Model.Destinations) {
+                        <option value="@plan.Id">@PlanBook.KindOf(plan).Name · @plan.Title</option>
+                    }
+                </select></label>
+                <button>关联计划</button>
+            </form>
+        </details>
+    }
+    <form id="new-plan" class="nest-card" method="post">
+        <div asp-validation-summary="All" role="alert"></div>
+        @if (wish != null) {
+            <input type="hidden" name="item" value="@wish.Id" />
+            <input type="hidden" name="version" value="@wish.Version" />
+            @if (Model.Title != wish.Title || wish.Note.Length > 0) {
+                <div class="wish-source">
+                    <strong>@wish.Title</strong>
+                    @if (wish.Note.Length > 0) { <p>@wish.Note</p> }
+                </div>
+            }
+        }
+        <label>计划名称<input name="title" required maxlength="80" value="@Model.Title" placeholder="@kind.Example" /></label>
+        @if (wish != null || Model.Day != null) {
+            <label>计划类型<select name="kind">
+                @foreach (var k in PlanBook.Kinds) {
+                    <option value="@k.Key" selected="@(k.Key == kind.Key)">@k.Name</option>
+                }
+            </select></label>
+        } else {
+            <input type="hidden" name="kind" value="@kind.Key" />
+        }
+        @if (Model.Day is {} day) {
+            <input type="hidden" name="day" value="@day.Id" />
+            <input type="hidden" name="ordinal" value="@Model.Ordinal" />
+            <small>关联纪念日 · @day.Title · @Model.Date?.ToString("yyyy.MM.dd")</small>
+        } else {
+            <label>@(wish != null ? "目标日" : kind.DateLabel)（选填）<input type="date" name="date" min="1902-01-01" max="2099-12-31" value="@Model.Date?.ToString("yyyy-MM-dd")" /></label>
+            <label class="nest-check"><input type="checkbox" name="remember" value="true" checked="@Model.Remember" />也记入纪念日，只记这一次</label>
+            <small>计划只对彼此可见。定好日期后，双人日历里也能看到。</small>
+        }
+        <button class="primary">@(wish == null ? "创建计划" : "创建并关联计划")</button>
+    </form>
+    @if (kind.Key == "wedding" && wish == null) { <partial name="_WeddingLinks" /> }
+</main>

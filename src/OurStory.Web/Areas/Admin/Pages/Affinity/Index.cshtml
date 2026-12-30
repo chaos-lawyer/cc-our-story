@@ -64,6 +64,7 @@
                     </div>
 
                     <footer>
+                        <span>@(question.OpenOn is { } date ? $"{date:yyyy-MM-dd} 开启" : "每日一题")</span>
                         <span>@Icon("calendar-days")创建于 @question.CreatedAt.ToString("yyyy-MM-dd HH:mm")</span>
                         <span>@Icon("hourglass")等待使用</span>
                         <span>@Icon("lock")封存只读</span>

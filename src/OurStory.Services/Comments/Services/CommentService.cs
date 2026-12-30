@@ -25,7 +25,8 @@ internal class CommentService(
     INotificationQueue notifications,
     SiteClock clock) : ICommentService {
     private IQueryable<Comment> Readable(int? viewerId) => db.Comments
-        .Where(c => c.Moment!.Status == MomentStatus.Published || c.Moment!.AuthorId == viewerId);
+        .Where(c => c.Moment!.Status == MomentStatus.Published ||
+            (c.Moment.Status == MomentStatus.Draft && c.Moment.AuthorId == viewerId));
 
     public async Task<IReadOnlyList<CommentNode>> GetTreeAsync(int momentId, CancellationToken cancellationToken = default, int? viewerId = null) {
         var site = await settings.GetAsync(cancellationToken);

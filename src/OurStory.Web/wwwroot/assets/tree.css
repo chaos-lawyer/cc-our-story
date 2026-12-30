@@ -1,0 +1,86 @@
+.garden {
+    --tree-meadow: #c7d9ac;
+    --tree-green: #427359;
+    --tree-sky: linear-gradient(167deg,#deedef,#fdf2da 80%);
+    margin: 0 auto; width: min(1080px, calc(100% - 40px)); min-height: 78vh;
+    padding: calc(var(--mobile-top) + 26px) 0 calc(54px + var(--mobile-bottom)); overflow-wrap: anywhere;
+}
+[data-theme="dark"] .garden {
+    --tree-meadow: #37564c;
+    --tree-green: #b3d9aa;
+    --tree-sky: linear-gradient(167deg,#283644,#614845 85%);
+}
+.garden-head, .garden-head a, .garden-water, .garden-filter, .garden-filter form,
+.garden-water button, .garden-stories header, .garden-stories header a {
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+}
+.garden-head, .garden-stories header { justify-content: space-between }
+.garden-head { margin-bottom: 12px }
+.garden-head a, .garden-stories header a { min-height: 44px; color: var(--pink-dark); font-size: 14px }
+.garden-scene, .garden-stories section {
+    border: 1px solid var(--line); box-shadow: var(--shadow-sm); background: var(--surface); overflow: hidden;
+}
+.garden-scene { display: grid; grid-template-columns: 1.12fr 1fr; border-radius: 28px; align-items: stretch }
+.garden-land { display: flex; flex-direction: column; justify-content: end; min-width: 0; background: var(--tree-sky) }
+.garden-land svg { display: block; width: 100%; height: auto; overflow: visible }
+.garden-land p.garden-guide { position: relative; text-align: center; font: 13px/1.5 var(--sans); margin-top: -9px; padding: 0 0 10px; color: #385c41; background: var(--tree-meadow) }
+.garden-moon, [data-theme="dark"] .garden-sun { display: none }
+[data-theme="dark"] .garden-moon { display: inline }
+[data-theme="dark"] .garden-land p.garden-guide { color: #d0e7ca }
+.garden-land a { cursor: pointer }
+.garden-land a use { transform-origin: 0 0; transition: transform .15s }
+.garden-land a:is(:hover,:focus-visible) use { transform: scale(1.14); filter: drop-shadow(0 1px 3px #f9e19b) }
+.garden-land a:focus-visible { outline: 2px solid #fff }
+.garden-info { padding: clamp(22px,3vw,38px); min-width: 0 }
+.garden-info h1, .garden-stories h2 { font: 500 clamp(27px,3vw,38px)/1.35 var(--serif); margin: 4px 0 8px }
+.garden p { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.74 }
+.garden p a { color: var(--pink-dark); text-decoration: underline }
+.garden p.garden-stage { font-weight: 600; color: var(--tree-green); letter-spacing: .07em }
+.garden-water { margin-top: 18px; color: var(--tree-green); font-size: 13px }
+.garden button { cursor: pointer }
+.garden-water button { min-height: 44px; font-size: 15px; padding: 9px 20px; border-radius: 28px; color: var(--surface); background: var(--pink-dark) }
+.garden-water button:disabled { opacity: .7 }
+.garden-water button:hover { filter: brightness(.95) }
+.garden-filter { margin: 22px 0 6px; padding-top: 14px; border-top: 1px solid var(--line); gap: 5px }
+.garden-filter form { gap: 4px; flex: 1; min-width: 0; flex-wrap: nowrap }
+.garden-filter input { min-width: 0; width: 100%; font: 16px var(--sans); border-radius: 12px; background: var(--surface); color: var(--ink); border: 1px solid var(--line); padding: 4px 8px; height: 44px }
+.garden-filter button, .garden-filter a { white-space: nowrap; font-size: 14px; color: var(--pink-dark); min-height: 44px; padding: 0 12px; display: inline-flex; align-items: center; justify-content: center; border-radius: 12px }
+.garden-filter a[aria-current], .garden-filter button:hover, .garden-filter a:hover { background: var(--pink-soft) }
+.garden-filter button { background: var(--surface-muted) }
+.garden-tally { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 4px; font-size: 12px; text-align: center; color: var(--muted) }
+.garden-tally > * { padding: 6px 0 }
+.garden-tally b { display: block; color: var(--ink); font: 500 23px/1.5 var(--serif) }
+.garden-tally a:hover { background: var(--surface-muted); border-radius: 12px }
+.garden-about { margin-top: 6px }
+.garden-about summary { cursor: pointer; color: var(--tree-green); padding: 12px 0; font-size: 13px; min-height: 44px }
+.garden-about p + p { margin-top: 7px }
+.garden-stories { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 18px; margin-top: 18px }
+.garden-stories section { border-radius: 22px; padding: 14px 24px; scroll-margin-top: calc(var(--mobile-top) + 12px) }
+.garden-stories section:target { border-color: var(--pink) }
+.garden-stories h2 { font-size: 20px }
+.garden-stories p { padding: 8px 0 16px }
+.garden-item { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; min-height: 50px; align-items: center; border-top: 1px solid var(--line); padding-block: 9px; line-height: 1.52; font-size: 14px }
+.garden-item strong { font-weight: 500 }
+.garden-item span { font: 13px var(--serif); color: var(--muted) }
+.garden-item:hover strong, .garden-item .icon { color: var(--pink-dark) }
+@media(max-width: 780px) {
+    .garden { width: min(100% - 26px, 520px); padding-top: calc(var(--mobile-top) + 8px) }
+    .garden-head { margin-bottom: 5px }
+    .garden-scene, .garden-stories { grid-template-columns: minmax(0,1fr); gap: 0 }
+    .garden-stories { margin-top: 12px; gap: 12px }
+    .garden-stories section { padding: 10px 16px }
+    .garden-info { padding: 14px 16px 6px }
+    .garden-info h1 { font-size: 25px }
+    .garden p { font-size: 13px }
+    .garden-filter { margin-top: 14px; padding-top: 12px }
+    .garden-filter button, .garden-filter a { padding-inline: 8px }
+    .garden-water { margin-top: 10px }
+    .garden-about { margin: 0 }
+}
+@media(prefers-reduced-motion: no-preference) {
+    .garden-water:has([role=status]) .icon { animation: tree-pulse .55s 2 }
+    .garden-land:has(+ .garden-info [role=status]) [href="#grove-drop"] { animation: tree-rain .85s ease-out }
+    @keyframes tree-pulse { 50% { transform: scale(1.25) } }
+    @keyframes tree-rain { from { opacity: .1; translate: 0 -22px } }
+}
+@media(prefers-reduced-motion: reduce) { .garden-land a use { transition: none } }

@@ -1,0 +1,26 @@
+@model StoryCollection
+<div class="sc-cover @(Model.IsTrip ? "sc-trip" : "")">
+    <div>
+        <small>@(Model.IsTrip ? "旅行合集" : "主题故事集") · Nº @Model.Id.ToString("D2")</small>
+        <h2 class="@(Model.Title.Length > 20 ? "sc-long" : null)">@Model.Title</h2>
+        @if (Model.StartDate.HasValue || Model.EndDate.HasValue) {
+            <time>@(Model.StartDate == Model.EndDate ? Model.StartDate?.ToString("yyyy.MM.dd") :
+                (Model.StartDate?.ToString("yyyy.MM.dd") ?? "从前") + " — " + (Model.EndDate?.ToString("yyyy.MM.dd") ?? "至今"))</time>
+        }
+    </div>
+    <svg viewBox="0 0 300 195" aria-hidden="true" preserveAspectRatio="xMaxYMax meet" fill="currentColor">
+        <circle cx="210" cy="64" r="31" fill="#fffcdb" />
+        @if (Model.IsTrip) {
+            <path opacity=".25" d="M0 195 126 90 150 102 173 67 300 179V195Z"/>
+            <path opacity=".4" d="M58 195 209 75 250 116 272 94 300 120V195Z"/>
+            <path opacity=".68" d="M0 195Q64 108 149 146T300 115V195Z"/>
+            <path opacity=".8" d="M133 195Q234 142 300 154V195Z"/>
+            <path fill="none" stroke="currentColor" stroke-width="2" d="M103 47q12 -4 17 5 1 -10 12 -14m0 -14q7 -2 10 5 2 -8 10 -10"/>
+        } else {
+            <path opacity=".26" d="M3 195Q48 123 147 155T300 121V195Z"/>
+            <path opacity=".52" d="M65 195Q202 174 300 89V195Z"/>
+            <path fill="none" stroke="currentColor" stroke-width="3" d="M207 193Q225 117 189 69M216 157Q242 121 255 119M213 131Q193 108 164 110"/>
+            <path d="M189 70Q150 68 158 42Q170 29 187 51Q198 24 213 39Q232 58 189 70M213 131Q196 101 158 110Q170 142 213 131M229 141Q256 102 278 110Q275 142 229 141"/>
+        }
+    </svg>
+</div>

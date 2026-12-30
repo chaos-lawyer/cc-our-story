@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information.
 
 using OurStory.Core;
+using OurStory.Core.Models;
 
 namespace OurStory.Web.Infrastructure;
 
@@ -15,13 +16,20 @@ public static class ShopDisplay {
     /// </summary>
     public static string StatusName(ShopItemStatus status) => status switch {
         ShopItemStatus.Listed => "上架中",
-        ShopItemStatus.Redeemed => "可使用",
-        ShopItemStatus.PendingConfirm => "待履约",
-        ShopItemStatus.Used => "已使用",
+        ShopItemStatus.Redeemed => "可以约啦",
+        ShopItemStatus.PendingConfirm => "待确认",
+        ShopItemStatus.Used => "已完成",
         ShopItemStatus.ListingExpired => "未兑换且过期",
         ShopItemStatus.Expired => "已过期",
+        ShopItemStatus.Withdrawn => "已收回",
         _ => "未知"
     };
+
+    public static string WishStatus(ShopItemCard item, int? userId) {
+        if (item.Status != ShopItemStatus.Redeemed) return StatusName(item.Status);
+        if (item.ProposedById is { } proposer) return proposer == userId ? "等对方回应" : "等你回应";
+        return item.AgreedDate.HasValue ? "约好了" : StatusName(item.Status);
+    }
 
     /// <summary>
     /// 获取状态对应的图标
@@ -49,14 +57,14 @@ public static class ShopDisplay {
     /// 获取核销方式的中文名
     /// </summary>
     public static string RedeemName(ShopRedeemMode mode) =>
-        mode == ShopRedeemMode.Instant ? "立即使用" : "双方确认";
+        mode == ShopRedeemMode.Instant ? "直接完成" : "双方确认";
 
     /// <summary>
     /// 获取核销方式的说明
     /// </summary>
     public static string RedeemHint(ShopRedeemMode mode) => mode == ShopRedeemMode.Instant
-        ? "使用后立即核销，无需对方确认"
-        : "提交使用后，由对方确认完成核销";
+        ? "收到心愿的人可以直接标记完成"
+        : "两个人都确认后，心愿就实现了";
 
     /// <summary>
     /// 获取一条心意流水的名称

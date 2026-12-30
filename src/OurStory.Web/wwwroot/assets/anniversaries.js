@@ -78,7 +78,7 @@
 
     article.append(rail);
     if (item.coverUrl) article.append(thumb(item.coverUrl));
-    article.append(copy, text('strong', 'timeline-day', '第 ' + item.dayNumber + ' 天'));
+    article.append(copy, text('strong', 'timeline-day', item.dayNumber < 1 ? '还有 ' + (1 - item.dayNumber) + ' 天' : item.dayNumber === 1 ? '就是今天' : '第 ' + item.dayNumber + ' 天'));
     return article;
   };
 
@@ -100,7 +100,7 @@
     copy.append(
       titleRow,
       text('span', 'anniversary-recorder', '由 ' + item.authorName + ' 记录'),
-      text('p', 'upcoming-note', item.summary || '每年这一天，都回来看看。')
+      text('p', 'upcoming-note', item.summary || '一起期待这一天。')
     );
 
     article.append(date);

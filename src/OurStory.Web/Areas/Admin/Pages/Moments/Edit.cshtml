@@ -1,4 +1,5 @@
 @page "/admin/moments/edit/{id:int?}"
+@using OurStory.Core.Text
 @model OurStory.Web.Areas.Admin.Pages.Moments.EditModel
 @inject AssetVersionProvider Assets
 @inject OurStory.Web.Synology.SynologyOptions Synology
@@ -7,6 +8,8 @@
     var own = Model.CanPickSynology;
     var canPick = Synology.Enabled && own && !Model.Conflict;
     var mobile = Configuration.GetValue("Mobile:Editor", true);
+    var quick = Model.IsNew && Model.Input.Quick;
+    ViewData["QuickMoment"] = quick;
     var draftLabel = Model.IsNew ? "存为草稿" : "保存草稿";
     var publishLabel = Model.Published ? "更新已发布记录" : "确认发布";
     var editUrl = "/admin/moments/edit" + (Model.MomentId.HasValue ? "/" + Model.MomentId : "");
@@ -17,7 +20,7 @@
     ViewData["Title"] = Model.IsNew ? "写一条记录" : "编辑记录";
 }
 <link rel="stylesheet" href="@Assets.Url("assets/editor-mobile.css")">
-<form method="post" data-moment-editor data-mobile="@(mobile ? "1" : "0")" data-own="@(own ? "1" : "0")"
+<form method="post" data-moment-editor data-quick="@(quick ? "1" : "0")" data-mobile="@(mobile ? "1" : "0")" data-own="@(own ? "1" : "0")"
       data-conflict="@(Model.Conflict ? "1" : "0")" data-published="@(Model.Published ? "1" : "0")">
     <input type="hidden" asp-for="DraftId">
     <input type="hidden" asp-for="DraftRevision">
@@ -25,8 +28,24 @@
     <input type="hidden" asp-for="EditorId">
     <input type="hidden" asp-for="SubmissionId">
     <input type="hidden" asp-for="ReviewedPrivate">
+    <input type="hidden" asp-for="Input.Quick">
     <input type="hidden" name="from" value="@Model.Origin">
     <input type="hidden" name="date" value="@Model.OriginDate">
+    @if (Model.Origin == "collection" && Model.FromAlbum is > 0)
+    {
+        <input type="hidden" name="album" value="@Model.FromAlbum">
+        <input type="hidden" name="q" value="@Model.PickTerm">
+        <input type="hidden" name="all" value="@Model.PickAll.ToString()">
+        <input type="hidden" name="p" value="@Model.PickPage">
+    }
+    @if (Model.Origin == "plans" && Model.FromProject is > 0)
+    {
+        <input type="hidden" name="project" value="@Model.FromProject">
+    }
+    @if (Model.Origin == "anniversaries" && Model.FromAnniversary is > 0)
+    {
+        <input type="hidden" name="anniversary" value="@Model.FromAnniversary">
+    }
     @* 原生表单的隐式回车不能选中发布或撤回按钮。 *@
     <button type="submit" hidden disabled aria-hidden="true"></button>
     <header class="write-top">
@@ -41,23 +60,41 @@
         <button class="btn btn-ghost" type="button" data-retry hidden>核对并重试</button>
         <a class="btn btn-ghost" href="/login" target="_blank" rel="noopener" data-login hidden>重新登录原账号</a>
         <div data-conflict-tools hidden="@(!Model.Conflict)">
-            <a class="btn btn-ghost" href="@(Model.IsNew ? "/admin/moments#copies" : editUrl)" data-latest target="_blank" rel="noopener">查看最新版本</a>
+            <a class="btn btn-ghost" href="@(Model.IsNew ? "/admin/moments?filter=drafts" : editUrl)" data-latest target="_blank" rel="noopener">查看最新版本</a>
             <button type="button" class="btn btn-ghost write-js" data-select-text>选中本页正文</button>
-            <p>请手动选取需要的文字。群晖照片只能用于原记录，另写一篇需重新选图。</p>
+            <button type="button" class="btn btn-ghost write-js" data-compare>对照两份文字</button>
+            <button type="button" class="btn write-js" data-fork>另存本页文字</button>
+            <p>另存只保留标题、正文和日期，生成仅自己可见的新副本。原文不变，群晖照片需重新选择。</p>
+            <p data-fork-note role="status"></p>
+            <a class="btn btn-ghost" data-fork-link target="_blank" rel="noopener" hidden>打开另存的副本</a>
+            <div class="write-compare" data-comparison hidden>
+                <section><h3>本页文字</h3><pre data-local-text></pre></section>
+                <section><h3 data-latest-label></h3><pre data-latest-text></pre></section>
+            </div>
         </div>
     </div>
 
     <div class="editor-layout">
         <div class="editor-body">
             <div class="admin-panel">
+                @if (Model.IsNew)
+                {
+                    <div class="write-modes write-js" role="group" aria-label="写作方式">
+                        <button type="button" data-mode="quick" aria-pressed="@(quick ? "true" : "false")">@Icon("pen-line")随手记</button>
+                        <button type="button" data-mode="full" aria-pressed="@(quick ? "false" : "true")">@Icon("book-heart")完整日记</button>
+                    </div>
+                }
                 <div class="write-caption">
+                    @if (Model.IsNew && Model.Input.ChecklistItemId is int item) {
+                        <label class="write-link-check"><input type="checkbox" name="Input.ChecklistItemId" value="@item" checked>发布后关联清单事项，只有你们能看到关联。</label>
+                    }
                     <noscript>当前无法自动保存，离开前请手动保存。</noscript>
                     @if (own)
                     {
                         <span class="write-js">@(Model.Published ? "私人副本仅自己可见。对方仍能看到上次发布的内容。" : "自动保存私人副本，只有你能看到。")</span>
                         @if (Model.OtherCopies)
                         {
-                            <a href="/admin/moments#copies">继续写其他副本</a>
+                            <a href="/admin/moments?filter=drafts">继续写其他草稿</a>
                         }
                     }
                     else
@@ -65,14 +102,31 @@
                         <span>此记录由对方发布。修改不会自动保存，更新后双方可见。</span>
                     }
                 </div>
-                <label class="field">
+                <label class="field" data-title-field hidden="@(quick && string.IsNullOrWhiteSpace(Model.Input.Title))">
                     <span>标题</span>
-                    <input asp-for="Input.Title" type="text" maxlength="180" required placeholder="给这一天起个名字">
+                    <input asp-for="Input.Title" type="text" maxlength="180" required="@(!quick)" placeholder="给这一天起个名字">
                 </label>
                 <partial name="_DateField" model="@(DateFieldModel.Date("Input.MomentDate", "发生日期", Model.Input.MomentDate, required: true))" />
                 <partial name="_MarkdownImageEditor" model="@(new MarkdownEditorModel(
                     "Input.Content", "正文", Model.Input.Content, "Input.CoverUrl", Model.Input.CoverUrl,
-                    "写下这一刻发生的故事……", "支持 Markdown、表格、任务列表和图片链接。", 1_000_000))" />
+                    quick ? "写一句话，或留下一张照片……" : "写下这一刻发生的故事……", "支持 Markdown、表格、任务列表和图片链接。", 1_000_000))" />
+                <div class="write-scene">
+                    <label class="field">
+                        <span>天气</span>
+                        <select asp-for="Input.Weather">
+                            <option value="">不记录</option>
+                            @foreach (var weather in MomentMetadata.Weathers)
+                            {
+                                <option value="@weather">@weather</option>
+                            }
+                        </select>
+                    </label>
+                    <label class="field">
+                        <span>标签</span>
+                        <input asp-for="Input.Tags" type="text" maxlength="256" placeholder="散步、晚霞" aria-describedby="write-tag-help" autocomplete="off">
+                    </label>
+                    <small id="write-tag-help">标签用空格或逗号隔开，最多 8 个，每个 16 字。</small>
+                </div>
             </div>
         </div>
         <div class="editor-side">
@@ -148,7 +202,7 @@
         <h2 id="write-review-title" tabindex="-1">核对发布内容</h2>
         <div class="write-overview">
             <img alt="封面预览" data-review-cover hidden>
-            <div><strong data-review-title></strong><p data-review-date></p></div>
+            <div><strong data-review-title></strong><p data-review-date></p><p data-review-scene hidden></p></div>
         </div>
         <div data-visibility>
             <label class="field-check">
@@ -159,10 +213,11 @@
                 <span>单篇访问密码（可选）</span>
                 <input asp-for="Input.Password" type="password" autocomplete="new-password" value="@Model.Input.Password" maxlength="128" placeholder="仅限制访客，不影响对方">
             </label>
+            <p class="write-audience" data-shared-photos hidden></p>
             <p class="write-audience" data-audience>@(Model.ReviewedPrivate == true ? "发布后你们两人可看，访客无法打开。" :
                 "访客能读未设密码的正文，设密码后需先解锁。群晖日记照片仅你们两人能看。")</p>
         </div>
-        <p data-withdraw-note hidden>撤回后只有你能查看这篇草稿。对方无法再通过该记录看图，关联的地图位置会清除。已下载的文件和群晖原片仍在。</p>
+        <p data-withdraw-note hidden>撤回后只有你能查看这篇草稿，已配对的日记会解除配对。对方无法再通过该记录看图，关联的地图位置会清除。已下载的文件和群晖原片仍在。</p>
         <p data-draft-note hidden>保存正式草稿后仅自己可见，不会通知对方。</p>
         <p data-external>旧附件、OSS 图片或站外链接仍可能通过原地址访问。</p>
         <div data-pending hidden>
@@ -206,7 +261,7 @@
     <h2 tabindex="-1" data-receipt></h2>
     <p data-saved-title></p>
     <a class="btn" href="/admin/moments" data-view-saved>查看日记</a>
-    <a class="btn btn-ghost" href="@Model.ReturnPath">返回来源</a>
+    <a class="btn btn-ghost" href="@Model.ReturnPath">@Model.ReturnLabel</a>
 </section>
 
 @if (canPick)

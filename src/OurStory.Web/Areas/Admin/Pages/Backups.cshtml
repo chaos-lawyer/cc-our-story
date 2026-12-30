@@ -17,7 +17,7 @@
         <p class="admin-error" role="alert">@Icon("circle-alert")@Model.Error</p>
     }
     <p class="admin-panel-hint">每天按站点时间 03:00 备份，错过后会补做。日常和手动备份保留 30 天，升级前另保留最近 5 份。</p>
-    <p class="admin-panel-hint"><strong>备份不包含群晖 Photos 和 OSS 的原图。</strong>请另行备份这些原图。</p>
+    <p class="admin-panel-hint"><strong>备份不包含群晖 Photos 和 OSS 的原图。</strong>请另行备份这些原图。日记数含草稿及回收站。信件、花信和家庭相册副本随数据库保存，请保护好备份目录。</p>
 </section>
 <section class="admin-panel">
     <h2>@Icon("history")已完成的备份</h2>
@@ -29,13 +29,14 @@
     {
         <div class="admin-table-wrap">
             <table class="admin-table module-table">
-                <thead><tr><th>备份时间</th><th>类型</th><th>文件数</th><th>还原后大小</th></tr></thead>
+                <thead><tr><th>备份时间</th><th>类型</th><th>日记与本地附件</th><th>文件数</th><th>还原后大小</th></tr></thead>
                 <tbody>
                 @foreach (var record in Model.Records.Take(30))
                 {
                     <tr>
                         <td data-label="备份时间">@Model.LocalTime(record)</td>
                         <td data-label="类型"><span class="tag">@BackupsModel.Kind(record)</span></td>
+                        <td data-label="日记与本地附件">@(record.UploadCount is int count ? $"{record.DiaryCount?.ToString() ?? "—"} 篇 · {count} 个" : "旧备份未统计")</td>
                         <td data-label="文件数">@record.FileCount</td>
                         <td data-label="还原后大小">@((record.Bytes / 1048576d).ToString("0.##")) MB</td>
                     </tr>

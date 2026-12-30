@@ -23,16 +23,14 @@ public static class CycleInsightEndpoints {
         _ = group.MapPost("/test", async (
             HttpContext context,
             ICycleInsightService insight,
-            ICycleService cycles,
             ILoggerFactory loggers,
             CancellationToken cancellationToken) => {
-                if (context.User.UserId() is not { } userId) {
+                if (context.User.UserId() is null) {
                     return Results.Unauthorized();
                 }
 
                 try {
-                    var narrative = await cycles.LatestNarrativeAsync(userId, cancellationToken);
-                    var probe = await insight.ProbeAsync(narrative, cancellationToken);
+                    var probe = await insight.ProbeAsync(cancellationToken);
 
                     return Results.Json(new {
                         ok = probe.Ok,

@@ -52,6 +52,12 @@ public class Moment {
     /// </summary>
     public string? Mood { get; set; }
 
+    /// <summary>作者手动选择的天气。</summary>
+    public string? Weather { get; set; }
+
+    /// <summary>去重后的标签，按输入顺序用半角逗号分隔。</summary>
+    public string? Tags { get; set; }
+
     /// <summary>
     /// 获取或设置地点，例如「北京 · 颐和园」
     /// </summary>
@@ -69,6 +75,9 @@ public class Moment {
     /// 获取或设置访问密码；非空即为「上锁」，列表页只露出标题
     /// </summary>
     public string? Password { get; set; }
+
+    /// <summary>双方手动配对的同日日记，对方的记录同时指回本篇。</summary>
+    public int? PairedMomentId { get; set; }
 
     /// <summary>
     /// 获取或设置动态的状态
