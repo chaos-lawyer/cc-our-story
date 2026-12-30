@@ -68,6 +68,7 @@ builder.Services.AddHostedService<FamilyReviewCleanup>();
 builder.Services.AddSingleton<NotificationLinks>();
 builder.Services.AddSingleton<OurStory.Services.Notifications.INotificationLinks>(sp => sp.GetRequiredService<NotificationLinks>());
 builder.Services.AddScoped<MemoryBook>();
+builder.Services.AddScoped<CoupleDays>();
 builder.Services.AddScoped<MemoryLocations>();
 builder.Services.AddScoped<StoryShelf>();
 
@@ -113,6 +114,8 @@ builder.Services.AddRazorPages(options => {
     // 后台区域统一要求登录；登录页位于前台区域，不受该规则影响。
     _ = options.Conventions.AuthorizeAreaFolder("Admin", "/");
     _ = options.Conventions.AuthorizeFolder("/Memories");
+    _ = options.Conventions.AuthorizePage("/Calendar");
+    _ = options.Conventions.AddPageRoute("/Calendar", "memories/calendar");
     _ = options.Conventions.AuthorizeFolder("/Checklist");
     _ = options.Conventions.AuthorizeFolder("/Pacts");
     _ = options.Conventions.AuthorizeFolder("/Plans");

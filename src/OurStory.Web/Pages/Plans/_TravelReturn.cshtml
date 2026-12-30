@@ -1,0 +1,6 @@
+@model (DateOnly? LinkedDate, DateOnly? ReturnDate)
+<label data-plan-return>
+    返程日（选填）
+    <input type="date" name="returnDate" value="@Model.ReturnDate?.ToString("yyyy-MM-dd")"
+           min="@(Model.LinkedDate?.ToString("yyyy-MM-dd") ?? "1902-01-01")" max="2099-12-31" />
+</label>

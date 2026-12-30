@@ -20,6 +20,7 @@ public sealed class NewModel(OurStoryDbContext db, TogetherService together, IAn
     public IReadOnlyList<SharedPlan> Destinations { get; private set; } = [];
     public string? Title { get; private set; }
     public DateOnly? Date { get; private set; }
+    public DateOnly? ReturnDate { get; private set; }
     public bool Remember { get; private set; }
     [TempData] public string? Notice { get; set; }
     [TempData(Key = "ChecklistNotice")] public string? ChecklistNotice { get; set; }
@@ -87,7 +88,8 @@ public sealed class NewModel(OurStoryDbContext db, TogetherService together, IAn
     }
 
     public async Task<IActionResult> OnPostAsync(string? kind, string? title, DateOnly? date, bool remember,
-        int? day, CancellationToken ct, int? item = null, int? version = null, int? ordinal = null) {
+        int? day, CancellationToken ct, int? item = null, int? version = null, int? ordinal = null,
+        DateOnly? returnDate = null) {
         var me = User.UserId()!.Value;
         // SQLite 写事务内先检查关联，避免两人同时提交时产生重复计划、纪念日和提醒。
         await using var tx = await db.Database.BeginTransactionAsync(ct);
@@ -95,6 +97,9 @@ public sealed class NewModel(OurStoryDbContext db, TogetherService together, IAn
         if (await Prepare(pair.Id, kind, day, item, ct, ordinal) is { } result) return result;
         Title = title?.Trim();
         if (Day == null) Date = date;
+        ReturnDate = Kind.Key == "travel" ? returnDate : null;
+        if (PlanBook.TravelReturnError(Date, ReturnDate) is { } error)
+            ModelState.AddModelError("", error);
         Remember = remember;
         if (Wish != null && Wish.Version != version)
             ModelState.AddModelError("", "清单刚有更新，请对照现在的心愿，再确认计划名称。");
@@ -108,7 +113,7 @@ public sealed class NewModel(OurStoryDbContext db, TogetherService together, IAn
         if (Day == null && remember)
             anniversaryId = (await PlanBook.RememberAsync(dates, Kind, Title!, Date!.Value, me, ct)).Id;
         var project = new SharedPlan { RelationshipId = pair.Id, Title = Title!, Kind = Kind.Key,
-            TargetDate = Date, AnniversaryId = anniversaryId, AnniversaryOrdinal = Ordinal };
+            TargetDate = Date, ReturnDate = ReturnDate, AnniversaryId = anniversaryId, AnniversaryOrdinal = Ordinal };
         db.SharedPlans.Add(project);
         if (Wish != null) LinkWish(project);
         await db.SaveChangesAsync(ct);

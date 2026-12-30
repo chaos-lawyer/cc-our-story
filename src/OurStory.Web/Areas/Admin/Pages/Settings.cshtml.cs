@@ -140,7 +140,8 @@ public class SettingsModel(
         var site = await settings.GetAsync(cancellationToken);
 
         site.SiteTitle = Input.SiteTitle;
-        site.SiteDescription = Input.SiteDescription;
+        site.SiteDescription = string.IsNullOrWhiteSpace(Input.SiteDescription)
+            ? SiteSettings.DefaultSiteDescription : Input.SiteDescription.Trim();
         site.BoySentence = Input.BoySentence;
         site.GirlSentence = Input.GirlSentence;
         site.LoveStartedAt = Input.LoveStartedAt ?? default;
@@ -391,7 +392,7 @@ public class SettingsModel(
         /// 获取或设置站点描述信息
         /// </summary>
         [StringLength(120)]
-        public string SiteDescription { get; set; } = string.Empty;
+        public string? SiteDescription { get; set; }
 
         /// <summary>
         /// 获取或设置男主寄语

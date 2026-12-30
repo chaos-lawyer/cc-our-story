@@ -17,8 +17,8 @@
     var activePlace = ViewData["ActivePlace"] as string ?? activeNav;
     var activeParent = SiteNavigation.ParentOf(activeNav);
     var desktopActive = desktop.Any(item => item.Key == activePlace) ? activePlace : activeParent;
-    var desktopMoreActive = SiteNavigation.More(owner).Any(group => group.Places.Any(item => item.Key == SiteNavigation.ParentOf(activePlace)))
-        && !desktop.Any(item => item.Key == desktopActive);
+    var moreActive = SiteNavigation.More(owner).Any(group => group.Places.Any(item => item.Key == SiteNavigation.ParentOf(activePlace)));
+    var desktopMoreActive = moreActive && !desktop.Any(item => item.Key == desktopActive);
 
     var bundle = ViewData["Bundle"] as string ?? "moments";
     var styles = new[] {
@@ -136,6 +136,13 @@
         </nav>
         <div class="nav-actions">
             <button class="theme-toggle" data-theme-toggle type="button" aria-label="配色：跟随系统" title="配色：跟随系统">@Icon("sun-moon", "icon-auto")@Icon("sun", "icon-sun")@Icon("moon-star", "icon-moon")</button>
+            @if (owner && mobileNavigation)
+            {
+                <button type="button" class="mobile-more @(moreActive ? "is-active" : null)" data-more-open
+                        aria-haspopup="dialog" aria-controls="more-places" aria-expanded="false" aria-label="更多">
+                    @Icon("ellipsis")<span>更多</span>
+                </button>
+            }
             <a class="admin-link" href="@(User.IsOwner() ? "/admin" : "/login")" aria-label="@(User.IsOwner() ? "进入后台" : "登录")">@Icon(User.IsOwner() ? "layout-dashboard" : "user-round")<span>@(User.IsOwner() ? "管理" : "登录")</span></a>
         </div>
     </div>

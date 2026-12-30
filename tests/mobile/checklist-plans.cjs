@@ -40,12 +40,20 @@ async function run() {
       assert.equal(await form.locator('[name=title]').inputValue(), first);
       const type = form.locator('select[name=kind]');
       assert.equal(await type.inputValue(), 'travel');
-      assert.equal(await form.locator('[name=date]').inputValue(), '');
+      const start = form.locator('[name=date]'), end = form.locator('[name=returnDate]');
+      assert.equal(await start.inputValue(), '');
+      assert.ok(await end.isVisible());
+      await end.fill('2028-05-02');
+      assert.ok(await start.evaluate(el => el.required && !el.checkValidity()));
+      await start.fill('2028-04-30');
+      assert.equal(await end.getAttribute('min'), '2028-04-30');
       if (page === a) {
         await fit(page, 'wish-draft');
         await type.selectOption('custom');
         assert.equal(await type.inputValue(), 'custom');
+        assert.ok(!await end.isVisible() && await end.isDisabled());
         await type.selectOption('travel');
+        assert.equal(await end.inputValue(), '2028-05-02');
       }
       await form.locator('[name=title]').fill(title);
     }
@@ -58,7 +66,13 @@ async function run() {
       assert.equal(url.pathname + url.search, trip);
       assert.equal((await page.innerText('main h1')).trim(), title);
       assert.ok((await page.innerText(wish(lake))).includes(first));
+      assert.match(await page.innerText('.nest-date'), /返程日 · 2028\.05\.02/);
+      assert.equal(await page.getAttribute('.nest-date a[href*="#day-2"]', 'href'), '/calendar?year=2028&month=5#day-2');
     }
+    await b.click('#edit-plan > summary');
+    await b.fill('#edit-plan [name=returnDate]', '2028-04-30');
+    await submit(b, '#edit-plan [value=save]');
+    assert.match(await b.innerText('.nest-date'), /当日往返/);
     await b.goto('/plans');
     assert.equal(await b.locator('main .plan-card').count(), 1);
 

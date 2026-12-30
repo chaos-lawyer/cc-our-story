@@ -9,6 +9,9 @@ namespace OurStory.Services.Cycles;
 /// 花信如期的关系内周期查询与写入服务接口
 /// </summary>
 public interface ICycleService {
+    Task<IReadOnlyList<CycleCalendarMark>> GetCalendarMarksAsync(int userId, DateOnly first, DateOnly last,
+        CancellationToken cancellationToken = default);
+
     Task<CycleConsent> GetConsentAsync(int userId, CancellationToken cancellationToken = default);
     Task<CycleWriteResult> SetConsentAsync(int userId, string scope, bool granted, CancellationToken cancellationToken = default);
     Task<CycleWriteResult> SetHomeAsync(int userId, bool show, CancellationToken cancellationToken = default);

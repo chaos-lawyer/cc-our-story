@@ -55,7 +55,7 @@
         @if (wish != null || Model.Day != null) {
             <label>计划类型<select name="kind">
                 @foreach (var k in PlanBook.Kinds) {
-                    <option value="@k.Key" selected="@(k.Key == kind.Key)">@k.Name</option>
+                    <option value="@k.Key" data-date-label="@k.DateLabel" selected="@(k.Key == kind.Key)">@k.Name</option>
                 }
             </select></label>
         } else {
@@ -64,10 +64,15 @@
         @if (Model.Day is {} day) {
             <input type="hidden" name="day" value="@day.Id" />
             <input type="hidden" name="ordinal" value="@Model.Ordinal" />
-            <small>关联纪念日 · @day.Title · @Model.Date?.ToString("yyyy.MM.dd")</small>
+            <small>关联纪念日 · @day.Title · <span data-plan-date-label>@kind.DateLabel</span> @Model.Date?.ToString("yyyy.MM.dd")</small>
         } else {
-            <label>@(wish != null ? "目标日" : kind.DateLabel)（选填）<input type="date" name="date" min="1902-01-01" max="2099-12-31" value="@Model.Date?.ToString("yyyy-MM-dd")" /></label>
-            <label class="nest-check"><input type="checkbox" name="remember" value="true" checked="@Model.Remember" />也记入纪念日，只记这一次</label>
+            <label><span><span data-plan-date-label>@kind.DateLabel</span>（选填）</span><input type="date" name="date" min="1902-01-01" max="2099-12-31" value="@Model.Date?.ToString("yyyy-MM-dd")" /></label>
+        }
+        @if (kind.Key == "travel" || wish != null || Model.Day != null) {
+            <partial name="_TravelReturn" model="@((Model.Day != null ? Model.Date : null, Model.ReturnDate))" />
+        }
+        @if (Model.Day == null) {
+            <label class="nest-check"><input type="checkbox" name="remember" value="true" checked="@Model.Remember" /><span>把<span data-plan-date-label>@kind!.DateLabel</span>记入纪念日，只记这一次</span></label>
             <small>计划只对彼此可见。定好日期后，双人日历里也能看到。</small>
         }
         <button class="primary">@(wish == null ? "创建计划" : "创建并关联计划")</button>

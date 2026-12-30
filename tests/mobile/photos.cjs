@@ -98,7 +98,7 @@ async function run() {
     await tap('button[type=submit]');
     await page.waitForURL(url => url.pathname !== '/login');
     const paths = ['/moments?author=girl&year=2026', '/memories', '/memories/timeline',
-      '/memories/calendar?year=2024&month=2', '/memories/map', '/memories/today',
+      '/calendar?year=2024&month=2', '/memories/map', '/memories/today',
       '/memories/year?year=2026', '/moments/story-0'];
     for (const path of paths) {
       const result = await page.goto(path);
@@ -107,7 +107,11 @@ async function run() {
         await page.setViewportSize({ width, height: width === 320 ? 568 : 844 });
         const [total, client] = await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]);
         assert.equal(total, client, path + ' at ' + width);
-        if (width === 390 && path.includes('calendar')) await shot('13-calendar');
+        if (path.startsWith('/calendar')) {
+          assert.ok(await page.evaluate(() => document.querySelector('.days-title').getBoundingClientRect().top >=
+            document.querySelector('.site-nav').getBoundingClientRect().bottom), '日历标题被站点导航遮挡 ' + width);
+          if (width === 390) await shot('13-calendar');
+        }
         if (width === 390 && path === '/memories') {
           await page.waitForFunction(() => {
             const first = [...document.querySelectorAll('.mem-gallery img')].slice(0,4);
@@ -119,6 +123,35 @@ async function run() {
     }
     assert.equal(requests, 0, '列表与正文不应预取原图');
     await page.setViewportSize({ width: 390, height: 844 });
+    // 两种排列共用相册入口，按月地址兼容已有链接，年份、页码和注解在往返间保持。
+    await page.goto('/memories?year=2026');
+    assert.equal(await pick('.mem-nav a[aria-current]').innerText(), '共同相册');
+    assert.equal(await pick('.mem-nav a[href*="timeline"], .mem-nav a[href*="calendar"]').count(), 0);
+    assert.equal(await pick('.mem-display a[aria-current]').innerText(), '全部照片');
+    assert.equal(await pick('.mem-month').count(), 0);
+    await tap('.mem-display a[href^="/memories/timeline"]');
+    await page.waitForURL('/memories/timeline?year=2026');
+    assert.equal(await pick('.mem-nav a[aria-current]').innerText(), '共同相册');
+    assert.equal(await pick('.mem-display a[aria-current]').innerText(), '按月');
+    assert.equal(await pick('.mem-filter select').inputValue(), '2026');
+    assert.equal(await pick('.mem-month h2 a').first().getAttribute('href'), '/calendar?year=2026&month=12');
+    await shot('14-album-month');
+    await tap('.mem-pager a');
+    await page.waitForURL('/memories/timeline?p=2&year=2026');
+    await tap('.mem-note-editor summary');
+    await pick('.mem-note-editor textarea').first().fill('那天湖边的夕阳');
+    await tap('.mem-note-editor button');
+    await page.waitForURL('/memories/timeline?p=2&year=2026#photo-1');
+    assert.match(await pick('#photo-1 .mem-note').innerText(), /湖边的夕阳/);
+    await tap('.mem-display a[href^="/memories?"]');
+    await page.waitForURL('/memories?year=2026');
+    assert.equal(await pick('.mem-filter select').inputValue(), '2026');
+    await page.goto('/memories/timeline?year=2025');
+    await visible('.mem-empty');
+    assert.equal(await pick('.mem-story, .mem-month, .mem-gallery').count(), 0);
+    await tap('.mem-empty a[href="/memories/timeline"]');
+    await page.waitForURL('/memories/timeline');
+    await visible('.mem-month');
     await page.goto('/memories/map');
     await visible('.mm-interact');
     assert.match(await pick('.mm-frame canvas').evaluate(el => getComputedStyle(el).touchAction), /pan-y/);
@@ -142,8 +175,11 @@ async function run() {
     await visible('.mm-panel li a');
     await page.goto('/memories/calendar?year=2024&month=2');
     assert.equal(await pick('.mem-day').count(), 29);
-    await tap('a[href="#day-29"]');
-    await tap('#day-29 .mem-action');
+    assert.ok(await pick('.mobile-dock a[href="/calendar"][aria-current]').isVisible());
+    await tap('a.mem-day[href="#day-29"]');
+    await visible('#day-29 header');
+    assert.match(await pick('#day-29 header').innerText(), /周四/);
+    await tap('#day-29 a[href^="/admin/moments/edit?date="]');
     await page.waitForURL('**/admin/moments/edit?*');
     assert.equal(await pick('[name="Input.MomentDate"]').inputValue(), '2024-02-29');
     const editor = pick('[data-markdown-editor]');

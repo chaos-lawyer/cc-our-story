@@ -275,7 +275,6 @@ a.post-nav-item.is-next:hover .post-nav-label .icon { transform: translateX(3px)
 .moment-period a:not([href]) { color: var(--faint) }
 .moment-period .calendar-today { height: auto; margin-left: auto; padding: 0 12px; background: transparent; font: inherit; border: 0 }
 .moment-period .calendar-toggle { padding: 0 12px }
-.moment-calendar.is-month .calendar-toggle .icon { transform: rotate(180deg) }
 .moment-days {
     display: grid;
     grid-template-columns: repeat(7, minmax(0, 1fr));
@@ -828,3 +827,4 @@ a.post-nav-item.is-next:hover .post-nav-label .icon { transform: translateX(3px)
     .moment-filters input[type=search] { flex-basis: 100% }
     .moment-filters :is(select,input[type=number]) { flex: 1 1 100px }
 }
+.moment-week-key { display:block; text-align:right; color:var(--muted); font-size:13px; margin-top:8px }

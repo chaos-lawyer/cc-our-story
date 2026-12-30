@@ -56,6 +56,13 @@ public static class PlanBook {
     public static DateOnly? Date(SharedPlan plan) => plan.AnniversaryOrdinal > 0
         ? plan.TargetDate : plan.Anniversary?.AnniversaryDate ?? plan.TargetDate;
 
+    internal static string? TravelReturnError(DateOnly? departure, DateOnly? returnDate) {
+        if (returnDate == null) return null;
+        if (departure == null) return "填写返程日之前，请先定好出发日。";
+        if (returnDate.Value.Year is < 1902 or > 2099) return "返程日请选 1902 至 2099 年之间的一天。";
+        return returnDate < departure ? "返程日不能早于出发日。当天往返可以选同一天。" : null;
+    }
+
     public static int NextOrdinal(AnniversaryOccurrence day) => day.RepeatYearly ? day.Years : 0;
 
     internal static Task<Anniversary> RememberAsync(IAnniversaryService dates, PlanKind kind, string title,

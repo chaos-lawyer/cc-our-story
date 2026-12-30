@@ -38,7 +38,7 @@
                     第 @(index + 1) 个
                     <select name="slots">
                         <option value="none">留空</option>
-                        @foreach (var item in SiteNavigation.Catalog)
+                        @foreach (var item in SiteNavigation.Catalog.Where(item => SiteNavigation.CanChoose(area, item.Key)))
                         {
                             <option value="@item.Key" selected="@(saved.Keys.ElementAtOrDefault(index) == item.Key)">@item.Name</option>
                         }

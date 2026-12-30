@@ -147,7 +147,7 @@
                             }
                             <a href="/collections/pick?item=@item.Id">关联已有日记</a>
                             @if (item.CompletedOn is {} when) {
-                                <a href="/memories/calendar?year=@when.Year&month=@when.Month#day-@when.Day">翻到那天 @Icon("chevron-right")</a>
+                                <a href="@CalendarLinks.Day(when)">翻到那天 @Icon("chevron-right")</a>
                             }
                         </div>
                         @foreach (var link in Model.Links.Where(l => l.ItemId == item.Id)) {

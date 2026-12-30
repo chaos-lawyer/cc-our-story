@@ -10,12 +10,16 @@
     ViewData["ActiveNav"] = "plans";
     var site = await Settings.GetAsync();
     var boy = User.Role() == UserRole.Boy;
-    var today = Model.Today.ToString("yyyy-MM-dd");
+    var today = (Model.CalendarDate ?? Model.Today).ToString("yyyy-MM-dd");
     var done = Model.Plans.Count(p => p.Done);
 }
 <main id="main" class="nest plan-book">
     <header>
-        <a href="/plans">← 一起计划</a>
+        @if (Model.CalendarDate is { } selected) {
+            <a href="@CalendarLinks.Day(selected)">← 返回日历</a>
+        } else {
+            <a href="/plans">← 一起计划</a>
+        }
         @if (kind != null) { <span class="plan-tag">@Icon(kind.Icon) @kind.Name</span> }
         <h1>@title</h1>
         @if (Model.Plans.Count > 0) {
@@ -41,9 +45,16 @@
         var left = target.DayNumber - Model.Today.DayNumber;
         <section class="nest-card nest-date">
             <div class="plan-when">
-                <span>@kind!.DateLabel · @target.ToString("yyyy.MM.dd")</span>
+                <a href="@CalendarLinks.Day(target)">@kind!.DateLabel · @target.ToString("yyyy.MM.dd")</a>
                 <strong>@(left > 0 ? $"还有 {left} 天" : left == 0 ? "就是今天" : $"已过去 {-left} 天")</strong>
             </div>
+            @if (kind.Key == "travel") {
+                @if (project!.ReturnDate is { } end && end > target) {
+                    <a href="@CalendarLinks.Day(end)">返程日 · @end.ToString("yyyy.MM.dd")</a>
+                } else {
+                    <small>@(project.ReturnDate == target ? "当日往返" : "返程待定")</small>
+                }
+            }
             <div class="nest-row">
                 @if (!Model.Archived && left >= 0) { <a href="/letters?date=@date">留到那天拆</a> }
                 <a href="/admin/moments/edit?from=plans&amp;project=@project!.Id&amp;date=@date">我眼里的这一天</a>
@@ -102,7 +113,7 @@
                 <div class="nest-grid">
                     <label>计划类型<select name="kind">
                         @foreach (var k in PlanBook.Kinds) {
-                            <option value="@k.Key" selected="@(k.Key == kind?.Key)">@k.Name</option>
+                            <option value="@k.Key" data-date-label="@k.DateLabel" selected="@(k.Key == kind?.Key)">@k.Name</option>
                         }
                     </select></label>
                     @if (project.AnniversaryId is {} history && project.AnniversaryOrdinal > 0) {
@@ -110,11 +121,12 @@
                     } else if (project.AnniversaryId is {} linked) {
                         <a href="/admin/anniversaries/edit/@linked">到纪念日里调整日期 →</a>
                     } else {
-                        <label>目标日（选填）<input type="date" name="date" value="@project.TargetDate?.ToString("yyyy-MM-dd")" min="1902-01-01" max="2099-12-31" /></label>
+                        <label><span><span data-plan-date-label>@kind!.DateLabel</span>（选填）</span><input type="date" name="date" value="@project.TargetDate?.ToString("yyyy-MM-dd")" min="1902-01-01" max="2099-12-31" /></label>
                     }
+                    <partial name="_TravelReturn" model="@((project.AnniversaryId != null ? Model.Target : null, project.ReturnDate))" />
                 </div>
                 @if (project.AnniversaryId == null) {
-                    <label class="nest-check"><input type="checkbox" name="remember" value="true" />也记入纪念日，只记这一次</label>
+                    <label class="nest-check"><input type="checkbox" name="remember" value="true" /><span>把<span data-plan-date-label>@kind!.DateLabel</span>记入纪念日，只记这一次</span></label>
                 }
                 <small>调整目标日会保留每件事原来约好的日期。归档后暂停事项提醒，可以恢复。</small>
                 <div class="nest-row">
@@ -125,9 +137,10 @@
         </details>
     }
     @if (!Model.Archived) {
-        <details class="nest-card" open="@(Model.Quote != null || Model.Plans.Count == 0)" id="add">
+        <details class="nest-card" open="@(Model.CalendarDate != null || Model.Quote != null || Model.Plans.Count == 0)" id="add">
             <summary>＋ 记一件事，或一起做个选择</summary>
             <form method="post" asp-page-handler="Add">
+                @if (Model.CalendarDate != null) { <input type="hidden" name="fromCalendar" value="true" /> }
                 @if (project != null) {
                     <input type="hidden" name="project" value="@project.Id" />
                 } else {

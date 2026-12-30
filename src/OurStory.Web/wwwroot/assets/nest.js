@@ -66,6 +66,26 @@
     due.addEventListener('change', syncReminder);
     syncReminder();
   }
+  for (const field of document.querySelectorAll('[data-plan-return]')) {
+    const form = field.closest('form');
+    const { kind, date, returnDate } = form.elements;
+    const earliest = returnDate.min;
+    const labels = form.querySelectorAll('[data-plan-date-label]');
+    const syncDates = () => {
+      const travel = kind.value === 'travel';
+      field.hidden = !travel;
+      returnDate.disabled = !travel;
+      returnDate.min = date?.value || earliest;
+      if (date) date.required = travel && !!returnDate.value;
+      if (kind.selectedOptions?.length) {
+        for (const label of labels) label.textContent = kind.selectedOptions[0].dataset.dateLabel;
+      }
+    };
+    kind.addEventListener('change', syncDates);
+    date?.addEventListener('input', syncDates);
+    returnDate.addEventListener('input', syncDates);
+    syncDates();
+  }
   const ideas = document.querySelector('.plan-ideas');
   if (ideas) {
     const title = ideas.closest('form').elements.title;

@@ -1490,6 +1490,9 @@ namespace OurStory.Data.Migrations
                     b.Property<int>("RelationshipId")
                         .HasColumnType("INTEGER");
 
+                    b.Property<DateOnly?>("ReturnDate")
+                        .HasColumnType("TEXT");
+
                     b.Property<DateOnly?>("TargetDate")
                         .HasColumnType("TEXT");
 

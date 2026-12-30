@@ -116,12 +116,94 @@ public sealed class CoupleDaysTests {
         var service = Service(db);
         var events = await service.CalendarAsync(a, first, default);
         Assert.Equal(6, events.Count);
-        Assert.Contains(new CoupleEvent(first, "约定", plan.Title, $"/plans/detail#plan-{plan.Id}"), events);
+        Assert.Contains(events, e => e.Date == first && e.Kind == "分工" && e.Title == plan.Title &&
+            e.Url == $"/plans/detail#plan-{plan.Id}" && e.Detail!.StartsWith("一起"));
         Assert.Contains(new CoupleEvent(first, "约会", agreed.Title, $"/shop/warehouse?focus={agreed.Id}#wish-{agreed.Id}"), events);
         Assert.Contains(events, e => e.Title == "散步 · 对方已打卡" && e.Date == first);
-        Assert.Contains(new CoupleEvent(first.AddDays(3), "周末", "周末默契", "/weekend?date=2025-01-04"), events);
+        Assert.Contains(new CoupleEvent(first.AddDays(3), "周末", "周末默契", "/weekend?date=2025-01-04") { Group = "pending" }, events);
         Assert.Contains(events, e => e.Kind == "农历纪念日" && e.Date == new DateOnly(2025, 1, 29));
-        Assert.Contains(new CoupleEvent(last, "清单完成", done.Title, $"/checklist?focus={done.Id}#item-{done.Id}"), events);
+        Assert.Contains(new CoupleEvent(last, "清单完成", done.Title, $"/checklist?focus={done.Id}#item-{done.Id}") { Group = "memory" }, events);
         Assert.Empty(await service.CalendarAsync(-1, first, default));
+    }
+
+    [Fact]
+    public async Task RelatedDatesShareOneCardAcrossTheYearAndKeepBothDestinations() {
+        await using var h = SqliteHarness.Create();
+        var (me, other) = await h.SeedCoupleAsync();
+        var db = h.Db;
+        var pair = (await db.CoupleRelationships.SingleAsync()).Id;
+        var first = new DateOnly(2026, 12, 31);
+        var end = first.AddDays(2);
+        var start = first.AddYears(-2);
+        var anniversary = new Anniversary { Title = "在一起啦", Kind = AnniversaryKind.Love, AnniversaryDate = start };
+        var travel = new SharedPlan { Title = "去海边", RelationshipId = pair, Kind = "travel", TargetDate = first,
+            ReturnDate = end, Anniversary = anniversary, AnniversaryOrdinal = 2 };
+        var done = new ChecklistItem { Title = "看海", CompletedOn = first, Done = true, RelationshipId = pair };
+        db.AddRange(new ChecklistPlan { Item = done, Plan = travel },
+            new WeddingPlan { Title = travel.Title, AuthorId = me, AssignedTo = me, Due = first, SharedPlan = travel });
+        await db.SaveChangesAsync();
+        var service = Service(db);
+        var events = await service.RangeAsync(me, first, end, default, start);
+        Assert.Equal(3, events.Count);
+        var combined = Assert.Single(events, e => e.Kind == "纪念日");
+        Assert.True(combined.Matches("plan") && combined.Matches("memory") && combined.Matches("important"));
+        Assert.Contains(combined.Links, x => x.Url == PlanBook.Link(travel.Id));
+        Assert.Contains(combined.Links, x => x.Url == PlanBook.WishLink(done.Id));
+        Assert.Equal("返程", Assert.Single(events, e => e.Date == end).Kind);
+        Assert.StartsWith("我负责", Assert.Single(events, e => e.Kind == "分工").Detail);
+        var mine = await service.RangeAsync(other, first, end, default, start);
+        Assert.StartsWith("对方负责", Assert.Single(mine, e => e.Kind == "分工").Detail);
+        done.Done = false;
+        travel.Archived = true;
+        await db.SaveChangesAsync();
+        var remaining = Assert.Single(await service.RangeAsync(me, first, end, default, start));
+        Assert.Equal("第 2 周年", remaining.Detail);
+        Assert.Equal(CalendarLinks.Day(start), Assert.Single(remaining.Links).Url);
+    }
+
+    [Fact]
+    public async Task WeekendProposalAndActualUseHaveOneEntryAndChangesRespectConfirmation() {
+        await using var h = SqliteHarness.Create();
+        var (a, b) = await h.SeedCoupleAsync();
+        var db = h.Db;
+        var pair = (await db.CoupleRelationships.SingleAsync()).Id;
+        var sat = new DateOnly(2027, 1, 2);
+        var sun = sat.AddDays(1);
+        var item = new ShopItem { BuyerId = b, SellerId = a, Status = ShopItemStatus.Redeemed,
+            Title = "小城散步", DateProposal = sun, ProposedById = a };
+        db.Add(item);
+        await db.SaveChangesAsync();
+        var round = new WeekendRound { RelationshipId = pair, BoyId = a, GirlId = b, Saturday = sat, ShopItemId = item.Id };
+        db.Add(round);
+        await db.SaveChangesAsync();
+        var service = Service(db);
+        var first = Assert.Single(await service.RangeAsync(b, sat, sun, default));
+        Assert.Equal("pending", first.Group);
+        Assert.Equal(sun, first.Date);
+        Assert.Equal("等我回应", first.Detail);
+        Assert.Equal("/weekend?date=2027-01-02", Assert.Single(first.Links).Url);
+        Assert.Empty(await service.RangeAsync(a, sat, sat, default));
+
+        item.AgreedDate = sat;
+        await db.SaveChangesAsync();
+        var changing = await service.RangeAsync(b, sat, sun, default);
+        Assert.Equal(2, changing.Count);
+        Assert.Equal(sat, Assert.Single(changing, e => e.Kind == "约会").Date);
+        Assert.Equal(sun, Assert.Single(changing, e => e.Kind == "改期提议").Date);
+        item.DateProposal = null;
+        item.ProposedById = null;
+        item.Status = ShopItemStatus.Used;
+        item.UsedAt = new DateTimeOffset(2027, 1, 2, 16, 10, 0, TimeSpan.Zero);
+        var done = new ChecklistItem { RelationshipId = pair, Title = item.Title, Done = true, CompletedOn = sun };
+        db.Add(done);
+        await db.SaveChangesAsync();
+        round.ChecklistItemId = done.Id;
+        await db.SaveChangesAsync();
+        var kept = Assert.Single(await service.RangeAsync(b, sat, sun, default));
+        Assert.Equal("约会完成", kept.Kind);
+        Assert.Equal(sun, kept.Date);
+        Assert.Equal(2, kept.Links.Count);
+        Assert.Empty(await service.RangeAsync(a, sat, sat, default));
+        Assert.Single(await service.RangeAsync(a, sun, sun, default));
     }
 }

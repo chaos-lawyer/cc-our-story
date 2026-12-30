@@ -17,7 +17,7 @@ const more = '[data-more-open]:visible';
 const places = {
   checklist: '/checklist', pacts: '/pacts', habits: '/habits', weekend: '/weekend',
   games: '/games', affinity: '/affinity', letters: '/letters', coupons: '/shop#coupons', shop: '/shop',
-  calendar: '/memories/calendar', anniversaries: '/anniversaries', cycles: '/cycles',
+  calendar: '/calendar', anniversaries: '/anniversaries', cycles: '/cycles',
   plans: '/plans', collections: '/collections', tree: '/tree'
 };
 
@@ -40,27 +40,35 @@ async function waitClosed(tab) {
   assert.equal(await tab.getAttribute(more, 'aria-expanded'), 'false');
 }
 
+async function checkPactPosition(grid) {
+  const [list, pact] = await grid.locator('a[data-place=checklist], a[data-place=pacts]').evaluateAll(
+    links => links.map(link => link.getBoundingClientRect().toJSON()));
+  assert.ok(Math.abs(pact.left - list.left) < 1 && pact.top >= list.bottom && pact.top - list.bottom < 10,
+    '恋爱公约应紧挨在恋爱清单正下方');
+}
+
 async function ownerMenu(tab) {
   const menu = await openMore(tab);
   const sections = await menu.locator('h3').evaluateAll(headings => headings.map(title => [
     title.innerText.trim(), ...Array.from(title.closest('section').querySelectorAll('a[data-place]'), link => link.dataset.place)
   ]));
   assert.deepEqual(sections, [
-    ['一起做', 'checklist', 'plans', 'habits', 'pacts'],
+    ['一起做', 'checklist', 'pacts', 'plans', 'habits'],
     ['互动与心意', 'letters', 'affinity', 'games', 'shop'],
-    ['重要日子', 'calendar', 'anniversaries', 'cycles']
+    ['重要日子', 'anniversaries', 'cycles']
   ]);
+  await checkPactPosition(menu);
   const items = await menu.locator('a[data-place]:visible').evaluateAll(links => links.map(link => ({
     key: link.dataset.place, href: link.getAttribute('href'),
     name: link.querySelector('strong')?.innerText.trim(),
     description: link.querySelector('small')?.innerText.trim()
   })));
-  assert.equal(items.length, 11);
+  assert.equal(items.length, 10);
   assert.equal(await menu.locator('.nav-picker:visible').count(), 0, '自定义只保留一个入口');
   for (const key of ['pin', 'desktop-pin']) {
     const options = await menu.locator('[data-' + key + ']').evaluateAll((inputs, attr) =>
       inputs.map(input => input.getAttribute(attr)).sort(), 'data-' + key);
-    assert.deepEqual(options, Object.keys(places).sort(), '所有入口都应可固定');
+    assert.deepEqual(options, Object.keys(places).filter(k => key === 'pin' || k !== 'calendar').sort(), '固定的日历不再占用桌面自选名额');
   }
   for (const {key, href, name, description} of items) {
     assert.equal(href, places[key], key);
@@ -100,12 +108,13 @@ async function followCoupons(tab) {
   });
   const menu = await openMore(tab);
   await menu.locator('a[data-place=shop][aria-current]:not([aria-current=false])').waitFor();
-  await menu.locator('a[data-place=calendar]').click();
-  await tab.waitForURL(places.calendar);
-  await openMore(tab);
-  await menu.locator('a[data-place=calendar][aria-current]:not([aria-current=false])').waitFor();
   await menu.locator('[data-more-close]').click();
   await waitClosed(tab);
+  const calendar = tab.locator(':is(.mobile-dock,.site-nav nav) a[href="/calendar"]:visible');
+  await calendar.click();
+  await tab.waitForURL(places.calendar);
+  assert.equal(await calendar.getAttribute('aria-current'), 'page');
+  assert.equal(await tab.locator('#more-places [data-place][aria-current]').count(), 0);
 }
 
 // 在真实页面之间连续切换，检查路由、菜单高亮以及返回时是否多出一层。
@@ -114,7 +123,9 @@ async function visitPlaces(tab) {
   const parents = {weekend:'plans', coupons:'shop', collections:'memories', tree:'memories'};
   for (const [key, path] of Object.entries(places)) {
     const parent = parents[key] || key;
-    if (parent === 'memories') {
+    if (parent === 'calendar') {
+      await tab.click('.mobile-dock a[href="/calendar"]');
+    } else if (parent === 'memories') {
       await tab.click('.mobile-dock a[href="/memories"]');
       await tab.waitForURL('/memories');
       await tab.click('.mem-more');
@@ -129,8 +140,12 @@ async function visitPlaces(tab) {
     await waitClosed(tab);
     assert.ok(await tab.isVisible('main h1'), path + ' 没有页面标题');
     assert.deepEqual(await tab.locator('#more-places [data-place][aria-current]').evaluateAll(
-      links => links.map(a => a.dataset.place)), parent === 'memories' ? [] : [parent], path + ' 高亮应与实际入口一致');
-    if (parent === 'memories') assert.ok(await tab.isVisible('.mobile-dock a[href="/memories"][aria-current]'));
+      links => links.map(a => a.dataset.place)), ['memories','calendar'].includes(parent) ? [] : [parent], path + ' 高亮应与实际入口一致');
+    if (['memories','calendar'].includes(parent)) {
+      assert.ok(await tab.isVisible('.mobile-dock a[href="/' + parent + '"][aria-current]'));
+    } else {
+      assert.ok(await tab.isVisible('.mobile-more.is-active'));
+    }
   }
   await tab.goBack();
   await tab.waitForURL('/memories');
@@ -147,7 +162,7 @@ async function guestMenu(tab) {
   const privateLinks = await tab.locator('a[href]').evaluateAll(links => links.flatMap(a => {
     const { pathname, hash } = new URL(a.href);
     const path = pathname.split('/')[1];
-    return ['admin','memories','games','affinity','cycles','letters','checklist','pacts','habits','weekend','wedding','plans','collections','tree','welcome'].includes(path)
+    return ['admin','calendar','memories','games','affinity','cycles','letters','checklist','pacts','habits','weekend','wedding','plans','collections','tree','welcome'].includes(path)
       || pathname.startsWith('/shop/') || hash === '#coupons' ? [pathname + hash] : [];
   }));
   assert.deepEqual(privateLinks, [], '访客页面不应包含双人入口');
@@ -179,15 +194,16 @@ async function run() {
       assert.ok(await tab.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
         '整页越界 ' + new URL(tab.url()).pathname + ' ' + width);
     };
-    const calendar = '/memories/calendar?year=2024&month=2';
+    const calendar = '/calendar?year=2024&month=2';
     await page.goto(calendar + '&draft=secret');
     assert.equal(new URL(page.url()).searchParams.get('returnUrl'), calendar);
     assert.equal(await page.isChecked('#RememberMe'), false);
     await shot('01-login');
     await login(page, 0, calendar);
-    for (const [path, source] of [[calendar, 'memories'], ['/moments', 'moments'], ['/', 'home']]) {
+    for (const [path, source] of [[calendar, 'calendar'], ['/memories', 'memories'], ['/moments', 'moments'], ['/', 'home']]) {
       await page.goto(path);
-      assert.ok((await page.getAttribute('.dock-compose','href')).endsWith('from=' + source));
+      const writeUrl = new URL(await page.getAttribute('.dock-compose','href'), base);
+      assert.equal(writeUrl.searchParams.get('from'), source);
       await page.click('.dock-compose');
       await page.waitForURL('**/admin/moments/edit?*');
       assert.equal(await page.locator('.mobile-dock:visible').count(), 0);
@@ -199,12 +215,17 @@ async function run() {
       assert.equal(await page.isVisible('.site-nav nav'), width > 1040);
       const items = await page.locator(':is(.mobile-dock,.site-nav nav):visible > :is(a,button):visible').evaluateAll(nodes =>
         nodes.map(n => [n.getAttribute('aria-label') || n.innerText, n.offsetWidth, n.offsetHeight]));
-      assert.ok(items.length === (width <= 1040 ? 5 : 6) && items.every(([name,w,h]) =>
+      assert.ok(items.length === (width <= 1040 ? 5 : 7) && items.every(([name,w,h]) =>
         name.trim() && (width > 1040 || (w >= 44 && h >= 44))), '导航 ' + width + ' ' + JSON.stringify(items));
-      assert.ok(await page.isVisible((width <= 1040 ? '.mobile-dock ' : '.site-nav nav ') + more));
+      assert.ok(await page.isVisible((width <= 1040 ? '.nav-actions ' : '.site-nav nav ') + more));
+      assert.equal(await page.isVisible('.nav-actions .admin-link'), width > 1040);
       if (width > 1040) {
-        assert.deepEqual(await page.locator('.site-nav nav > a:visible').evaluateAll(nodes => nodes.map(a => a.pathname).sort()),
-          ['/', '/affinity', '/anniversaries', '/memories', '/moments']);
+        assert.deepEqual(await page.locator('.site-nav nav > a:visible').evaluateAll(nodes => nodes.map(a => a.pathname)),
+          ['/', '/moments', '/calendar', '/memories', '/anniversaries', '/affinity']);
+      } else {
+        assert.deepEqual(items.map(([name]) => name.trim()), ['首页', '日记', '写一篇', '日历', '回忆']);
+        const button = await page.locator(more).boundingBox();
+        assert.ok(button.width >= 44 && button.height >= 44 && button.y < 74, '更多应固定在顶栏');
       }
       if ([320,390,761,1366].includes(width)) await shot('02-home-' + width);
     }
@@ -218,6 +239,9 @@ async function run() {
     await shot('03-more');
     await page.click('[data-nav-edit]');
     await page.waitForSelector('.choose-pins[open]');
+    const option = key => page.locator('.choose-pins label:has([data-pin="' + key + '"])').boundingBox();
+    const list = await option('checklist'), pact = await option('pacts');
+    assert.ok(Math.abs(pact.x - list.x) < 1 && pact.y >= list.y + list.height - 1, '常用入口选择顺序应与菜单一致');
     for (const key of ['checklist', 'plans']) {
       assert.ok(await page.isChecked('[data-pin=' + key + ']'));
       await page.uncheck('[data-pin=' + key + ']');
@@ -265,6 +289,7 @@ async function run() {
     await ownerMenu(page);
     await shot('03-more-compact');
     const largePrint = await page.addStyleTag({content:'html {font-size:24px!important}'});
+    await checkPactPosition(page.locator('#more-places'));
     assert.ok(await page.locator('#more-places').evaluate(menu =>
       menu.scrollWidth <= menu.clientWidth + 1 && [...menu.querySelectorAll('.more-grid a')].every(link =>
         link.clientHeight >= 44 && link.scrollWidth <= link.clientWidth + 1 &&
@@ -372,6 +397,8 @@ async function run() {
     await partner.waitForSelector('.site-privacy [name=makePrivate][value=true]', {state:'attached'});
     const guest = await browser.newPage(options);
     await guest.goto('/');
+    const defaultHeading = '两个人的小宇宙';
+    assert.equal(await guest.textContent('.home-hero h1'), defaultHeading);
     const usesHandwriting = (tab, selector) => tab.locator(selector).first().evaluate(
       el => getComputedStyle(el).fontFamily.includes('DFGirl'));
     assert.equal(await usesHandwriting(guest,'.brand-name'), false);
@@ -392,18 +419,22 @@ async function run() {
     assert.ok(new URL(guest.url()).pathname === '/login');
     const brand = second.locator('.site-nav .logo .brand-name');
     const shortName = '两个人的小窝';
+    const heading = '小川和初初的家';
     const letter = '遇见你以后，连平凡的日子也开始闪闪发光。';
     const loadedFonts = () => second.evaluate(async () => {
       await document.fonts.ready;
       return [...document.fonts].filter(face => face.status === 'loaded').map(face => face.family);
     });
-    const saveSiteTitle = async name => {
+    const saveSiteTitle = async (name, description) => {
       await second.goto('/admin/settings');
       await second.fill('#Input_SiteTitle', name);
+      await second.fill('#Input_SiteDescription', description);
       await second.fill('#Input_LoveLetters', name === shortName ? letter : letter.repeat(3));
       await Promise.all([second.waitForEvent('load'), second.click('[data-settings-form] button[type=submit]')]);
       await second.waitForSelector('.admin-flash');
       assert.equal(await second.inputValue('#Input_SiteTitle'), name);
+      const expected = description.trim() || defaultHeading;
+      assert.equal(await second.inputValue('#Input_SiteDescription'), expected);
       assert.deepEqual(await second.locator('.logo .brand-name').allTextContents(), [name, name]);
       assert.equal(await second.locator(handwritingStyle).count(), hasFonts ? 1 : 0);
       assert.equal((await loadedFonts()).includes('DFGirl'), hasFonts);
@@ -421,6 +452,10 @@ async function run() {
         }
       }
       await second.goto('/');
+      assert.equal(await second.textContent('.home-hero h1'), expected);
+      assert.equal(await second.locator('.home-hero h1 img').count(), 0, '站点描述只以文字显示');
+      await guest.goto('/');
+      assert.equal(await guest.textContent('.home-hero h1'), expected);
       const fonts = await loadedFonts();
       assert.equal(await second.locator(handwritingStyle).count(), hasFonts ? 1 : 0);
       assert.equal(fonts.includes('DFGirl'), hasFonts);
@@ -433,13 +468,13 @@ async function run() {
       assert.equal(await second.getAttribute('.site-nav .logo','title'), name);
       assert.equal(await second.textContent('.site-footer .logo .brand-name'), name);
     };
-    await saveSiteTitle(shortName);
+    await saveSiteTitle(shortName, heading);
     for (const width of [320,390,761,1041,1141,1366]) {
       await resize(width,844,second);
       assert.ok(await brand.evaluate(el => el.scrollWidth <= el.clientWidth), '短站名应完整显示 ' + width);
       if (capture) await second.screenshot({path: capture + '/site-title-' + width + '.png', animations:'disabled'});
     }
-    await saveSiteTitle('栀' + shortName.repeat(2).slice(1) + 'Together'.repeat(6));
+    await saveSiteTitle('栀' + shortName.repeat(2).slice(1) + 'Together'.repeat(6), '想把每一个平常的日子，都留在这里。');
     for (const width of [320,390,760,761,820,1040,1041,1141,1280,1440]) {
       await resize(width,844,second);
       assert.ok(await brand.isVisible(), '站名不可见 ' + width);
@@ -459,6 +494,14 @@ async function run() {
         if (capture && [1041,1280].includes(width)) await second.locator('.site-nav').screenshot({
           path: capture + '/site-title-long-' + width + '.png', animations:'disabled'
         });
+      }
+    }
+    for (const description of ['我们 & <img> 🍰', '约'.repeat(120), 'Together'.repeat(15), '']) {
+      await saveSiteTitle(shortName, description);
+      for (const width of [320,390,1366]) {
+        await resize(width,844,second);
+        assert.ok(await second.locator('.home-hero h1').evaluate(el =>
+          el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1), '首页标题被截断 ' + width);
       }
     }
     assert.deepEqual(errors,[]);

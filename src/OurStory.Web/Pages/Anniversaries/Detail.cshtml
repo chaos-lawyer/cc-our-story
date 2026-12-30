@@ -81,7 +81,7 @@
                         <p>这天成了我们的纪念日吗？编辑时可以选择每年重逢。</p>
                     }
                     <a class="anniversary-edit-link" href="/admin/moments/edit?date=@day&from=anniversaries&anniversary=@item.Id">我眼里的这一天</a>
-                    <a class="anniversary-edit-link" href="/memories/calendar?year=@date.Year&month=@date.Month#day-@date.Day">翻到这一天</a>
+                    <a class="anniversary-edit-link" href="@CalendarLinks.Day(date)">翻到这一天</a>
                     <a class="anniversary-edit-link" href="/admin/anniversaries/edit/@item.Id">@Icon("pen-line")编辑这篇纪念日</a>
                 }
                 <nav class="anniversary-story-nav" aria-label="纪念日文章导航">

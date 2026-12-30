@@ -61,12 +61,12 @@ run_case() {
     node "tests/mobile/$suite.cjs"
     stop_server
 }
-if (( $# == 0 )); then set -- navigation nav-sync editor photos upload privacy account interactions notifications fallback home agenda letters care couple diaries checklist checklist-plans moment-week collections tree together pacts pact-care plans games; fi
+if (( $# == 0 )); then set -- navigation nav-sync editor photos upload privacy account interactions notifications fallback home agenda letters care couple diaries checklist checklist-plans moment-week collections tree calendar together pacts pact-care plans games; fi
 for name in "$@"; do
     case "$name" in
         performance) for count in 0 100 1000; do run_case performance "$count"; done ;;
         photos|privacy) run_case "$name" 100 ;;
-        navigation|nav-sync|editor|upload|account|interactions|notifications|fallback|home|agenda|letters|care|couple|diaries|checklist|checklist-plans|moment-week|collections|tree|together|pacts|pact-care|plans|games) run_case "$name" 0 ;;
+        navigation|nav-sync|editor|upload|account|interactions|notifications|fallback|home|agenda|letters|care|couple|diaries|checklist|checklist-plans|moment-week|collections|tree|calendar|together|pacts|pact-care|plans|games) run_case "$name" 0 ;;
         *) echo "Unknown suite $name" >&2; exit 2 ;;
     esac
 done

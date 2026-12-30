@@ -463,6 +463,12 @@ p > .article-figure-frame { display: inline-block; width: auto; max-width: 100%;
     .site-nav nav :is(a, .desktop-more) { min-height: 42px; font-size: 13px }
     .site-nav nav { padding: 3px; gap: 2px }
 }
+/* 四个自选入口都打开时，优先压缩菜单间距，保留站名。 */
+@media (min-width:1041px) and (max-width:1180px) {
+    .site-nav nav.with-memories:has(> a[data-nav-key]:nth-child(8)) :is(a, .desktop-more) {
+        gap: 4px; padding-inline: clamp(7px, calc(4vw - 35px), 12px);
+    }
+}
 @media (max-width: 1040px) {
     .site-nav nav.with-memories :is(a, .desktop-more) span { display: none }
 }

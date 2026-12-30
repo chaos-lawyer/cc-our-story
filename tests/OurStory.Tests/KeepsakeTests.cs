@@ -74,21 +74,49 @@ public sealed class KeepsakeTests : IDisposable {
         await partner.OnPostCaptionAsync("album", null, 1, 1, url, "我也记得", default);
         await writer.OnPostCaptionAsync("album", null, 1, 1, url, null, default);
         Assert.Equal(b, Assert.Single(h.Db.PhotoCaptions).AuthorId);
-        Assert.IsType<PageResult>(await partner.OnGetAsync("year", 2026, null, default));
+        Assert.IsType<PageResult>(await partner.OnGetAsync("year", 2026, default));
         Assert.Equal(url, partner.Front.Signatures.Single(s => !s.Mine).Photo);
         Assert.Empty(partner.Front.Choices);
         story.Status = MomentStatus.Draft;
         await h.Db.SaveChangesAsync();
         await partner.OnPostCaptionAsync("album", null, 1, 1, url, "已失效的提交", default);
         Assert.Equal("我也记得", Assert.Single(h.Db.PhotoCaptions).Caption);
-        await partner.OnGetAsync("year", 2026, null, default);
+        await partner.OnGetAsync("year", 2026, default);
         Assert.All(partner.Front.Signatures, s => Assert.Null(s.Photo));
-        await partner.OnGetAsync("album", 2026, null, default);
+        await partner.OnGetAsync("album", 2026, default);
         Assert.Empty(partner.Notes);
         (await h.Db.CoupleRelationships.SingleAsync()).IsActive = false;
         await h.Db.SaveChangesAsync();
-        await partner.OnGetAsync("year", 2026, null, default);
+        await partner.OnGetAsync("year", 2026, default);
         Assert.True(Assert.Single(partner.Front.Signatures).Mine);
+    }
+
+    [Fact]
+    public async Task AlbumGroupsRepeatedPhotosAcrossAllDatesOrWithinEachMonth() {
+        await using var h = SqliteHarness.Create();
+        var (a, b) = await h.SeedCoupleAsync();
+        const string url = "/uploads/trip.jpg";
+        foreach (var day in new[] { 1, 2, 33 }) {
+            h.Db.Moments.Add(new Moment {
+                AuthorId = a, Title = "回看旅行", Slug = "journey-" + day, CoverUrl = url,
+                MomentDate = new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero).AddDays(day)
+            });
+        }
+        await h.Db.SaveChangesAsync();
+        var page = Page(h.Db, b);
+        Assert.IsType<PageResult>(await page.OnGetAsync(null, 2026, default));
+        Assert.Equal(3, Assert.Single(page.Photos).Stories.Count);
+        Assert.Equal("/memories/timeline?year=2026", page.AlbumUrl(true));
+        Assert.IsType<PageResult>(await page.OnGetAsync("timeline", 2026, default));
+        Assert.Equal("album", page.ActiveTab.Key);
+        Assert.Equal("/memories?year=2026", page.AlbumUrl(false));
+        Assert.Collection(page.Photos,
+            feb => Assert.Single(feb.Stories),
+            jan => Assert.Equal(2, jan.Stories.Count));
+        var saved = await page.OnPostCaptionAsync("timeline", 2026, 1, 2, url, "一起去过这里", default);
+        Assert.Equal("/memories/timeline?p=1&year=2026#photo-2", Assert.IsType<RedirectResult>(saved).Url);
+        await page.OnGetAsync("album", 2026, default);
+        Assert.Equal("一起去过这里", Assert.Single(page.Notes[url]).Text);
     }
 
     [Fact]
@@ -111,14 +139,15 @@ public sealed class KeepsakeTests : IDisposable {
         Assert.Empty(h.Db.YearMemories);
         await writer.OnPostSignatureAsync("year", 2026, "那一天", url, default);
         await partner.OnPostCaptionAsync("timeline", 2026, 1, 1, url, "我最喜欢的一张", default);
-        await partner.OnGetAsync("album", 2026, null, default);
+        await partner.OnGetAsync("album", 2026, default);
         Assert.Equal("我最喜欢的一张", Assert.Single(partner.Notes[url]).Text);
         binding.ProtectedSession = "";
         await h.Db.SaveChangesAsync();
-        await partner.OnGetAsync("album", 2026, null, default);
+        await partner.OnGetAsync("album", 2026, default);
         Assert.Empty(partner.Notes);
-        Assert.NotEmpty(partner.LatestDay);
-        await partner.OnGetAsync("year", 2026, null, default);
+        Assert.Single(partner.Entries);
+        Assert.Empty(partner.Photos);
+        await partner.OnGetAsync("year", 2026, default);
         Assert.Null(partner.Front.Signatures.Single(s => !s.Mine).Photo);
         await writer.OnPostSignatureAsync("year", 2026, "已停用", url, default);
         Assert.Equal("那一天", Assert.Single(h.Db.YearMemories).Words);

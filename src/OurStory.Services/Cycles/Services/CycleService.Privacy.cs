@@ -15,6 +15,10 @@ internal sealed partial class CycleService {
         db.CycleRecords.Where(row => row.RelationshipId == relationshipId
             && (row.CreatedByUserId == viewer || row.Visibility == CycleVisibility.Shared));
 
+    private IQueryable<CycleDailyLog> VisibleLogs(int relationshipId, int? viewer, DateOnly from, DateOnly to) =>
+        db.CycleDailyLogs.Where(row => row.RelationshipId == relationshipId && row.Date >= from && row.Date <= to
+            && (row.CreatedByUserId == viewer || row.Visibility == CycleVisibility.Shared));
+
     private Task<List<CycleCare>> RequestsAsync(int relationshipId, int userId, CancellationToken token) =>
         db.CycleDailyLogs.AsNoTracking()
             .Where(row => row.RelationshipId == relationshipId && row.CareRequest != ""

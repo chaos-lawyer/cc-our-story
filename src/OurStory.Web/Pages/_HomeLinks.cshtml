@@ -43,7 +43,7 @@
     @if (reminders.Length > 0)
     {
         <section class="home-actions" aria-label="今天" data-limit="@limit" hidden="@(shown.Length == 0)">
-            <h2>今天</h2>
+            <h2>今天<a href="/calendar" class="home-today-link">看今天 @Icon("calendar-days")</a></h2>
             <div class="home-now">
                 @foreach (var entry in shown.Take(limit).Concat(reminders.Where(r => r.merged)))
                 {

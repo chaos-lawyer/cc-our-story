@@ -23,7 +23,8 @@ public sealed record MemoryImage(string Url, string Identity);
 public sealed record MemoryPhoto(string Url, IReadOnlyList<MemoryEntry> Stories) {
     public MemoryEntry Story => Stories[0];
 }
-public sealed record MemoryAnniversary(int Id, DateOnly Date, string Title, bool IsLunar);
+public sealed record MemoryAnniversary(int Id, DateOnly Date, string Title, bool IsLunar,
+    DateOnly Origin, int Years, bool IsLove);
 public sealed record MemoryPlace(int MomentId, string Title, string Url, DateOnly Date, string Label,
     double Latitude, double Longitude, int PhotoCount);
 
@@ -63,9 +64,13 @@ public sealed partial class MemoryBook(OurStoryDbContext db, SiteClock clock, Sy
     }
 
     public Task<IReadOnlyList<MemoryEntry>> EntriesAsync(int viewerId, int? year, int? month, CancellationToken ct,
-        bool groupPhotos = true) {
+        bool groupPhotos = true, DateOnly? date = null) {
         var query = Published(viewerId);
-        if (year.HasValue) {
+        if (date is { } day) {
+            var start = clock.ToUtc(day.ToDateTime(TimeOnly.MinValue));
+            var end = clock.ToUtc(day.AddDays(1).ToDateTime(TimeOnly.MinValue));
+            query = query.Where(m => m.MomentDate >= start && m.MomentDate < end);
+        } else if (year.HasValue) {
             var first = new DateTime(year.Value, month ?? 1, 1);
             var start = clock.ToUtc(first);
             var end = clock.ToUtc(month.HasValue ? first.AddMonths(1) : first.AddYears(1));
@@ -137,22 +142,23 @@ public sealed partial class MemoryBook(OurStoryDbContext db, SiteClock clock, Sy
 
     public async Task<IReadOnlyList<MemoryAnniversary>> AnniversariesAsync(int year, CancellationToken ct) {
         var events = await db.Anniversaries.AsNoTracking()
-            .Select(a => new { a.Id, a.Title, a.AnniversaryDate, a.RepeatYearly, a.CalendarType }).ToListAsync(ct);
+            .Select(a => new { a.Id, a.Title, a.AnniversaryDate, a.RepeatYearly, a.CalendarType, a.Kind }).ToListAsync(ct);
         var dates = new List<MemoryAnniversary>();
         foreach (var item in events) {
             var origin = item.AnniversaryDate;
             if (origin.Year > year) continue;
             var lunar = item.CalendarType == AnniversaryCalendarType.Lunar;
-            void Add(DateOnly date) {
-                if (date.Year == year && date >= origin) dates.Add(new(item.Id, date, item.Title, lunar));
+            void Add(DateOnly date, int years = 0) {
+                if (date.Year == year && date >= origin) dates.Add(new(item.Id, date, item.Title, lunar,
+                    origin, years, !lunar && item.Kind == AnniversaryKind.Love));
             }
             if (!item.RepeatYearly) Add(origin);
-            else if (!lunar) Add(new DateOnly(year, origin.Month, Math.Min(origin.Day, DateTime.DaysInMonth(year, origin.Month))));
+            else if (!lunar) Add(new DateOnly(year, origin.Month, Math.Min(origin.Day, DateTime.DaysInMonth(year, origin.Month))), year - origin.Year);
             else {
                 // 一个公历年可能跨两个农历年，同一个农历纪念日也可能出现两次。
                 var original = ChineseLunarCalendar.FromSolar(origin);
                 for (var y = Math.Max(year - 1, original.Year); y <= Math.Min(year, ChineseLunarCalendar.MaximumYear); y++) {
-                    Add(ChineseLunarCalendar.RecurrenceInYear(original, y));
+                    Add(ChineseLunarCalendar.RecurrenceInYear(original, y), y - original.Year);
                 }
             }
         }

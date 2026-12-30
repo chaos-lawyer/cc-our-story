@@ -74,7 +74,7 @@
         @for (var i = 1; i <= 12; i++)
         {
             var count = counts.GetValueOrDefault(i);
-            <a href="/memories/calendar?year=@Model.Year&month=@i" aria-label="@i 月 @count 篇日记">
+            <a href="@CalendarLinks.Month(new DateOnly(Model.Year!.Value, i, 1))&amp;scope=diary" aria-label="@i 月 @count 篇日记">
                 <small>@count</small>
                 <i style="height:@(count * 100 / peak)px"></i>
                 <span>@i 月</span>

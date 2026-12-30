@@ -1,4 +1,11 @@
 .cycle-page {
+    /* 与恋爱清单、日记共用的阅读层次。图例和状态标签小一级，正文与操作不再随视口缩小。 */
+    --cycle-copy: .9375rem;
+    --cycle-help: .875rem;
+    --cycle-meta: .8125rem;
+    --cycle-muted: color-mix(in srgb, var(--muted), var(--ink) 25%);
+    line-height: 1.6;
+    overflow-wrap: anywhere;
     --phase-period: var(--pink);
     --phase-period-soft: var(--pink-soft);
     --phase-predicted: #c9789a;
@@ -22,14 +29,14 @@
 
 /* 1. 标题与入口 ---------------------------------------------------------- */
 
-.cycle-heading { padding: 148px 24px 44px; text-align: center }
-.cycle-heading > p { margin: 0; color: var(--pink-dark); font: 700 9px Arial, sans-serif; letter-spacing: .2em }
-.cycle-heading h1 { margin: 12px 0; color: var(--ink); font: 400 clamp(40px, 6vw, 62px)/1.08 var(--serif); letter-spacing: -.04em }
-.cycle-heading > span { display: block; color: var(--muted); font-size: 13px }
+.cycle-heading { padding: 118px 24px 32px; text-align: center }
+.cycle-heading > p { margin: 0; color: var(--pink-dark); font: 700 12px Arial, sans-serif; letter-spacing: .2em }
+.cycle-heading h1 { margin: 12px 0; color: var(--ink); font: 400 clamp(30px, 5vw, 42px)/1.3 var(--serif); letter-spacing: -.04em }
+.cycle-heading > span { display: block; color: var(--cycle-muted); font-size: var(--cycle-copy); text-wrap: balance }
 
 /* 当前阶段与预测摘要 */
 .cycle-heading-tags { display: flex; flex-wrap: wrap; justify-content: center; gap: 7px; margin-top: 18px }
-.cycle-heading-tags .cycle-tag, .cycle-heading-tags .cycle-phase { padding: 5px 12px; font-size: 10px }
+.cycle-heading-tags .cycle-tag, .cycle-heading-tags .cycle-phase { padding: 5px 12px; font-size: var(--cycle-help) }
 
 /* 标题区双操作入口 */
 .cycle-heading-actions { display: inline-grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 20px }
@@ -37,17 +44,17 @@
 
 .cycle-action {
     display: inline-flex;
-    min-height: 40px;
+    min-height: 44px;
     width: 100%;
     align-items: center;
     justify-content: center;
     gap: 7px;
-    padding: 0 18px;
+    padding: 6px 14px;
     border: 1px solid var(--line-strong);
     border-radius: 999px;
     background: var(--surface);
     color: var(--ink);
-    font: 600 11px var(--sans);
+    font: 600 var(--cycle-copy)/1.5 var(--sans);
     cursor: pointer;
     transition: border-color .18s, background-color .18s, color .18s;
 }
@@ -59,14 +66,14 @@
 
 /* 2. 提示 ---------------------------------------------------------------- */
 
-.cycle-notice { display: flex; align-items: center; gap: 8px; margin: 0 0 16px; padding: 13px 16px; border-radius: 14px; color: var(--ink); font-size: 11px }
+.cycle-notice { display: flex; align-items: center; gap: 8px; margin: 0 0 16px; padding: 13px 16px; border-radius: 14px; color: var(--ink); font-size: var(--cycle-copy) }
 .cycle-notice.is-ok { background: var(--card-mint) }
 .cycle-notice.is-error { background: var(--danger-soft) }
 
 .cycle-warning { display: grid; grid-template-columns: 42px 1fr; gap: 15px; margin-bottom: 18px; padding: 18px; border: 1px solid color-mix(in srgb, #d89b45 42%, var(--line)); border-radius: 18px; background: color-mix(in srgb, var(--card-gold) 72%, var(--surface)) }
 .cycle-warning > span { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 14px; background: var(--surface); color: #b67825; font-size: 18px }
 .cycle-warning h2 { margin: 1px 0 5px; color: var(--ink); font: 400 18px var(--serif) }
-.cycle-warning p { margin: 0; color: var(--muted); font-size: 10px; line-height: 1.7 }
+.cycle-warning p { margin: 0; color: var(--cycle-muted); font-size: var(--cycle-copy); line-height: 1.7 }
 .cycle-warning-actions { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 13px }
 .cycle-warning-actions form { margin: 0 }
 .cycle-warning-actions .cycle-action { width: auto }
@@ -74,12 +81,12 @@
 /* 3. 标签与阶段 ---------------------------------------------------------- */
 
 .cycle-tags { display: flex; flex-wrap: wrap; gap: 6px }
-.cycle-tag { display: inline-flex; align-items: center; padding: 3px 9px; border-radius: 999px; background: var(--surface-muted); color: var(--muted); font-size: 9px; white-space: nowrap }
+.cycle-tag { display: inline-flex; align-items: center; padding: 3px 9px; border-radius: 999px; background: var(--surface-muted); color: var(--cycle-muted); font-size: var(--cycle-meta); max-width: 100% }
 .cycle-tag.tone-normal { background: color-mix(in srgb, var(--card-mint) 78%, var(--surface)); color: #3f7a5f }
 .cycle-tag.tone-attention { background: color-mix(in srgb, var(--card-gold) 78%, var(--surface)); color: #96631c }
 .cycle-tag.tone-active { background: var(--pink-soft); color: var(--pink-dark) }
 
-.cycle-phase { display: inline-flex; align-items: center; gap: 5px; padding: 4px 11px; border-radius: 999px; font: 600 10px var(--sans) }
+.cycle-phase { display: inline-flex; align-items: center; gap: 5px; padding: 4px 11px; border-radius: 999px; font: 600 var(--cycle-meta) var(--sans) }
 .cycle-phase::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor }
 .cycle-phase.phase-period { background: var(--phase-period-soft); color: var(--pink-dark) }
 .cycle-phase.phase-predicted { background: var(--phase-predicted-soft); color: var(--phase-predicted) }
@@ -88,7 +95,7 @@
 .cycle-phase.phase-follicular { background: var(--phase-follicular-soft); color: var(--phase-follicular) }
 .cycle-phase.phase-luteal { background: var(--phase-luteal-soft); color: var(--phase-luteal) }
 .cycle-phase.phase-observation { background: var(--phase-observation-soft); color: var(--phase-observation) }
-.cycle-phase.phase-unknown { background: var(--surface-muted); color: var(--faint) }
+.cycle-phase.phase-unknown { background: var(--surface-muted); color: var(--cycle-muted) }
 
 /* 4. 主卡片 -------------------------------------------------------------- */
 
@@ -113,56 +120,55 @@
 .cycle-status.is-active .cycle-ring-value { stroke: var(--pink-dark) }
 .cycle-ring-copy { position: absolute; inset: 0; display: grid; align-content: center; justify-items: center; gap: 4px }
 .cycle-ring-copy b { color: var(--ink); font: 400 46px/1 var(--serif) }
-.cycle-ring-copy span { color: var(--faint); font-size: 9px; letter-spacing: .08em }
+.cycle-ring-copy span { color: var(--cycle-muted); font-size: var(--cycle-help); letter-spacing: .08em }
 
 .cycle-status-copy { min-width: 0 }
-.cycle-status-copy > p { margin: 0 0 10px; color: var(--pink-dark); font: 700 9px Arial, sans-serif; letter-spacing: .18em }
-.cycle-status-copy h2 { margin: 0 0 8px; color: var(--ink); font: 400 clamp(25px, 4vw, 36px)/1.15 var(--serif) }
-.cycle-status-copy > span { display: block; color: var(--muted); font-size: 10px; line-height: 1.7 }
+.cycle-status-copy > p { margin: 0 0 10px; color: var(--pink-dark); font: 700 12px Arial, sans-serif; letter-spacing: .18em }
+.cycle-status-copy h2 { margin: 0 0 8px; color: var(--ink); font: 400 clamp(23px, 3vw, 30px)/1.35 var(--serif) }
+.cycle-status-copy > span { display: block; color: var(--cycle-muted); font-size: var(--cycle-copy); line-height: 1.7 }
 
 .cycle-summary { margin: 18px 0 0; padding: 14px 16px; border: 1px solid var(--line); border-radius: 14px; background: color-mix(in srgb, var(--surface) 82%, transparent) }
-.cycle-summary figcaption { display: flex; align-items: center; gap: 6px; color: var(--pink-dark); font-size: 9px; letter-spacing: .06em }
-.cycle-summary figcaption em { margin-left: auto; color: var(--faint); font-size: 8px; font-style: normal }
-.cycle-summary p { margin: 8px 0 0; color: var(--muted); font-size: 11px; line-height: 1.8 }
+.cycle-summary figcaption { display: flex; align-items: center; gap: 6px; color: var(--pink-dark); font-size: var(--cycle-help); letter-spacing: .06em }
+.cycle-summary figcaption em { margin-left: auto; color: var(--cycle-muted); font-size: var(--cycle-meta); font-style: normal }
+.cycle-summary p { margin: 8px 0 0; color: var(--cycle-muted); font-size: var(--cycle-copy); line-height: 1.8 }
 
 .cycle-summary-box [data-summary-text] {
-    display: -webkit-box;
+    /* 限高后依然能通过 scrollHeight 检测到全文，WebKit 折叠三行也能正确显示展开按钮。 */
+    max-height: 3lh;
     overflow: hidden;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 3;
-    line-clamp: 3;
 }
 
-.cycle-summary-box.is-open [data-summary-text] { display: block; overflow: visible; -webkit-line-clamp: none; line-clamp: none }
+.cycle-summary-box.is-open [data-summary-text] { max-height: none; overflow: visible }
 
 .cycle-summary-toggle {
     display: inline-flex;
     align-items: center;
     gap: 3px;
     margin-top: 6px;
+    min-height: 44px;
     padding: 0;
     border: 0;
     background: none;
     color: var(--pink-dark);
-    font-size: 10px;
+    font-size: var(--cycle-help);
     line-height: 1.6;
     cursor: pointer;
 }
 
 .cycle-summary-toggle[hidden] { display: none }
 .cycle-summary-toggle:hover { text-decoration: underline }
-.cycle-summary-toggle .icon { width: 12px; height: 12px; font-size: 12px; transition: transform .2s }
+.cycle-summary-toggle .icon { font-size: var(--cycle-help); transition: transform .2s }
 .cycle-summary-box.is-open .cycle-summary-toggle .icon { transform: rotate(180deg) }
 
 /* 5. 统计 ---------------------------------------------------------------- */
 
 .cycle-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 13px; margin: 18px 0 52px }
-.cycle-stats article { display: flex; min-width: 0; min-height: 132px; flex-direction: column; padding: 18px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface) }
-.cycle-stats article > span { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 9px }
-.cycle-stats article > span .icon { color: var(--pink-dark); font-size: 13px }
-.cycle-stats strong { margin-top: auto; color: var(--ink); font: 400 27px/1 var(--serif) }
-.cycle-stats strong small { font: 500 11px var(--sans) }
-.cycle-stats p { margin: 8px 0 0; color: var(--faint); font-size: 9px; line-height: 1.5 }
+.cycle-stats article { display: flex; min-width: 0; min-height: 144px; gap: 9px; flex-direction: column; padding: 18px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface) }
+.cycle-stats article > span { display: flex; align-items: center; gap: 6px; color: var(--cycle-muted); font-size: var(--cycle-help) }
+.cycle-stats article > span .icon { color: var(--pink-dark); font-size: 1rem }
+.cycle-stats strong { margin-top: auto; color: var(--ink); font: 400 26px/1.25 var(--serif) }
+.cycle-stats strong small { font: 500 var(--cycle-help) var(--sans) }
+.cycle-stats p { margin: 0; color: var(--cycle-muted); font-size: var(--cycle-meta); line-height: 1.5 }
 
 /* 6. 日历 ----------------------------------------------------------------
    基础结构来自 calendar.css；此处定义花信主题、周期阶段、起止状态与记录标记。 */
@@ -171,16 +177,29 @@
     --cal-accent: var(--pink-dark);
     --cal-accent-soft: var(--pink-soft);
     --cal-agenda: 330px;
+    --cal-faint: var(--cycle-muted);
+    --cal-muted: var(--cycle-muted);
+}
+.cycle-calendar .calendar-stepper button { display: grid; place-items: center; min-width: 40px; min-height: 44px; cursor: pointer }
+.cycle-calendar .calendar-select select { min-height: 44px }
+.cycle-calendar .calendar-today { min-height: 44px; font-size: var(--cycle-copy) }
+.cycle-calendar .calendar-weekdays, .cycle-agenda > header > span { font-size: var(--cycle-help) }
+.cycle-calendar .calendar-day-number { font-size: var(--cycle-copy) }
+.cycle-calendar .calendar-day-secondary { font-size: var(--cycle-meta); line-height: 1.3 }
+@media (min-width: 601px) {
+    .cycle-calendar .calendar-day-date { flex-direction: column; align-items: start; gap: 3px; max-width: 100% }
+    .cycle-calendar .calendar-day-secondary { max-width: 100% }
 }
 
-.cycle-calendar-header { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 19px 22px; border-bottom: 1px solid var(--line) }
-.cycle-calendar-header p, .cycle-history header p { margin: 0; color: var(--pink-dark); font: 700 9px Arial, sans-serif; letter-spacing: .2em }
-.cycle-calendar-header h2, .cycle-history header h2 { margin: 6px 0 0; color: var(--ink); font: 400 27px var(--serif) }
+.cycle-calendar-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 20px; padding: 19px 22px; border-bottom: 1px solid var(--line) }
+.cycle-calendar-header p, .cycle-history header p { margin: 0; color: var(--pink-dark); font: 700 12px Arial, sans-serif; letter-spacing: .2em }
+.cycle-calendar-header h2, .cycle-history header h2 { margin: 6px 0 0; color: var(--ink); font: 400 24px var(--serif) }
+.cycle-calendar .calendar-controls { flex-wrap: wrap; justify-content: end }
 .cycle-calendar-actions { display: flex; align-items: center; gap: 10px }
-.cycle-calendar-help { display: inline-flex; height: 34px; align-items: center; gap: 6px; padding: 0 14px; border: 1px solid var(--line-strong); border-radius: 999px; outline: 0; background: var(--surface); color: var(--pink-dark); font: 11px var(--sans); white-space: nowrap; cursor: pointer; transition: border-color .16s, background-color .16s, box-shadow .16s }
+.cycle-calendar-help { display: inline-flex; min-height: 44px; align-items: center; gap: 6px; padding: 0 14px; border: 1px solid var(--line-strong); border-radius: 999px; outline: 0; background: var(--surface); color: var(--pink-dark); font: var(--cycle-copy) var(--sans); white-space: nowrap; cursor: pointer; transition: border-color .16s, background-color .16s, box-shadow .16s }
 .cycle-calendar-help:hover { border-color: var(--pink); background: var(--pink-softer) }
 .cycle-calendar-help:focus-visible { border-color: var(--pink); box-shadow: 0 0 0 3px var(--pink-soft) }
-.cycle-calendar-help .icon { font-size: 13px }
+.cycle-calendar-help .icon { font-size: var(--cycle-help) }
 
 /* 使用背景色区分经期、卵泡期、易孕期、排卵日、黄体期、预测窗口和观察期。 */
 .cycle-calendar .calendar-day.phase-period { background: var(--phase-period-soft) }
@@ -190,17 +209,19 @@
 .cycle-calendar .calendar-day.phase-follicular { background: var(--phase-follicular-soft) }
 .cycle-calendar .calendar-day.phase-luteal { background: var(--phase-luteal-soft) }
 .cycle-calendar .calendar-day.phase-observation { background: var(--phase-observation-soft) }
-.cycle-calendar .calendar-day.is-future .calendar-day-number { color: var(--faint) }
+.cycle-calendar .calendar-day.is-future .calendar-day-number { color: var(--cycle-muted) }
 
-.cycle-calendar .calendar-day.phase-period .calendar-day-number { color: var(--pink-dark) }
-.cycle-calendar .calendar-day.phase-ovulation .calendar-day-number { color: var(--phase-ovulation) }
-.cycle-calendar .calendar-day.is-expected .calendar-day-number { border: 1px dashed var(--phase-predicted); color: var(--phase-predicted) }
-.cycle-calendar .calendar-day.has-intimacy .calendar-day-number { position: relative; width: 29px; min-width: 29px; height: 27px; padding: 0; border: 0; border-radius: 0; background: transparent; color: #fff; box-shadow: none }
+.cycle-calendar .calendar-day.phase-period:not(.is-today) .calendar-day-number { color: var(--pink-dark) }
+.cycle-calendar .calendar-day.phase-ovulation:not(.is-today) .calendar-day-number { color: var(--phase-ovulation) }
+.cycle-calendar .calendar-day.is-expected:not(.is-today) .calendar-day-number { border: 1px dashed var(--phase-predicted); color: var(--phase-predicted) }
+.cycle-calendar .calendar-day.has-intimacy .calendar-day-number { position: relative; width: 29px; min-width: 29px; height: 27px; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none }
 .cycle-calendar .calendar-day.has-intimacy .calendar-day-number svg { position: absolute; inset: -2px -2px -3px; width: 33px; height: 32px; overflow: visible; fill: var(--pink-dark); filter: drop-shadow(0 3px 5px color-mix(in srgb, var(--pink) 36%, transparent)) }
-.cycle-calendar .calendar-day.has-intimacy .calendar-day-value { position: relative; z-index: 1; padding-bottom: 2px; font-size: 12px }
-.cycle-calendar .calendar-day.has-intimacy.is-future .calendar-day-number,
+.cycle-calendar .calendar-day.has-intimacy .calendar-day-value { position: relative; z-index: 1; padding-bottom: 2px; font-size: var(--cycle-meta) }
+/* 深色模式的今日圆点和爱心是浅粉色，数字随主题反转。 */
+.cycle-calendar .calendar-day.is-today .calendar-day-number,
+.cycle-calendar .calendar-day.has-intimacy .calendar-day-number,
 .cycle-calendar .calendar-day.has-intimacy.phase-period .calendar-day-number,
-.cycle-calendar .calendar-day.has-intimacy.phase-ovulation .calendar-day-number { color: #fff }
+.cycle-calendar .calendar-day.has-intimacy.phase-ovulation .calendar-day-number { color: var(--surface) }
 
 .cycle-day-marks { display: flex; min-height: 11px; align-items: center; gap: 3px; padding-left: 3px }
 .cycle-day-marks i { width: 4px; height: 4px; border-radius: 50% }
@@ -208,10 +229,10 @@
 .cycle-day-marks i.is-daily-log { background: var(--phase-ovulation) }
 .cycle-day-marks i.is-joint { background: var(--phase-luteal) }
 
-.cycle-calendar-legend { display: grid; gap: 8px; padding: 14px 8px 2px; color: var(--faint); font-size: 9px }
+.cycle-calendar-legend { display: grid; gap: 8px; padding: 14px 8px 2px; color: var(--cycle-muted); font-size: var(--cycle-meta) }
 .cycle-calendar-legend-group { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px }
 .cycle-calendar-legend-group.is-records { padding-top: 8px; border-top: 1px dashed var(--line) }
-.cycle-calendar-legend strong { min-width: 46px; color: var(--muted); font-size: 8px; letter-spacing: .08em }
+.cycle-calendar-legend strong { min-width: 46px; color: var(--cycle-muted); font-size: var(--cycle-meta); letter-spacing: .08em }
 .cycle-calendar-legend span { display: inline-flex; align-items: center; gap: 5px }
 .cycle-calendar-legend i { width: 9px; height: 9px; border-radius: 3px }
 .cycle-calendar-legend i.phase-period { background: var(--phase-period) }
@@ -224,40 +245,40 @@
 .cycle-calendar-legend i.has-period-log { width: 5px; height: 5px; border-radius: 50%; background: var(--phase-period) }
 .cycle-calendar-legend i.has-log { width: 5px; height: 5px; border-radius: 50%; background: var(--phase-ovulation) }
 .cycle-calendar-legend i.has-joint { width: 5px; height: 5px; border-radius: 50%; background: var(--phase-luteal) }
-.cycle-calendar-legend i.has-intimacy { display: inline-grid; width: 10px; height: 10px; place-items: center; border-radius: 0; color: var(--pink-dark); font: normal 11px/1 Arial, sans-serif }
+.cycle-calendar-legend i.has-intimacy { display: inline-grid; width: 10px; height: 10px; place-items: center; border-radius: 0; color: var(--pink-dark); font: normal var(--cycle-meta)/1 Arial, sans-serif }
 
 /* 7. 右侧详情 ------------------------------------------------------------
    基础结构来自公共日历样式；此处定义花信阶段、操作入口与信息卡片。 */
 
-.cycle-agenda > header > p { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0 0; color: var(--faint); font-size: 9px }
+.cycle-agenda > header > p { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0 0; color: var(--cycle-muted); font-size: var(--cycle-help) }
 .cycle-agenda > footer { padding: 12px 16px 16px; border-top: 1px solid var(--line) }
 .cycle-agenda > footer .cycle-action { width: auto; min-width: 136px }
 .cycle-agenda > footer .cycle-action[hidden] { display: none }
 
-.cycle-agenda-hint { margin: 0; color: var(--faint); font-size: 9px; line-height: 1.7 }
+.cycle-agenda-hint { margin: 0; color: var(--cycle-muted); font-size: var(--cycle-copy); line-height: 1.7 }
 .cycle-agenda-record { padding: 13px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface) }
-.cycle-agenda-record strong { display: block; margin-bottom: 8px; color: var(--ink); font: 500 15px var(--serif) }
-.cycle-agenda-record blockquote { margin: 10px 0 0; padding-left: 9px; border-left: 2px solid var(--pink-soft); color: var(--muted); font-size: 10px; line-height: 1.7; white-space: pre-wrap }
-.cycle-agenda-summary { margin: 9px 0 0; color: var(--muted); font-size: 10px; line-height: 1.75 }
+.cycle-agenda-record strong { display: block; margin-bottom: 8px; color: var(--ink); font: 500 17px var(--serif) }
+.cycle-agenda-record blockquote { margin: 10px 0 0; padding-left: 9px; border-left: 2px solid var(--pink-soft); color: var(--cycle-muted); font-size: var(--cycle-copy); line-height: 1.7; white-space: pre-wrap }
+.cycle-agenda-summary { margin: 9px 0 0; color: var(--cycle-muted); font-size: var(--cycle-copy); line-height: 1.75 }
 .cycle-agenda-log { display: grid; gap: 10px; padding: 13px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface) }
 .cycle-agenda-log.is-intimate { border-color: color-mix(in srgb, var(--pink) 34%, var(--line)); background: linear-gradient(145deg, var(--surface), color-mix(in srgb, var(--pink-softer) 34%, var(--surface))) }
 .cycle-agenda-log-head { display: flex; min-height: 20px; align-items: center; justify-content: space-between; gap: 10px }
 .cycle-agenda-log-kinds { display: flex; flex-wrap: wrap; gap: 5px }
-.cycle-agenda-log-kinds span { display: inline-flex; min-height: 20px; align-items: center; padding: 0 8px; border-radius: 999px; font-size: 8px; font-weight: 600; letter-spacing: .03em }
+.cycle-agenda-log-kinds span { display: inline-flex; min-height: 24px; align-items: center; padding: 0 8px; border-radius: 999px; font-size: var(--cycle-meta); font-weight: 600; letter-spacing: .03em }
 .cycle-agenda-log-kinds .is-period { background: var(--phase-period-soft); color: var(--pink-dark) }
 .cycle-agenda-log-kinds .is-daily { background: var(--phase-ovulation-soft); color: var(--phase-ovulation) }
 .cycle-agenda-log-kinds .is-intimacy { background: var(--pink-soft); color: var(--pink-dark) }
 .cycle-agenda-intimacy-hearts { display: flex; max-width: 55%; flex: none; flex-wrap: wrap; justify-content: flex-end; gap: 2px; color: var(--pink-dark) }
 .cycle-agenda-intimacy-hearts span { font: 400 15px/1 Arial, sans-serif; filter: drop-shadow(0 2px 4px color-mix(in srgb, var(--pink) 32%, transparent)) }
 .cycle-agenda-facts { display: grid; gap: 6px; margin: 0 }
-.cycle-agenda-facts > div { display: flex; gap: 10px; font-size: 10px }
-.cycle-agenda-facts dt { flex: none; width: 52px; color: var(--faint) }
+.cycle-agenda-facts > div { display: flex; gap: 10px; font-size: var(--cycle-copy) }
+.cycle-agenda-facts dt { flex: none; width: 4em; color: var(--cycle-muted) }
 .cycle-agenda-facts dd { margin: 0; color: var(--ink) }
-.cycle-agenda-note { margin: 0; color: var(--muted); font-size: 10px; line-height: 1.7; white-space: pre-wrap }
-.cycle-agenda-log.is-note-only .cycle-agenda-note { color: var(--ink); font-size: 11px; line-height: 1.8 }
-.cycle-agenda-log-meta { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-top: 8px; border-top: 1px dashed var(--line); color: var(--faint); font-size: 8px }
+.cycle-agenda-note { margin: 0; color: var(--cycle-muted); font-size: var(--cycle-copy); line-height: 1.7; white-space: pre-wrap }
+.cycle-agenda-log.is-note-only .cycle-agenda-note { color: var(--ink) }
+.cycle-agenda-log-meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding-top: 8px; border-top: 1px dashed var(--line); color: var(--cycle-muted) }
 .cycle-agenda-log-meta time { flex: none; font-variant-numeric: tabular-nums }
-.cycle-agenda-empty { margin: 0; padding: 16px 0; color: var(--faint); font-size: 10px; text-align: center }
+.cycle-agenda-empty { margin: 0; padding: 16px 0; color: var(--cycle-muted); font-size: var(--cycle-help); text-align: center }
 
 /* 每日补充使用日历内部的折叠编辑器，避免脱离当前日期上下文。 */
 .cycle-day-editor {
@@ -270,30 +291,30 @@
     transition: max-height .24s ease, padding .24s ease, border-color .24s ease, opacity .16s ease;
 }
 .cycle-day-editor[hidden] { display: none }
-.cycle-day-editor.is-open { max-height: 2600px; padding: 22px; border-top-width: 1px; border-top-color: var(--line); opacity: 1 }
+.cycle-day-editor.is-open { max-height: none; scroll-margin-top: calc(var(--mobile-top, 74px) + 12px); padding: 22px; border-top-width: 1px; border-top-color: var(--line); opacity: 1 }
 .cycle-day-editor-head { display: grid; grid-template-columns: 42px minmax(0, 1fr); align-items: center; gap: 12px; margin-bottom: 20px }
 .cycle-day-editor-icon { display: grid; width: 42px; height: 42px; place-items: center; border-radius: 14px; background: var(--pink-soft); color: var(--pink-dark); font-size: 19px }
-.cycle-day-editor-head p { margin: 0; color: var(--pink-dark); font: 700 8px Arial, sans-serif; letter-spacing: .2em }
+.cycle-day-editor-head p { margin: 0; color: var(--pink-dark); font: 700 12px Arial, sans-serif; letter-spacing: .2em }
 .cycle-day-editor-head h3 { margin: 4px 0 0; color: var(--ink); font: 400 20px var(--serif) }
-.cycle-day-editor-head div > span { display: block; margin-top: 5px; color: var(--muted); font-size: 10px; line-height: 1.6 }
+.cycle-day-editor-head div > span { display: block; margin-top: 5px; color: var(--cycle-muted); font-size: var(--cycle-help); line-height: 1.6 }
 .cycle-day-editor-form { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 14px }
 .cycle-log-module { overflow: hidden; border: 1px solid var(--line); border-radius: 16px; background: color-mix(in srgb, var(--surface) 88%, transparent); transition: border-color .16s, box-shadow .16s }
 .cycle-log-module.is-open { border-color: color-mix(in srgb, var(--pink) 42%, var(--line)); box-shadow: 0 8px 22px color-mix(in srgb, var(--pink-soft) 26%, transparent) }
 .cycle-log-module-head { display: flex; min-height: 66px; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 15px }
 .cycle-log-module-head > div { min-width: 0 }
-.cycle-log-module-head h4 { position: relative; margin: 0; padding-left: 12px; color: var(--ink); font: 600 12px var(--sans) }
+.cycle-log-module-head h4 { position: relative; margin: 0; padding-left: 12px; color: var(--ink); font: 600 1rem var(--sans) }
 .cycle-log-module-head h4::before { content: ""; position: absolute; top: 2px; bottom: 2px; left: 0; width: 3px; border-radius: 999px; background: var(--pink) }
-.cycle-log-module-head small { display: block; margin: 5px 0 0 12px; color: var(--faint); font-size: 9px; line-height: 1.45 }
-.cycle-module-toggle { position: relative; display: inline-flex; flex: none; align-items: center; gap: 7px; color: var(--muted); cursor: pointer }
+.cycle-log-module-head small { display: block; margin: 5px 0 0 12px; color: var(--cycle-muted); font-size: var(--cycle-help); line-height: 1.45 }
+.cycle-module-toggle { position: relative; min-height: 44px; display: inline-flex; flex: none; align-items: center; gap: 7px; color: var(--cycle-muted); cursor: pointer }
 .cycle-module-toggle input { position: absolute; width: 1px; height: 1px; opacity: 0 }
 .cycle-module-toggle > span { position: relative; width: 36px; height: 21px; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--surface-muted); transition: border-color .16s, background-color .16s }
 .cycle-module-toggle > span i { position: absolute; top: 3px; left: 3px; width: 13px; height: 13px; border-radius: 50%; background: var(--faint); transition: transform .16s, background-color .16s }
 .cycle-module-toggle input:checked + span { border-color: var(--pink); background: var(--pink-soft) }
 .cycle-module-toggle input:checked + span i { background: var(--pink-dark); transform: translateX(15px) }
 .cycle-module-toggle input:focus-visible + span { outline: 2px solid var(--pink); outline-offset: 2px }
-.cycle-module-toggle em { display: inline-flex; align-items: center; gap: 4px; min-width: 27px; color: var(--faint); font-size: 9px; font-style: normal }
+.cycle-module-toggle em { display: inline-flex; align-items: center; gap: 4px; min-width: 27px; color: var(--cycle-muted); font-size: var(--cycle-help); font-style: normal }
 .cycle-module-toggle input:checked ~ em { color: var(--pink-dark); font-weight: 600 }
-.cycle-module-toggle em .icon { font-size: 11px }
+.cycle-module-toggle em .icon { font-size: var(--cycle-help) }
 .cycle-log-module-body { padding: 14px 15px 15px; border-top: 1px dashed var(--line) }
 .cycle-log-module-body[hidden] { display: none }
 .cycle-period-details { display: grid; gap: 18px }
@@ -301,20 +322,20 @@
 .cycle-period-details > .cycle-day-editor-basics { grid-template-columns: repeat(2, minmax(0, 1fr)) }
 .cycle-day-editor-basics .cycle-field { margin: 0 }
 .cycle-select { position: relative; display: block }
-.cycle-select select { width: 100%; min-height: 44px; padding: 0 40px 0 13px; border: 1px solid var(--line-strong); border-radius: 12px; outline: 0; appearance: none; background: var(--surface); color: var(--ink); font: 600 12px var(--sans); cursor: pointer }
+.cycle-select select { width: 100%; min-width: 0; min-height: 44px; padding: 0 40px 0 13px; border: 1px solid var(--line-strong); border-radius: 12px; outline: 0; appearance: none; background: var(--surface); color: var(--ink); font: 600 1rem var(--sans); cursor: pointer }
 .cycle-select select:focus { border-color: var(--pink); box-shadow: 0 0 0 3px var(--pink-soft) }
-.cycle-select > .icon { position: absolute; top: 50%; right: 13px; color: var(--faint); font-size: 14px; pointer-events: none; transform: translateY(-50%) }
+.cycle-select > .icon { position: absolute; top: 50%; right: 13px; color: var(--cycle-muted); font-size: 14px; pointer-events: none; transform: translateY(-50%) }
 .cycle-number { position: relative; display: block }
-.cycle-number input { width: 100%; min-height: 44px; padding: 0 42px 0 13px; border: 1px solid var(--line-strong); border-radius: 12px; outline: 0; background: var(--surface); color: var(--ink); font: 600 12px var(--sans) }
+.cycle-number input { width: 100%; min-width: 0; min-height: 44px; padding: 0 42px 0 13px; border: 1px solid var(--line-strong); border-radius: 12px; outline: 0; background: var(--surface); color: var(--ink); font: 600 1rem var(--sans) }
 .cycle-number input:focus { border-color: var(--pink); box-shadow: 0 0 0 3px var(--pink-soft) }
-.cycle-number small { position: absolute; top: 50%; right: 14px; color: var(--faint); font-size: 10px; transform: translateY(-50%); pointer-events: none }
+.cycle-number small { position: absolute; top: 50%; right: 14px; color: var(--cycle-muted); font-size: var(--cycle-help); transform: translateY(-50%); pointer-events: none }
 .cycle-condition-body { display: grid; grid-template-columns: minmax(170px, .7fr) minmax(0, 1.3fr); align-items: start; gap: 18px }
 .cycle-condition-body > .cycle-field { margin: 0 }
 .cycle-daily-details { display: grid; grid-template-columns: minmax(170px, .45fr) minmax(0, 1.55fr); align-items: start; gap: 18px }
 .cycle-daily-details > .cycle-field { margin: 0 }
 .cycle-day-editor-symptoms { margin: 0; padding-top: 2px }
 .cycle-day-editor-symptoms legend { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 12px }
-.cycle-day-editor-symptoms legend small { font-size: 9px; font-weight: 400 }
+.cycle-day-editor-symptoms legend small { font-size: var(--cycle-help); font-weight: 400 }
 .cycle-intimacy-details { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px }
 .cycle-intimacy-details .cycle-field { margin: 0 }
 .cycle-day-editor-note { margin: 0 }
@@ -323,18 +344,18 @@
 
 /* 8. 免责说明 ------------------------------------------------------------ */
 
-.cycle-disclaimer { display: grid; grid-template-columns: 38px 1fr; align-items: center; gap: 13px; margin-top: 16px; padding: 15px 17px; border: 1px solid var(--line); border-radius: 16px; background: color-mix(in srgb, var(--card-gold) 52%, var(--surface)); color: var(--muted) }
+.cycle-disclaimer { display: grid; grid-template-columns: 38px 1fr; align-items: center; gap: 13px; margin-top: 16px; padding: 15px 17px; border: 1px solid var(--line); border-radius: 16px; background: color-mix(in srgb, var(--card-gold) 52%, var(--surface)); color: var(--cycle-muted) }
 .cycle-disclaimer > .icon { justify-self: center; color: #b67825; font-size: 17px }
 .cycle-disclaimer p { display: grid; gap: 4px; margin: 0 }
-.cycle-disclaimer strong { color: var(--ink); font-size: 10px }
-.cycle-disclaimer span { font-size: 9px; line-height: 1.7 }
+.cycle-disclaimer strong { color: var(--ink); font-size: var(--cycle-copy) }
+.cycle-disclaimer span { font-size: var(--cycle-help); line-height: 1.7 }
 .cycle-disclaimer b { color: var(--ink) }
 
 /* 9. 历史时间轴 ---------------------------------------------------------- */
 
 .cycle-history { margin-top: 58px; scroll-margin-top: 100px }
 .cycle-history > header { display: flex; align-items: end; justify-content: space-between; gap: 20px }
-.cycle-history > header > span { color: var(--faint); font-size: 10px }
+.cycle-history > header > span { color: var(--cycle-muted); font-size: var(--cycle-help) }
 
 .cycle-timeline { position: relative; margin: 24px 0 0; padding: 0 0 0 74px; list-style: none }
 /* 时间轴竖线限制在标记列内。 */
@@ -342,43 +363,43 @@
 .cycle-timeline-item { position: relative; margin-bottom: 14px }
 .cycle-timeline-mark { position: absolute; top: 16px; left: -74px; display: grid; width: 56px; height: 56px; place-content: center; justify-items: center; border: 1px solid var(--line); border-radius: 50%; background: var(--surface) }
 .cycle-timeline-mark b { color: var(--pink-dark); font: 400 20px/1 var(--serif) }
-.cycle-timeline-mark small { margin-top: 3px; color: var(--faint); font: 700 7px Arial, sans-serif; letter-spacing: .06em }
+.cycle-timeline-mark small { margin-top: 3px; color: var(--cycle-muted); font: 500 12px Arial, sans-serif; white-space: nowrap }
 .cycle-timeline-item.is-active .cycle-timeline-mark { border-color: var(--pink); background: var(--pink-soft) }
 
 .cycle-timeline-card { padding: 18px 20px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface) }
 .cycle-timeline-item.is-active .cycle-timeline-card { border-color: color-mix(in srgb, var(--pink) 45%, var(--line)) }
 .cycle-timeline-card > header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px }
-.cycle-timeline-card h3 { margin: 0; color: var(--ink); font: 400 17px var(--serif) }
-.cycle-timeline-summary { margin: 12px 0 0; color: var(--muted); font-size: 11px; line-height: 1.8 }
+.cycle-timeline-card h3 { margin: 0; color: var(--ink); font: 400 18px var(--serif) }
+.cycle-timeline-summary { margin: 12px 0 0; color: var(--cycle-muted); font-size: var(--cycle-copy); line-height: 1.8 }
 .cycle-timeline-facts { display: flex; flex-wrap: wrap; gap: 8px 22px; margin: 14px 0 0 }
 .cycle-timeline-facts > div { display: grid; gap: 2px }
-.cycle-timeline-facts dt { color: var(--faint); font-size: 8px; letter-spacing: .06em }
-.cycle-timeline-facts dd { margin: 0; color: var(--ink); font-size: 12px }
-.cycle-timeline-symptoms { display: flex; align-items: center; gap: 6px; margin: 12px 0 0; color: var(--muted); font-size: 10px }
-.cycle-timeline-symptoms .icon { color: #b67825; font-size: 12px }
-.cycle-timeline-card blockquote { margin: 12px 0 0; padding-left: 10px; border-left: 2px solid var(--pink-soft); color: var(--muted); font-size: 10px; line-height: 1.7; white-space: pre-wrap }
+.cycle-timeline-facts dt { color: var(--cycle-muted); font-size: var(--cycle-meta); letter-spacing: .06em }
+.cycle-timeline-facts dd { margin: 0; color: var(--ink); font-size: var(--cycle-copy) }
+.cycle-timeline-symptoms { display: flex; align-items: center; gap: 6px; margin: 12px 0 0; color: var(--cycle-muted); font-size: var(--cycle-help) }
+.cycle-timeline-symptoms .icon { color: #b67825; font-size: var(--cycle-help) }
+.cycle-timeline-card blockquote { margin: 12px 0 0; padding-left: 10px; border-left: 2px solid var(--pink-soft); color: var(--cycle-muted); font-size: var(--cycle-copy); line-height: 1.7; white-space: pre-wrap }
 .cycle-timeline-card > footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-top: 15px; padding-top: 13px; border-top: 1px dashed var(--line) }
-.cycle-timeline-card > footer small { color: var(--faint); font-size: 9px }
+.cycle-timeline-card > footer small { color: var(--cycle-muted); font-size: var(--cycle-meta) }
 
-.cycle-history-empty { display: grid; place-items: center; margin-top: 20px; padding: 42px; border: 1px dashed var(--line-strong); border-radius: 20px; color: var(--faint); text-align: center }
+.cycle-history-empty { display: grid; place-items: center; margin-top: 20px; padding: 42px; border: 1px dashed var(--line-strong); border-radius: 20px; color: var(--cycle-muted); text-align: center }
 .cycle-history-empty > .icon { margin-bottom: 12px; color: var(--pink-dark); font-size: 26px }
 .cycle-history-empty strong { color: var(--ink); font: 400 18px var(--serif) }
-.cycle-history-empty span { margin-top: 6px; font-size: 10px }
+.cycle-history-empty span { margin-top: 6px; font-size: var(--cycle-copy) }
 .cycle-history .page-navigator { --page-navigator-margin-top: 28px }
 
 /* 10. 弹层 --------------------------------------------------------------- */
 
-.cycle-dialog { position: fixed; inset: 0; z-index: 50; display: none; place-items: center; padding: 20px }
+.cycle-dialog { position: fixed; inset: 0; z-index: 50; grid-template-columns: minmax(0, 1fr); display: none; place-items: center; padding: 20px }
 .cycle-dialog.is-open { display: grid }
 .cycle-dialog-mask { position: absolute; inset: 0; border: 0; background: var(--scrim); -webkit-backdrop-filter: blur(9px); backdrop-filter: blur(9px); cursor: default }
 .cycle-dialog-card { position: relative; width: min(540px, 100%); max-height: calc(100vh - 40px); padding: 34px 32px 28px; overflow-y: auto; border-radius: 26px; background: var(--paper); box-shadow: var(--shadow-lg); text-align: center }
 .cycle-dialog-card.is-small { width: min(420px, 100%) }
 .cycle-dialog-card.is-wide { width: min(600px, 100%) }
-.cycle-dialog-close { position: absolute; top: 14px; right: 16px; border: 0; background: none; color: var(--muted); font-size: 18px; cursor: pointer }
+.cycle-dialog-close { position: absolute; top: 6px; right: 8px; width: 44px; height: 44px; border: 0; background: none; color: var(--cycle-muted); font-size: 18px; cursor: pointer }
 .cycle-dialog-icon { display: grid; width: 54px; height: 54px; place-items: center; margin: 0 auto 16px; border-radius: 18px; background: var(--pink-soft); color: var(--pink-dark); font-size: 24px }
-.cycle-dialog-card > p { margin: 0 0 7px; color: var(--pink-dark); font: 700 8px Arial, sans-serif; letter-spacing: .22em }
+.cycle-dialog-card > p { margin: 0 0 7px; color: var(--pink-dark); font: 700 12px Arial, sans-serif; letter-spacing: .22em }
 .cycle-dialog-card > h2 { margin: 0 0 20px; color: var(--ink); font: 400 22px var(--serif) }
-.cycle-dialog-message { display: block; margin: -8px 0 22px; color: var(--muted); font-size: 10px; line-height: 1.7 }
+.cycle-dialog-message { display: block; margin: -8px 0 22px; color: var(--cycle-muted); font-size: var(--cycle-copy); line-height: 1.7 }
 .cycle-dialog-actions { display: flex; gap: 10px; margin-top: 14px }
 .cycle-dialog-actions button { flex: 1 }
 .cycle-dialog-card > .cycle-dialog-actions { margin-top: 0 }
@@ -387,10 +408,10 @@
 .cycle-help-dialog { text-align: center }
 .cycle-help-picker { display: block; width: 100%; margin: 0 0 14px; text-align: left }
 .cycle-help-select { position: relative; display: block }
-.cycle-help-select select { width: 100%; min-height: 38px; padding: 0 38px 0 12px; border: 1px solid var(--line-strong); border-radius: 11px; outline: 0; appearance: none; background: var(--surface); color: var(--ink); font: 600 10px var(--sans); cursor: pointer; transition: border-color .16s, box-shadow .16s }
+.cycle-help-select select { width: 100%; min-height: 44px; padding: 0 38px 0 12px; border: 1px solid var(--line-strong); border-radius: 11px; outline: 0; appearance: none; background: var(--surface); color: var(--ink); font: 600 1rem var(--sans); cursor: pointer; transition: border-color .16s, box-shadow .16s }
 .cycle-help-select select:hover { border-color: var(--pink) }
 .cycle-help-select select:focus { border-color: var(--pink); box-shadow: 0 0 0 3px var(--pink-soft) }
-.cycle-help-select > .icon { position: absolute; top: 50%; right: 12px; color: var(--faint); font-size: 13px; pointer-events: none; transform: translateY(-50%) }
+.cycle-help-select > .icon { position: absolute; top: 50%; right: 12px; color: var(--cycle-muted); font-size: 13px; pointer-events: none; transform: translateY(-50%) }
 
 .cycle-help-content { min-height: 178px; text-align: left }
 .cycle-help-content article { padding: 20px; border: 1px solid var(--line); border-radius: 18px; background: color-mix(in srgb, var(--surface) 84%, var(--pink-softer)) }
@@ -411,28 +432,31 @@
 .cycle-help-content header > i.has-log { border-radius: 50%; background: var(--phase-ovulation) }
 .cycle-help-content header > i.has-joint { border-radius: 50%; background: var(--phase-luteal) }
 .cycle-help-content header > i.has-intimacy { display: grid; place-items: center; background: transparent; color: var(--pink-dark); font: normal 22px/1 Arial, sans-serif }
-.cycle-help-content header small { display: block; margin-bottom: 2px; color: var(--faint); font-size: 8px; letter-spacing: .08em }
+.cycle-help-content header small { display: block; margin-bottom: 2px; color: var(--cycle-muted); font-size: var(--cycle-meta); letter-spacing: .08em }
 .cycle-help-content h3 { margin: 0; color: var(--ink); font: 400 20px var(--serif) }
-.cycle-help-content p { margin: 14px 0 0; color: var(--ink); font-size: 11px; line-height: 1.85 }
-.cycle-help-content article > span { display: block; margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--line); color: var(--muted); font-size: 9px; line-height: 1.7 }
+.cycle-help-content p { margin: 14px 0 0; color: var(--ink); font-size: var(--cycle-copy); line-height: 1.85 }
+.cycle-help-content article > span { display: block; margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--line); color: var(--cycle-muted); font-size: var(--cycle-help); line-height: 1.7 }
 
+.cycle-dialog-card .date-field > label { font-size: var(--cycle-copy) }
+.cycle-dialog-card .date-field > small, .cycle-dialog-card .date-control-now { font-size: var(--cycle-help) }
+.cycle-dialog-card .date-control input[data-date-input] { font-size: 1rem }
 .cycle-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 14px; text-align: left }
 .cycle-form.is-single { grid-template-columns: 1fr }
 .cycle-form .is-wide, .cycle-dialog-actions.is-wide { grid-column: 1 / -1 }
-.cycle-field { display: grid; gap: 7px; min-width: 0; margin-bottom: 16px; color: var(--muted); font-size: 11px }
+.cycle-field { display: grid; gap: 7px; min-width: 0; margin-bottom: 16px; color: var(--cycle-muted); font-size: var(--cycle-copy) }
 .cycle-field > span { display: flex; justify-content: space-between; gap: 8px }
-.cycle-field small { color: var(--faint) }
-.cycle-field textarea { width: 100%; min-width: 0; padding: 10px 13px; border: 1px solid var(--line-strong); border-radius: 12px; outline: 0; resize: vertical; background: var(--surface); color: var(--ink); font: 13px/1.6 var(--sans) }
+.cycle-field small { color: var(--cycle-muted); font-size: var(--cycle-help) }
+.cycle-field textarea { width: 100%; min-width: 0; padding: 10px 13px; border: 1px solid var(--line-strong); border-radius: 12px; outline: 0; resize: vertical; background: var(--surface); color: var(--ink); font: 1rem/1.6 var(--sans) }
 .cycle-field textarea:focus { border-color: var(--pink); box-shadow: 0 0 0 3px var(--pink-soft) }
 
 /* 选项采用胶囊式布局，以改善触控范围与视觉一致性。 */
-.cycle-choice { display: flex; flex-wrap: wrap; gap: 7px; margin: 0 0 16px; padding: 0; border: 0 }
-.cycle-choice legend { width: 100%; margin-bottom: 8px; padding: 0; color: var(--muted); font-size: 11px }
-.cycle-choice legend small { color: var(--faint) }
+.cycle-choice { display: flex; flex-wrap: wrap; gap: 7px; min-width: 0; margin: 0 0 16px; padding: 0; border: 0 }
+.cycle-choice legend { width: 100%; margin-bottom: 8px; padding: 0; color: var(--cycle-muted); font-size: var(--cycle-copy) }
+.cycle-choice legend small { color: var(--cycle-muted); font-size: var(--cycle-help) }
 .cycle-choice label { position: relative; display: inline-flex }
 .cycle-choice label[hidden] { display: none }
 .cycle-choice input { position: absolute; width: 1px; height: 1px; opacity: 0 }
-.cycle-choice span { display: inline-flex; min-height: 32px; align-items: center; padding: 0 13px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--muted); font-size: 11px; cursor: pointer; transition: border-color .16s, background-color .16s, color .16s }
+.cycle-choice span { display: inline-flex; min-height: 44px; align-items: center; padding: 0 13px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--cycle-muted); font-size: var(--cycle-help); cursor: pointer; transition: border-color .16s, background-color .16s, color .16s }
 .cycle-choice span:hover { border-color: var(--pink) }
 .cycle-choice input:checked + span { border-color: transparent; background: var(--pink-soft); color: var(--pink-dark); font-weight: 600 }
 .cycle-choice input:focus-visible + span { outline: 2px solid var(--pink); outline-offset: 2px }
@@ -440,20 +464,21 @@
 /* 11. 窄屏 --------------------------------------------------------------- */
 
 @media (max-width: 760px) {
-    .cycle-status { grid-template-columns: 1fr; text-align: center }
+    .cycle-calendar .calendar-day { min-height: 44px; padding-inline: 0 }
+    .cycle-status { grid-template-columns: minmax(0, 1fr); text-align: center }
     .cycle-summary { text-align: left }
     .cycle-stats { grid-template-columns: repeat(2, minmax(0, 1fr)) }
 
     /* 移动端保留纵向时间轴：日期贴着节点排列，记录内容独立成卡。 */
-    .cycle-timeline { padding-left: 54px }
-    .cycle-timeline::before { display: block; top: 20px; bottom: -4px; left: 20px }
+    .cycle-timeline { padding-left: 62px }
+    .cycle-timeline::before { display: block; top: 20px; bottom: -4px; left: 25px }
     .cycle-timeline-item { margin-bottom: 30px }
     .cycle-timeline-item:last-child { margin-bottom: 0 }
 
     .cycle-timeline-mark {
         top: 14px;
-        left: -54px;
-        width: 40px;
+        left: -62px;
+        width: 50px;
         height: auto;
         padding: 0;
         border: 0;
@@ -473,56 +498,56 @@
     }
 
     .cycle-timeline-mark b { margin-top: 9px; font-size: 16px }
-    .cycle-timeline-mark small { margin-top: 3px; font-size: 7px }
     .cycle-timeline-item.is-active .cycle-timeline-mark { border: 0; background: transparent }
 
     .cycle-timeline-card { padding: 18px 16px; border-radius: 18px }
-    .cycle-timeline-card h3 { font-size: 16px }
-    .cycle-timeline-facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; padding-top: 13px; border-top: 1px solid var(--line) }
+    .cycle-timeline-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding-top: 13px; border-top: 1px solid var(--line) }
     .cycle-timeline-card > footer { flex-wrap: nowrap }
     .cycle-timeline-card > footer small { min-width: 0 }
 }
 
 @media (max-width: 600px) {
-    .cycle-heading { padding-top: 120px }
+    .cycle-heading-actions .cycle-action { padding-inline: 8px }
+    .cycle-heading { padding: 80px 16px 24px }
     .cycle-heading-actions { display: grid; width: min(100%, 340px); margin: 20px auto 0 }
     .cycle-shell { width: min(100% - 22px, 1080px) }
     .cycle-status { padding: 22px 18px; border-radius: 20px }
     .cycle-ring { width: 148px; height: 148px }
     .cycle-ring-copy b { font-size: 38px }
     .cycle-calendar-header, .cycle-history > header { align-items: stretch; flex-direction: column }
-    .cycle-dialog-card { padding: 30px 20px 22px }
-    .cycle-form { grid-template-columns: 1fr }
+    .cycle-dialog-card { padding: 30px 16px 22px }
+    .cycle-form { grid-template-columns: minmax(0, 1fr) }
     .cycle-form .is-wide, .cycle-dialog-actions.is-wide { grid-column: 1 }
     .cycle-day-editor { padding-right: 16px; padding-left: 16px }
     .cycle-day-editor.is-open { padding: 18px 16px 20px }
     .cycle-day-editor-head { align-items: start; margin-bottom: 18px }
-    .cycle-day-editor-basics { grid-template-columns: 1fr }
+    .cycle-period-details > .cycle-day-editor-basics { grid-template-columns: 1fr }
     .cycle-condition-body { grid-template-columns: 1fr }
     .cycle-daily-details { grid-template-columns: 1fr }
     .cycle-intimacy-details { grid-template-columns: 1fr }
     .cycle-day-editor-symptoms legend { align-items: flex-start; flex-direction: column; gap: 6px }
     .cycle-agenda > footer .cycle-action { width: 100% }
     .cycle-day-editor-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) }
-    .cycle-day-editor-actions .cycle-action { width: 100%; min-width: 0 }
+    .cycle-day-editor-actions .cycle-action { width: 100%; min-width: 0; padding-inline: 8px }
     .cycle-calendar-legend { gap: 10px; padding: 12px 4px 2px }
-    .cycle-calendar-legend-group { display: grid; grid-template-columns: repeat(auto-fit, minmax(5.3em, 1fr)); gap: 8px 4px; font-size: 13px }
+    .cycle-calendar-legend-group { display: grid; grid-template-columns: repeat(auto-fit, minmax(5.3em, 1fr)); gap: 8px 4px }
     .cycle-calendar-legend-group.is-records { padding-top: 10px }
     .cycle-calendar-legend strong { display: flex; min-width: 0; grid-column: 1 / -1; align-items: center; gap: 8px; font-size: inherit }
     .cycle-calendar-legend strong::after { content: ""; height: 1px; flex: 1; background: var(--line) }
     .cycle-calendar-legend span { min-width: 0; gap: 4px; font-size: inherit }
-    .cycle-calendar-actions { gap: 8px }
-    .cycle-calendar-actions .calendar-today { flex: 1 }
+    .cycle-calendar .calendar-select:first-of-type { flex-grow: 1.25 }
+    .cycle-calendar .calendar-select select { padding-inline: 4px 19px }
+    .cycle-calendar-help { padding-inline: 10px }
+    .cycle-calendar-actions { gap: 8px; flex-wrap: wrap }
+    .cycle-calendar-actions .calendar-today { flex: 1; padding-inline: 10px }
     .cycle-help-content { min-height: 196px }
     .cycle-help-content article { padding: 17px 16px }
 }
 
 @media (max-width: 420px) {
     .cycle-stats { grid-template-columns: 1fr }
+    .cycle-calendar-header { padding-inline: 14px }
     .cycle-stats article { min-height: 112px }
-    .cycle-timeline { padding-left: 50px }
-    .cycle-timeline::before { left: 18px }
-    .cycle-timeline-mark { left: -50px; width: 36px }
     .cycle-timeline-card { padding-right: 14px; padding-left: 14px }
     .cycle-timeline-card > footer { align-items: flex-start; flex-direction: column }
     .cycle-log-module-head { gap: 10px; padding-right: 12px; padding-left: 12px }
@@ -543,28 +568,14 @@
 .cycle-discard::backdrop { background: var(--scrim) }
 .cycle-discard form { display: flex; gap: 8px; flex-wrap: wrap }
 .cycle-discard button { flex: 1 auto }
-.cycle-day-feedback { overflow-wrap: anywhere; font-size: 14px }
+.cycle-day-feedback { overflow-wrap: anywhere; font-size: var(--cycle-help) }
 .cycle-day-feedback:empty { display: none }
 .cycle-day-feedback a { display: block; text-decoration: underline; line-height: 44px }
-.cycle-day-editor.is-open { max-height: none; scroll-margin-top: calc(var(--mobile-top, 74px) + 12px) }
 .cycle-dialog-card { max-height: calc(100dvh - 40px); overscroll-behavior: contain }
-@media (max-width: 760px) {
-    .cycle-calendar .calendar-day { min-height: 44px; padding-inline: 0 }
-    .cycle-page :is(.cycle-action, .calendar-stepper button, .calendar-stepper select, .calendar-today) { min-height: 44px }
-    .cycle-page .cycle-field :is(input, select, textarea) { font-size: 16px }
-    .cycle-day-editor .cycle-log-module-head small, .cycle-day-editor-head div > span { font-size: 13px }
-    .cycle-page :is(.cycle-disclaimer span, .cycle-agenda-log-meta, .cycle-agenda-log-kinds span,
-        .cycle-agenda-hint, .cycle-agenda-summary, .cycle-agenda-empty, .cycle-agenda > header > p,
-        .cycle-agenda-facts > div, .cycle-dialog-message, .cycle-day-editor-symptoms legend small) { font-size: 13px }
-    .cycle-agenda-log-meta { flex-wrap: wrap }
-    .cycle-page :is(.cycle-agenda-record blockquote, .cycle-timeline-card blockquote, .cycle-agenda-log .cycle-agenda-note) {
-        font-size: 15px; overflow-wrap: anywhere
-    }
-}
 
 /* 每条记录的可见范围与独立的照顾请求 */
 .cycle-privacy, .cycle-log-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 18px }
-.cycle-privacy { justify-content: center; margin: 8px auto 0 }
+.cycle-privacy { justify-content: center; margin: 8px auto 0; gap: 0 16px }
 .cycle-privacy button, .cycle-privacy a, .cycle-correction summary {
     display: inline-flex;
     align-items: center;
@@ -573,7 +584,7 @@
     border: 0;
     background: transparent;
     color: var(--pink-dark);
-    font: 600 13px/1.6 var(--sans);
+    font: 600 var(--cycle-help)/1.6 var(--sans);
     cursor: pointer;
 }
 .cycle-care {
@@ -587,17 +598,16 @@
 .cycle-care h2 { margin: 0 0 12px; font: 500 23px/1.4 var(--serif) }
 .cycle-care article { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; justify-content: space-between }
 .cycle-care-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px }
-.cycle-care-response .cycle-action { font-size: 14px; padding: 5px 8px }
-.cycle-care-response summary { min-height: 44px; align-content: center; cursor: pointer; color: var(--pink-dark); font-size: 14px }
+.cycle-care-response .cycle-action { padding: 5px 8px }
+.cycle-care-response summary { min-height: 44px; align-content: center; cursor: pointer; color: var(--pink-dark); font-size: var(--cycle-copy) }
 .cycle-care-response details form { display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr) }
-.cycle-care-response textarea { min-width: 0; width: 100%; font-size: 16px }
 .cycle-care article + article { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 14px }
 .cycle-care article > div { min-width: 0; flex: 1 1 240px; overflow-wrap: anywhere }
-.cycle-care p { margin: 3px 0; white-space: pre-wrap; font-size: 15px; line-height: 1.75 }
-.cycle-care strong, .cycle-log-audience { color: var(--pink-dark); font-size: 13px; line-height: 1.6 }
+.cycle-care p { margin: 3px 0; white-space: pre-wrap; font-size: var(--cycle-copy); line-height: 1.75 }
+.cycle-care strong, .cycle-log-audience { color: var(--pink-dark); font-size: var(--cycle-copy); line-height: 1.6 }
 .cycle-care small, .cycle-field.cycle-visibility small, .cycle-care-input small, .cycle-correction p, .cycle-agenda-log-meta {
-    color: var(--muted);
-    font-size: 12px;
+    color: var(--cycle-muted);
+    font-size: var(--cycle-help);
     line-height: 1.65;
 }
 .cycle-field input[type=date] {
@@ -610,18 +620,14 @@
     border-radius: 12px;
     background: var(--surface);
     color: var(--ink);
-    font: 14px var(--sans);
+    font: 1rem var(--sans);
 }
 .cycle-field[hidden] { display: none }
 .cycle-visibility, .cycle-care-input { margin: 10px 0 }
-.cycle-visibility .cycle-select select { min-width: 0; font-size: 14px }
 .cycle-correction { min-width: 0 }
 .cycle-correction .cycle-form { margin-top: 12px }
 .cycle-correction summary::after { content: '＋'; margin-left: 5px }
 .cycle-correction[open] > summary::after { content: '－' }
-.cycle-log-actions .cycle-action, .cycle-care .cycle-action { min-height: 44px }
-.cycle-agenda-log-meta { flex-wrap: wrap }
-.cycle-agenda-log .cycle-agenda-note, .cycle-agenda-log.is-note-only .cycle-agenda-note { font-size: 14px; overflow-wrap: anywhere }
 @media (max-width: 560px) {
     .cycle-correction .cycle-form { grid-template-columns: minmax(0, 1fr) }
     .cycle-care .cycle-action { width: 100% }

@@ -15,6 +15,7 @@ namespace OurStory.Web.Pages.Plans;
 
 public sealed class DetailModel(OurStoryDbContext db, MemoryBook book, Mailbox box, SiteClock clock,
     TogetherService together, INotificationQueue queue, IAnniversaryService dates) : PageModel {
+    public DateOnly? CalendarDate { get; private set; }
     public int Me => User.UserId()!.Value;
     public int Partner { get; private set; }
     public DateOnly Today => clock.Today;
@@ -41,6 +42,7 @@ public sealed class DetailModel(OurStoryDbContext db, MemoryBook book, Mailbox b
     public async Task<IActionResult> OnGetAsync(int? project, int? day, int? comment, CancellationToken ct) {
         if (await together.PairAsync(Me, ct) is not { } pair) return Forbid();
         if (!ModelState.IsValid || day < 0 || (project.HasValue && day.HasValue)) return BadRequest();
+        CalendarDate = CalendarLinks.FromQuery(Request);
         Partner = pair.Other(Me);
         var projects = db.SharedPlans.AsNoTracking().Where(p => p.RelationshipId == pair.Id);
         if (day > 0) {
@@ -100,10 +102,11 @@ public sealed class DetailModel(OurStoryDbContext db, MemoryBook book, Mailbox b
     }
 
     public async Task<IActionResult> OnPostProjectAsync(int project, int version, string action, string? kind,
-        string? title, DateOnly? date, CancellationToken ct, bool remember = false) {
+        string? title, DateOnly? date, CancellationToken ct, bool remember = false, DateOnly? returnDate = null) {
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         if (await together.PairAsync(Me, ct) is not { } pair) return Forbid();
-        var plan = await db.SharedPlans.SingleOrDefaultAsync(p => p.Id == project && p.RelationshipId == pair.Id, ct);
+        var plan = await db.SharedPlans.Include(p => p.Anniversary)
+            .SingleOrDefaultAsync(p => p.Id == project && p.RelationshipId == pair.Id, ct);
         if (plan == null) return NotFound();
         if (!ModelState.IsValid) return BadRequest();
         if (plan.Version != version) return Back(project, "对方刚改过计划，请看一眼再调整。");
@@ -118,6 +121,9 @@ public sealed class DetailModel(OurStoryDbContext db, MemoryBook book, Mailbox b
                 if (title?.Trim() is not { Length: > 0 and <= 80 } name || date?.Year is < 1902 or > 2099 ||
                     PlanBook.Find(kind) is not { } template)
                     return Back(project, "请检查计划名称、类型和日期。");
+                var departure = plan.AnniversaryId == null ? date : PlanBook.Date(plan);
+                if (template.Key != "travel") returnDate = null;
+                if (PlanBook.TravelReturnError(departure, returnDate) is { } error) return Back(project, error);
                 if (plan.AnniversaryId == null) {
                     if (remember) {
                         if (date == null) return Back(project, "想记入纪念日，请先定好目标日。");
@@ -131,6 +137,7 @@ public sealed class DetailModel(OurStoryDbContext db, MemoryBook book, Mailbox b
                 }
                 plan.Title = name;
                 plan.Kind = template.Key;
+                plan.ReturnDate = returnDate;
                 break;
             default: return BadRequest();
         }
@@ -145,7 +152,7 @@ public sealed class DetailModel(OurStoryDbContext db, MemoryBook book, Mailbox b
     }
 
     public async Task<IActionResult> OnPostAddAsync(int? project, string? title, DateOnly? due, int? assigned,
-        bool remind, string? memo, string? a, string? b, string? photoA, string? photoB, CancellationToken ct) {
+        bool remind, string? memo, string? a, string? b, string? photoA, string? photoB, CancellationToken ct, bool fromCalendar = false) {
         if (await together.PairAsync(Me, ct) is not { } pair) return Forbid();
         var partner = pair.Other(Me);
         var decision = a != null || b != null || photoA != null || photoB != null;
@@ -171,6 +178,7 @@ public sealed class DetailModel(OurStoryDbContext db, MemoryBook book, Mailbox b
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         Notify(partner, project, item.Id, "有一件事想和你一起准备");
+        if (fromCalendar) return LocalRedirect(CalendarLinks.Day(item.Due));
         return Back(project, remind && !item.RemindWeek ? "已记下这件事。已过提前一周的提醒时间。" : "已记下这件事。");
     }
 

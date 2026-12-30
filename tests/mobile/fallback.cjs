@@ -28,14 +28,15 @@ async function run() {
       const nav = await page.locator('.site-nav nav').boundingBox();
       assert.ok(logo && logo.width > 0 && logo.y + logo.height <= nav.y, '窄屏兼容导航应在站名下方');
       assert.ok(nav.x >= 0 && nav.x + nav.width <= 321, '兼容导航不应溢出窄屏');
-      assert.equal(await page.locator('.site-nav nav > a:visible').count(), scripts ? 5 : 6);
+      assert.equal(await page.locator('.site-nav nav > a:visible').count(), scripts ? 6 : 7);
+      assert.equal(await page.locator('.site-nav nav a[href="/calendar"]:visible').count(), 1);
       assert.equal(await page.locator('.mobile-dock').count(),0);
       const more = page.locator('.site-nav nav [data-more-open]:visible');
       assert.equal(await more.count(), scripts ? 1 : 0, '仅在脚本可用时显示更多按钮');
       if (scripts) {
         await more.click();
         await page.waitForSelector('#more-places[open]');
-        assert.equal(await page.locator('#more-places a[data-place]:visible').count(), 11);
+        assert.equal(await page.locator('#more-places a[data-place]:visible').count(), 10);
         await page.click('#more-places [data-more-close]');
         await page.waitForFunction(() => !history.state?.storyLayer);
         assert.equal(await more.getAttribute('aria-expanded'), 'false');
@@ -44,6 +45,10 @@ async function run() {
         await page.click('.fallback-more');
         await page.waitForURL('/navigation');
         assert.equal(await page.locator('main nav[aria-label="全部栏目"] a:visible').count(), 15);
+        const list = await page.locator('main nav a[href="/checklist"]').boundingBox();
+        const pact = await page.locator('main nav a[href="/pacts"]').boundingBox();
+        assert.ok(Math.abs(pact.x - list.x) < 1 && pact.y >= list.y + list.height - 1, '无脚本时公约也应排在清单下方');
+        assert.equal(await page.locator('main form[aria-label="桌面导航"] option[value=calendar]').count(), 0);
         const form = page.locator('main form[aria-label="首页常用入口"]');
         const slots = form.locator('select');
         assert.equal(await slots.nth(0).inputValue(), 'checklist');
@@ -57,6 +62,11 @@ async function run() {
         assert.equal(await page.locator('.home-pins a:visible').count(), 1);
         assert.equal(await page.getAttribute('.home-pins a', 'href'), '/tree');
       }
+      await page.goto('/memories/calendar?year=2024&month=2');
+      await page.click('.mem-day[data-day="29"]');
+      await page.waitForSelector('#day-29 .day-write');
+      assert.equal(await page.locator('.mem-day-list:visible').count(), 1);
+      assert.match(await page.getAttribute('#day-29 .day-write', 'href'), /2024-02-29/);
       await page.goto('/admin/moments/edit');
       assert.equal(await page.getAttribute('[data-moment-editor]','data-mobile'),'0');
       assert.equal(await page.getAttribute('#synology-picker','data-enhanced'),'0');

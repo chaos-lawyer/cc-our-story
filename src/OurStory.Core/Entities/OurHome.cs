@@ -22,6 +22,8 @@ public sealed class SharedPlan {
     public string Kind { get; set; } = "custom";
     public string Title { get; set; } = "";
     public DateOnly? TargetDate { get; set; }
+    /// <summary>旅行计划明确约好的返程日。故事集的回忆范围不会改变行程。</summary>
+    public DateOnly? ReturnDate { get; set; }
     public int? AnniversaryId { get; set; }
     /// <summary>0 为原始日期或一次性约定。正数为第几周年，按纪念日自身的历法计算。</summary>
     public int AnniversaryOrdinal { get; set; }

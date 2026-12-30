@@ -13,6 +13,7 @@ namespace OurStory.Tests;
 
 public sealed class SiteAccessTests {
     [Theory]
+    [InlineData("/calendar", "?year=2026&month=9&day=22&week=secret", "?year=2026&month=9&day=22")]
     [InlineData("/memories/calendar", "?year=2026&month=9&note=secret", "?year=2026&month=9")]
     [InlineData("/memories/calendar", "?year=2026&month=13&month=1", "?year=2026")]
     [InlineData("/moments", "?year=2026&page=7&author=boy&url=evil", "?page=7&year=2026&author=boy")]

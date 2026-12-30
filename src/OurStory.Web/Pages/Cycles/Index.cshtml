@@ -776,7 +776,7 @@
                 <h2 id="start-record-title">确认今天开始？</h2>
                 <span class="cycle-dialog-message">开始日期记为今天。你可以随时在历史记录里更改可见范围。</span>
                 <form method="post" asp-page-handler="Start" class="cycle-form">
-                    <partial name="_DateVisibility" model="@((dashboard.SharedWith, CycleVisibility.Private))" />
+                    <partial name="_DateVisibility" model="@((dashboard.SharedWith, CycleVisibility.Shared))" />
                     <input type="hidden" name="requestKey" value="@Model.NewRequestKey">
                     <button class="cycle-action" type="button" data-cycle-close>取消</button>
                     <button class="cycle-action is-primary" type="submit">确认开始</button>
@@ -820,7 +820,7 @@
                     <span>备注 <small>选填</small></span>
                     <textarea name="note" maxlength="500" rows="3" placeholder="例如：本次状态，或想和对方一起留意的变化"></textarea>
                 </label>
-                <partial name="_DateVisibility" model="@((dashboard.SharedWith, CycleVisibility.Private))" />
+                <partial name="_DateVisibility" model="@((dashboard.SharedWith, CycleVisibility.Shared))" />
                 <div class="cycle-dialog-actions is-wide">
                     <button class="cycle-action" type="button" data-cycle-close>取消</button>
                     <button class="cycle-action is-primary" type="submit">保存记录</button>

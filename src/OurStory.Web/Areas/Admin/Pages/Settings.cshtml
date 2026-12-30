@@ -103,7 +103,8 @@
             </label>
             <label class="field">
                 <span>站点描述</span>
-                <input asp-for="Input.SiteDescription" type="text" maxlength="120">
+                <input asp-for="Input.SiteDescription" type="text" maxlength="120" placeholder="@SiteSettings.DefaultSiteDescription">
+                <small>显示为首页正中的大标题。留空时恢复「@SiteSettings.DefaultSiteDescription」。</small>
             </label>
             <label class="field">
                 <span>默认配色</span>
@@ -167,7 +168,7 @@
         <label class="field">
             <span>首页介绍</span>
             <textarea asp-for="Input.HomeSentence" rows="2" maxlength="200"></textarea>
-            <small>保留默认介绍时，欢迎过后这里会展示两个人的周年或日记，平时留白。写下自己的介绍后，首页优先展示这段话。访客只看到站点介绍。</small>
+            <small>显示在首页大标题下方。保留默认介绍时，欢迎过后这里会展示两个人的周年或日记，平时留白。自定义介绍优先展示，访客只看到站点介绍。</small>
         </label>
         <label class="field">
             <span>今日恋爱小记</span>

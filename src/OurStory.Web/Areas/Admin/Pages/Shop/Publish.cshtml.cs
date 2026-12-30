@@ -55,6 +55,7 @@ public class PublishModel(IShopService shop, IHeartPointService heartPoints, ISe
         await LoadAsync(cancellationToken);
 
         Input.Gift = Request.Query["gift"] == "true";
+        if (Input.Gift && CalendarLinks.FromQuery(Request) is { } date && date >= Today) Input.OfferedDate = date;
         if (Input.Gift && CoupleCoupon.All.FirstOrDefault(c => c.Key == Request.Query["coupon"].ToString()) is { } coupon) {
             Input.Title = coupon.Title;
             Input.Description = coupon.Message;
@@ -101,6 +102,8 @@ public class PublishModel(IShopService shop, IHeartPointService heartPoints, ISe
             return Page();
         }
 
+        if (Input.Gift && Input.OfferedDate is { } day && CalendarLinks.FromQuery(Request) != null)
+            return LocalRedirect(CalendarLinks.Day(day));
         TempData["Flash"] = result.Message;
         return Redirect(Input.Gift ? "/shop/warehouse" : "/admin/shop");
     }

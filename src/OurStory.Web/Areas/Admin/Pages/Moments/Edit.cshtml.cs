@@ -66,7 +66,7 @@ public class EditModel(IMomentService moments, SiteClock clock, EditorDrafts dra
         "moments" when CalendarDay is { } selected => $"/moments?date={selected:yyyy-MM-dd}",
         "moments" => "/moments",
         "memories" => "/memories",
-        "calendar" when CalendarDay is { } day => $"/memories/calendar?year={day.Year}&month={day.Month}#day-{day.Day}",
+        "calendar" when CalendarDay is { } day => CalendarLinks.Day(day),
         _ => "/admin/moments"
     };
     public string ReturnLabel => Origin switch {
@@ -380,7 +380,8 @@ public class EditModel(IMomentService moments, SiteClock clock, EditorDrafts dra
         if (check || WantsJson) return new JsonResult(new {
             complete = true, userId, message, path, published, moment.Title, view = $"/moments/{moment.Slug}", intent = receipt.Intent
         });
-        if (published && Origin == "collection" && FromAlbum is > 0) return LocalRedirect(ReturnPath);
+        if (published && ((Origin == "collection" && FromAlbum is > 0) || (Origin == "calendar" && CalendarDay.HasValue)))
+            return LocalRedirect(ReturnPath);
         TempData["Flash"] = message;
         return Redirect(path);
     }

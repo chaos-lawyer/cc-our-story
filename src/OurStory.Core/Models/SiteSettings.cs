@@ -19,7 +19,8 @@ public class SiteSettings {
     /// <summary>
     /// 获取或设置 SiteDescription
     /// </summary>
-    public string SiteDescription { get; set; } = "两个人的小宇宙";
+    public string SiteDescription { get; set; } = DefaultSiteDescription;
+    public const string DefaultSiteDescription = "两个人的小宇宙";
 
     /// <summary>
     /// 获取或设置 BoyName

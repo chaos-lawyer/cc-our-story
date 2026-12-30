@@ -76,7 +76,8 @@ public sealed partial class TogetherService(OurStoryDbContext db, SiteClock cloc
         return pair == null ? [] : await CalendarAsync(pair, me, first, last, ct);
     }
 
-    internal async Task<IReadOnlyList<TogetherEvent>> CalendarAsync(Pair pair, int me, DateOnly first, DateOnly last, CancellationToken ct) {
+    internal async Task<IReadOnlyList<TogetherEvent>> CalendarAsync(Pair pair, int me, DateOnly first, DateOnly last, CancellationToken ct,
+        bool showInvitations = false) {
         if (first > last || me != pair.Boy && me != pair.Girl) return [];
         var marks = await (from h in db.CoupleHabits
             from m in h.Marks
@@ -88,9 +89,13 @@ public sealed partial class TogetherService(OurStoryDbContext db, SiteClock cloc
             var status = g.Count() == 2 ? $"一起完成 {g.Min(m => m.Count)} 次" : g.First().UserId == me ? "我已打卡" : "对方已打卡";
             events.Add(new(g.Key.Day, $"{g.Key.Title} · {status}", $"/habits?day={g.Key.Day:yyyy-MM-dd}#habit-{g.Key.Id}", false));
         }
-        // 日历中的约会只展示已同意的日期。确认前保留周末入口，不暴露提议或未揭晓的选择。
+        // 双人日历另有约会入口时，周末不再重复占位。尚未揭晓的选择始终不读。
+        var now = DateTimeOffset.UtcNow;
         var weekends = await Rounds(pair).Where(r => r.Saturday >= first && r.Saturday <= last &&
-                !db.ShopItems.Any(i => i.Id == r.ShopItemId && i.AgreedDate != null && i.Status != ShopItemStatus.Withdrawn))
+                !db.ShopItems.Any(i => i.Id == r.ShopItemId && i.Status != ShopItemStatus.Withdrawn &&
+                    (i.AgreedDate != null || (showInvitations && i.DateProposal != null &&
+                        (i.Status == ShopItemStatus.Redeemed || i.Status == ShopItemStatus.PendingConfirm) &&
+                        (i.ExpiresAt == null || i.ExpiresAt > now) && (i.ProposedById == pair.Boy || i.ProposedById == pair.Girl)))))
             .Select(r => r.Saturday).ToListAsync(ct);
         events.AddRange(weekends.Select(d => new TogetherEvent(d, "周末默契", $"/weekend?date={d:yyyy-MM-dd}", true)));
         return events.OrderBy(e => e.Date).ToList();

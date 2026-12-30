@@ -43,6 +43,9 @@
                 <input type="hidden" name="photo" value="@Model.Item.Url">
                 <input type="hidden" name="card" value="@Model.Card">
                 <input type="hidden" name="year" value="@Model.Album.Year">
+                @if (Model.Album.PhotoDate is { } day) {
+                    <input type="hidden" name="date" value="@day.ToString("yyyy-MM-dd")">
+                }
                 <input type="hidden" name="p" value="@Model.Album.PageNumber">
                 <textarea name="caption" maxlength="180" rows="3" aria-label="我的照片注解" placeholder="只有我们知道的细节">@mine?.Text</textarea>
                 <small>只有我们可见。清空后保存可移除。</small>

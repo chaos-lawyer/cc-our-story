@@ -113,7 +113,7 @@ public class MomentEditPageTests {
         _ = await page.OnGetAsync(null, null, default);
         Assert.Equal(new DateTime(2024, 2, 29), page.Input.MomentDate);
         Assert.Equal(MomentStatus.Draft, page.Input.Status);
-        Assert.Equal("/memories/calendar?year=2024&month=2#day-29", page.ReturnPath);
+        Assert.Equal("/calendar?year=2024&month=2#day-29", page.ReturnPath);
         page.OriginDate = "2025-02-29";
         Assert.Equal("/admin/moments", page.ReturnPath);
         page.Origin = "//example.com";

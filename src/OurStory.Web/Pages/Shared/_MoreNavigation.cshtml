@@ -83,10 +83,10 @@
                             <span data-desktop-count aria-live="polite">已选 @saved.Keys.Length / @limit</span>
                         }
                     </summary>
-                    <p>@(home ? "首页最多放两个常用入口，也可以全部取消。" : "首页、日记、回忆和更多始终保留。")取消勾选即可更换，用箭头调整顺序。</p>
+                    <p>@(home ? "首页最多放两个常用入口，也可以全部取消。" : "首页、日记、日历、回忆和更多始终保留。")取消勾选即可更换，用箭头调整顺序。</p>
                     <div class="nav-order" role="group" aria-label="@(title)顺序"></div>
                     <div class="nav-options" role="group" aria-label="选择@(title)">
-                        @foreach (var item in SiteNavigation.Catalog)
+                        @foreach (var item in SiteNavigation.Catalog.Where(item => SiteNavigation.CanChoose(area, item.Key)))
                         {
                             var selected = saved.Keys.Contains(item.Key);
                             <label data-url="@(home ? item.Url : null)">

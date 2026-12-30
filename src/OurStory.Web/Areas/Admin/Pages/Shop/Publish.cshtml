@@ -4,7 +4,8 @@
     ViewData["ActiveMenu"] = "shop";
     ViewData["Eyebrow"] = "NEW WISH";
     ViewData["Title"] = Model.Input.Gift ? "送你一次" : "发布心愿";
-    ViewData["BackUrl"] = "/admin/shop";
+    var calendarDate = Model.Input.Gift ? CalendarLinks.FromQuery(Request) : null;
+    ViewData["BackUrl"] = calendarDate is { } day ? CalendarLinks.Day(day) : "/admin/shop";
 }
 
 <form method="post" data-dirty-guard data-module-edit data-shop-form>
@@ -41,7 +42,7 @@
                         <div>
                             @foreach (var coupon in CoupleCoupon.All)
                             {
-                                <a href="@coupon.Url" aria-current="@(Model.Input.Title == coupon.Title ? "page" : null)">@Icon(coupon.Icon) @coupon.Title</a>
+                                <a href="@(calendarDate is { } date ? $"{coupon.Url}&from=calendar&date={date:yyyy-MM-dd}" : coupon.Url)" aria-current="@(Model.Input.Title == coupon.Title ? "page" : null)">@Icon(coupon.Icon) @coupon.Title</a>
                             }
                         </div>
                     </details>

@@ -35,10 +35,10 @@ internal sealed class KeepsakeBook(OurStoryDbContext db, MemoryBook book) {
             g => g.Select(n => new PhotoNote(n.Role, n.AuthorId == me, n.Caption)).ToArray());
     }
 
-    public async Task<bool> CaptionAsync(int me, int? year, string photo, string? text, CancellationToken ct) {
+    public async Task<bool> CaptionAsync(int me, int? year, string photo, string? text, CancellationToken ct, DateOnly? date = null) {
         if (year is < 2 or > 9998 || string.IsNullOrEmpty(photo) || photo.Length > 500 || text?.Length > 180) return false;
         await using var tx = await db.Database.BeginTransactionAsync(ct);
-        var entries = await book.EntriesAsync(me, year, null, ct, groupPhotos: false);
+        var entries = await book.EntriesAsync(me, year, null, ct, groupPhotos: false, date: date);
         if (!entries.Any(e => e.Images.Any(i => i.Url == photo))) return false;
         var note = await db.PhotoCaptions.SingleOrDefaultAsync(c => c.AuthorId == me && c.Photo == photo, ct);
         if (string.IsNullOrWhiteSpace(text)) {

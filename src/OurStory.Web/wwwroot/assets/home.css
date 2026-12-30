@@ -56,9 +56,13 @@
     letter-spacing: -.05em;
     margin: 18px 0 14px;
     font-weight: 400;
+    overflow-wrap: anywhere;
+    text-wrap: balance;
 }
 
-.home-hero h1 span { color: var(--pink-dark); font-style: italic; margin-left: 9px }
+.home-hero h1 span { display: inline-block; white-space: nowrap; color: var(--pink-dark); font-style: italic; margin-left: .1em }
+.home-hero .home-title-medium { font-size: clamp(26px, 4.4vw, 52px); line-height: 1.4; letter-spacing: -.02em }
+.home-hero .home-title-long { font-size: clamp(20px, 3vw, 34px); line-height: 1.55; letter-spacing: 0 }
 
 .subtitle { font-size: 13px; color: var(--muted); margin: 0; letter-spacing: .04em }
 
@@ -726,8 +730,6 @@ button.heart.is-capped > .icon { animation: none }
 }
 
 /* 手机首页把日记和最近一次约定放到头像下方。 */
-.home-hero h1 span { display: inline-block; white-space: nowrap }
-.home-hero h1 .home-title-lead { color: inherit; font-style: inherit; margin-left: 0 }
 .heart-summary { display: none }
 .has-js .heart-summary { display: flex; justify-content: space-between; gap: 4px; flex-wrap: wrap; align-items: center; width: 100%; cursor: pointer; min-height: 48px; padding: 0; font-size: 14px }
 .heart-summary strong { font: 600 29px Georgia,serif; color: var(--pink-dark); margin: 0 2px }
@@ -814,7 +816,6 @@ button.heart.is-capped > .icon { animation: none }
     .hero-content { padding: 76px var(--gutter) 12px }
     .kicker { display: none }
     .home-hero h1 { font-size: clamp(32px, 9.6vw, 46px); line-height: 1.32; margin: 4px 0 10px; letter-spacing: -.025em }
-    .home-hero h1 span { margin-left: .1em }
     .subtitle { font-size: 14px; max-width: 29em; margin: auto; overflow-wrap: anywhere; line-height: 1.7 }
     .couple { margin: 40px auto 22px; gap: 7px; max-width: 440px; align-items: flex-start }
     .person { gap: 10px; align-items: center }
@@ -904,3 +905,5 @@ button.heart.is-capped > .icon { animation: none }
 .home-agenda[open] summary small { display:none }
 .home-agenda a { margin:0 0 6px 20px; padding:9px 12px; background:var(--surface-soft); border-radius:12px }
 .home-agenda a strong { font-size:14px; font-weight:500 }
+.home-actions h2 { display:flex; align-items:center; justify-content:space-between }
+.home-actions h2 .home-today-link { display:inline-flex; gap:6px; align-items:center; min-height:36px; padding:4px; color:var(--pink-dark); font:normal 14px/1.7 var(--sans); letter-spacing:normal }

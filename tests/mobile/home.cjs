@@ -79,7 +79,7 @@ async function shortcuts(page) {
   assert.equal(await page.innerText('.home-pins a[href="/affinity"] em'), hint);
   assert.equal(await page.locator('.home-pins [id]').count(), 0, '固定入口不能重复菜单里的元素 ID');
   await snapshot(page, 'home-pinned');
-  await tap(page, '.mobile-dock [data-more-open]');
+  await tap(page, '.site-nav .mobile-more[data-more-open]');
   await tap(page, '#more-places [data-nav-edit]');
   await visible(page, '.choose-pins[open]');
   for (const key of ['affinity', 'habits']) await page.uncheck('[data-pin="' + key + '"]');
@@ -101,7 +101,8 @@ async function busyHome(boy, girl) {
     await submit(girl,'[data-send]');
   }
   await boy.goto('/');
-  assert.equal(await boy.locator('.home-actions a:visible').count(), 2);
+  assert.equal(await boy.locator('.home-now a:visible').count(), 2);
+  assert.equal(await boy.getAttribute('.home-today-link', 'href'), '/calendar');
   assert.match(await boy.innerText('.home-now a:first-child'), /2 封未读/);
   assert.match(await boy.innerText('.home-now a:last-child'), /把鞋带上/);
   assert.doesNotMatch(await boy.content(), /车票订好了|晚点来接你/);
@@ -110,7 +111,7 @@ async function busyHome(boy, girl) {
   await tap(boy, '.home-actions summary');
   assert.ok(await boy.isVisible('.home-later a[href="/habits"]'));
   async function selectPins(remove, add, expected) {
-    await tap(boy, '.mobile-dock [data-more-open]');
+    await tap(boy, '.site-nav .mobile-more[data-more-open]');
     await tap(boy, '#more-places [data-nav-edit]');
     await boy.uncheck('[data-pin=' + remove + ']');
     await boy.check('[data-pin=' + add + ']');

@@ -12,6 +12,11 @@ namespace OurStory.Core.Models;
 /// <param name="EndDate">经期结束日期；尚未结束时为 <see langword="null"/></param>
 public sealed record CycleFact(DateOnly StartDate, DateOnly? EndDate);
 
+/// <summary>双人日历只需要日期、标记类型和可见范围。</summary>
+public sealed record CycleCalendarMark(DateOnly Date, CycleMarkKind Kind, bool IsPrivate);
+
+public enum CycleMarkKind { Start, End, Record, Care, Prediction }
+
 /// <summary>
 /// 页面上一枚标签
 /// </summary>

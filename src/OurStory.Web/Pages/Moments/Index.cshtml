@@ -20,7 +20,7 @@
             <div class="moment-actions">
                 <a class="write-moment draft-entry" href="/admin/moments?filter=drafts">@Icon("lock")我的草稿</a>
                 <a class="write-moment @(Model.FromMemory == null ? "dock-alternative" : "")" href="@Model.AlbumUrl" data-return-album>
-                    @Icon("image")@(Model.FromMemory switch { "timeline" => "返回时间轴", "album" => "返回相册", _ => "共同相册" })
+                    @Icon("image")@(Model.FromMemory switch { "timeline" => "返回按月相册", "album" => "返回相册", _ => "共同相册" })
                 </a>
                 <a class="write-moment dock-alternative" href="@Model.WriteUrl">@Icon("book-heart")@(Model.SelectedDate == null ? "写一篇日记" : "写这一天")</a>
                 <a class="write-moment quick-moment" href="@Model.QuickUrl">@Icon("pen-line")随手记</a>
@@ -58,10 +58,6 @@
                 @if (Model.Tag != null)
                 {
                     <input type="hidden" name="tag" value="@Model.Tag">
-                }
-                @if (Model.MonthView)
-                {
-                    <input type="hidden" name="view" value="month">
                 }
                 @if (Model.Focus != (Model.SelectedDate ?? Model.Today))
                 {

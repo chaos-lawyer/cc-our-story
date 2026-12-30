@@ -72,7 +72,7 @@
   window.addEventListener('hashchange', highlight);
 
   function renderDesktop(keys) {
-    const custom = [...nav.querySelectorAll('[data-nav-key]')].filter(a => places.has(a.dataset.navKey));
+    const custom = [...nav.querySelectorAll('[data-nav-key]')].filter(a => sections.desktop.inputs.has(a.dataset.navKey));
     if (custom.map(a => a.dataset.navKey).join() !== keys.join()) {
       const focused = custom.find(a => a === document.activeElement)?.dataset.navKey;
       custom.forEach(link => link.remove());

@@ -4,14 +4,14 @@
     var offset = ((int)Model.FirstDay.DayOfWeek + 6) % 7;
     var weekdays = new[] { "一", "二", "三", "四", "五", "六", "日" };
 }
-<nav class="moment-calendar@(Model.MonthView ? " is-month" : "")" aria-label="按发生日期查看日记">
+<nav class="moment-calendar" aria-label="按发生日期查看日记">
     <div class="moment-period">
-        <a class="calendar-prev" href="@Model.PreviousUrl" aria-label="@(Model.MonthView ? "上个月" : "上一周")">@Icon("chevron-left")</a>
+        <a class="calendar-prev" href="@Model.PreviousUrl" aria-label="上一周">@Icon("chevron-left")</a>
         <strong>@Model.Focus.ToString("yyyy年M月")</strong>
-        <a class="calendar-next" href="@Model.NextUrl" aria-label="@(Model.MonthView ? "下个月" : "下一周")">@Icon("chevron-right")</a>
+        <a class="calendar-next" href="@Model.NextUrl" aria-label="下一周">@Icon("chevron-right")</a>
         <a class="calendar-today" href="@Model.DayUrl(Model.Today)">今天</a>
-        <a class="calendar-toggle" href="@Model.ToggleUrl" aria-expanded="@(Model.MonthView ? "true" : "false")" aria-controls="moment-days">
-            @(Model.MonthView ? "收起月历" : "展开整月")@Icon("chevron-down")
+        <a class="calendar-toggle" href="@Model.ToggleUrl">
+            展开整月@Icon("chevron-down")
         </a>
     </div>
     <div class="moment-days" id="moment-days">
@@ -30,8 +30,8 @@
             var count = Model.Counts.GetValueOrDefault(day);
             var iso = Iso(day);
             var label = $"{day:yyyy年M月d日} 星期{weekdays[((int)day.DayOfWeek + 6) % 7]}，{count} 篇日记" + (selected ? "，已选中" : "");
-            var showMonth = !Model.MonthView && (day == Model.FirstDay
-                ? day.Month != Model.Focus.Month : day.Day == 1);
+            var showMonth = day == Model.FirstDay
+                ? day.Month != Model.Focus.Month : day.Day == 1;
             <a class="moment-day@(today ? " is-today" : "")@(selected ? " is-selected" : "")@(count > 0 ? " has-entries" : "")"
                data-date="@iso" data-count="@count" href="@Model.DayUrl(day)"
                aria-current="@(today ? "date" : null)" aria-label="@label" title="@label">
@@ -39,13 +39,14 @@
             </a>
         }
     </div>
+    <small class="moment-week-key">圆点表示当天有日记</small>
     @if (Model.SelectedDate != null || Model.Tag != null)
     {
         <div class="moment-selection">
             @if (Model.SelectedDate is { } date)
             {
                 <time datetime="@Iso(date)">@date.ToString("yyyy 年 M 月 d 日")</time>
-                <a class="calendar-agenda" href="@(OurStory.Web.Pages.Memories.IndexModel.CalendarUrl(date))#day-@date.Day">@Icon("calendar-days")双人日历</a>
+                <a class="calendar-agenda" href="@CalendarLinks.Day(date)">@Icon("calendar-days")双人日历</a>
                 <a class="calendar-all" href="@Model.DayUrl(null)">全部日期 @Icon("x")</a>
             }
             @if (Model.Tag is { } tag)

@@ -38,8 +38,9 @@ async function diaryAuthors(boy, girl) {
     await reader.setViewportSize({width:320, height:680});
     await reader.goto('/');
     await checkByline(reader, `.recent-card[href="/moments/${slug}"]`, role);
-    await reader.goto('/memories/calendar?year=2026&month=12');
-    await checkByline(reader, `.mem-story[href="/moments/${slug}"]`, role);
+    const day = role === 'boy' ? 25 : 24;
+    await reader.goto(`/calendar?year=2026&month=12#day-${day}`);
+    await checkByline(reader, `#day-${day} .mem-story[href="/moments/${slug}"]`, role);
     await reader.goto('/moments?author=' + role);
     await checkByline(reader, '#entry-' + slug, role);
     assert.equal(await reader.locator(`.moment-entry .story-author:not([data-author="${role}"])`).count(), 0);
@@ -115,6 +116,11 @@ async function run() {
       assert.ok(body.includes(secret) && body.includes(ref));
       assert.equal((await owner.request.get(attachment)).status(),200);
     }
+    const privateViews = ['/memories', '/memories/timeline', '/calendar?year=2026&month=12'];
+    for (const path of privateViews) {
+      const html = await (await girl.request.get(path)).text();
+      assert.ok(html.includes(story), path + ' 应能从回忆或日历回到双方可见的日记');
+    }
     const partnerEdit = await girl.request.get(editor,{maxRedirects:0});
     assert.equal(partnerEdit.status(),302);
     assert.equal(partnerEdit.headers().location,story);
@@ -130,6 +136,10 @@ async function run() {
     await girl.click('.site-privacy button');
     await girl.click('[data-dialog-ok]');
     await girl.waitForSelector('.site-privacy [name=makePrivate][value=true]',{state:'attached'});
+    for (const path of privateViews) {
+      const html = await (await guest.request.get(path)).text();
+      assert.ok(!html.includes(story) && !html.includes(ref), path + ' 不能给访客展示私人内容');
+    }
     await guest.goto(story);
     await checkByline(guest, '.article-byline', 'boy');
     assert.ok(!(await guest.content()).includes(secret));
@@ -154,6 +164,10 @@ async function run() {
     for (const viewer of [guest,girl]) {
       assert.equal((await viewer.request.get(story)).status(),404);
       await denied(viewer);
+    }
+    for (const path of privateViews) {
+      const html = await (await girl.request.get(path)).text();
+      assert.ok(!html.includes(story) && !html.includes(ref), path + ' 不能再出现已撤回的日记或照片');
     }
     assert.deepEqual(errors,[]);
     console.log('Private site, visitor password, both owners, legacy attachments, photo variants and withdrawal passed');

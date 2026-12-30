@@ -161,6 +161,58 @@ public sealed class PlanBookTests {
     }
 
     [Fact]
+    public async Task 心愿转旅行校验先后日期并支持跨月返程与当天往返() {
+        await using var h = SqliteHarness.Create();
+        var (a, b) = await h.SeedCoupleAsync();
+        var db = h.Db;
+        var clock = TestDoubles.Clock();
+        var together = new TogetherService(db, clock);
+        var queue = TestDoubles.Notifications();
+        var dates = new AnniversaryService(db, clock, TestDoubles.Markdown(), TestDoubles.NoPoints(), queue, new SettingsStub());
+        var book = new MemoryBook(db, clock, null!, new SynologyOptions(null));
+        var calendar = new CoupleDays(db, clock, book);
+        var wish = new ChecklistItem { RelationshipId = await db.CoupleRelationships.Select(r => r.Id).SingleAsync(),
+            Title = "一起去看海" };
+        db.Add(wish);
+        await db.SaveChangesAsync();
+        var first = new DateOnly(2028, 1, 31);
+        var last = first.AddDays(2);
+        Task<IActionResult> Create(DateOnly? start, DateOnly end) =>
+            new NewPlan(db, together, dates) { PageContext = PageFor(a) }
+                .OnPostAsync("travel", wish.Title, start, false, null, default, wish.Id, wish.Version, returnDate: end);
+
+        Assert.IsType<PageResult>(await Create(null, last));
+        Assert.IsType<PageResult>(await Create(last, first));
+        Assert.IsType<PageResult>(await Create(first, new(2100, 1, 1)));
+        Assert.Empty(await db.SharedPlans.ToListAsync());
+        Assert.Empty(await db.ChecklistPlans.ToListAsync());
+
+        var created = Assert.IsType<LocalRedirectResult>(await Create(first, last));
+        var trip = await db.SharedPlans.SingleAsync();
+        Assert.Equal(trip.Id, (await db.ChecklistPlans.SingleAsync()).SharedPlanId);
+        Assert.Equal(last, trip.ReturnDate);
+        Assert.Equal("出发", Assert.Single(await calendar.RangeAsync(b, first, first, default)).Kind);
+        var returning = Assert.Single(await calendar.CalendarAsync(b, new DateOnly(2028, 2, 1), default));
+        Assert.Equal((last, "返程", created.Url), (returning.Date, returning.Kind, returning.Url));
+
+        var page = new PlanDetail(db, book, new Mailbox(db, clock, queue), clock, together, queue, dates) {
+            PageContext = PageFor(b)
+        };
+        Task<IActionResult> Edit(string kind, DateOnly? start, DateOnly end) => page.OnPostProjectAsync(
+            trip.Id, trip.Version, "save", kind, trip.Title, start, default, returnDate: end);
+        var version = trip.Version;
+        await Edit("travel", null, last);
+        await Edit("travel", last, first);
+        Assert.Equal(version, trip.Version);
+        Assert.Equal(last, trip.ReturnDate);
+        await Edit("travel", first, first);
+        Assert.Equal("当日往返", Assert.Single(await calendar.RangeAsync(a, first, last, default)).Kind);
+        await Edit("study", first, last);
+        Assert.Null((await db.SharedPlans.AsNoTracking().SingleAsync()).ReturnDate);
+        Assert.Equal("计划", Assert.Single(await calendar.RangeAsync(a, first, last, default)).Kind);
+    }
+
+    [Fact]
     public async Task 同一纪念日只建一份计划且改期后不重复显示在日历中() {
         await using var h = SqliteHarness.Create();
         var (a, b) = await h.SeedCoupleAsync();
@@ -180,16 +232,23 @@ public sealed class PlanBookTests {
         Assert.Equal("travel", page.Kind.Key);
         Assert.Equal(day.Title, page.Title);
         var created = Assert.IsType<LocalRedirectResult>(
-            await page.OnPostAsync("travel", "春天去海边", null, false, day.Id, default));
+            await page.OnPostAsync("travel", "春天去海边", null, false, day.Id, default, returnDate: first.AddDays(3)));
         var other = new NewPlan(db, together, service) { PageContext = PageFor(b) };
         var repeated = Assert.IsType<LocalRedirectResult>(
             await other.OnPostAsync("study", "不应覆盖原计划", first.AddDays(2), false, day.Id, default));
         Assert.Equal(created.Url, repeated.Url);
         Assert.Equal("春天去海边", (await db.SharedPlans.SingleAsync()).Title);
 
+        var changed = new AnniversaryEditModel { Title = day.Title, AnniversaryDate = first.AddDays(1),
+            Kind = day.Kind, RepeatYearly = false, IsPrivate = true };
+        Assert.True(await service.UpdateAsync(day.Id, changed));
+        Assert.False(changed.TravelReturnCleared);
+        Assert.Equal(first.AddDays(3), (await db.SharedPlans.AsNoTracking().SingleAsync()).ReturnDate);
         var date = first.AddDays(10);
-        Assert.True(await service.UpdateAsync(day.Id, new AnniversaryEditModel { Title = day.Title,
-            AnniversaryDate = date, Kind = day.Kind, RepeatYearly = false, IsPrivate = true }));
+        changed.AnniversaryDate = date;
+        Assert.True(await service.UpdateAsync(day.Id, changed));
+        Assert.True(changed.TravelReturnCleared);
+        Assert.Null((await db.SharedPlans.AsNoTracking().SingleAsync()).ReturnDate);
         var entry = Assert.Single(await calendar.CalendarAsync(b, first, default));
         Assert.Equal(date, entry.Date);
         Assert.Equal($"/anniversaries/{day.Id}", entry.Url);
@@ -198,7 +257,7 @@ public sealed class PlanBookTests {
         var plan = await db.SharedPlans.SingleAsync();
         Assert.Null(plan.AnniversaryId);
         Assert.Equal(date, plan.TargetDate);
-        Assert.Equal(new CoupleEvent(date, "计划", plan.Title, created.Url),
+        Assert.Equal(new CoupleEvent(date, "出发", plan.Title, created.Url),
             Assert.Single(await calendar.CalendarAsync(a, first, default)));
         plan.Archived = true;
         await db.SaveChangesAsync();

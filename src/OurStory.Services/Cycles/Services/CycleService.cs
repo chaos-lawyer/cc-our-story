@@ -88,6 +88,50 @@ internal sealed partial class CycleService(
         return projection.Calendar(selectedMonth);
     }
 
+    public async Task<IReadOnlyList<CycleCalendarMark>> GetCalendarMarksAsync(int userId, DateOnly first, DateOnly last,
+        CancellationToken cancellationToken = default) {
+        if (first > last || last.Year < 1900 || first.Year > 2200 || last.DayNumber - first.DayNumber > 92 ||
+            await FindRelationshipAsync(userId, cancellationToken) is not int relationshipId) return [];
+
+        // 一次取完整区间，沿用花信页的可见范围，不加载备注、亲密细节或照顾请求正文。
+        var records = await VisibleRecords(relationshipId, userId)
+            .OrderBy(row => row.StartDate).ThenBy(row => row.Id)
+            .Select(row => new { row.StartDate, row.EndDate, row.Visibility }).ToListAsync(cancellationToken);
+        var logs = await VisibleLogs(relationshipId, userId, first, last)
+            .Select(row => new { row.Date, row.Visibility }).ToListAsync(cancellationToken);
+        if (records.Count == 0 && logs.Count == 0) return [];
+
+        var today = clock.Today;
+        var marks = new List<CycleCalendarMark>();
+        var byDate = logs.ToLookup(row => row.Date, row => row.Visibility);
+        for (var date = first; date <= last; date = date.AddDays(1)) {
+            if (date.Year is < 1900 or > 2200) continue;
+            var period = records.Find(row => row.StartDate <= date && date <= (row.EndDate ?? today));
+            var entries = byDate[date];
+            if (period != null) {
+                var kind = period.StartDate == date ? CycleMarkKind.Start :
+                    period.EndDate == date ? CycleMarkKind.End : CycleMarkKind.Record;
+                marks.Add(new(date, kind, period.Visibility != CycleVisibility.Shared));
+            } else if (entries.Any(v => v != CycleVisibility.RequestOnly)) {
+                marks.Add(new(date, CycleMarkKind.Record, !entries.Contains(CycleVisibility.Shared)));
+            }
+            // 只分享照顾时，日期标记仅出现在记录者自己的日历里。
+            if (entries.Contains(CycleVisibility.RequestOnly)) marks.Add(new(date, CycleMarkKind.Care, true));
+        }
+
+        if (last < today || records.Count == 0) return marks;
+        DateOnly? Predict(bool sharedOnly) => analysis.Analyze(records
+            .Where(row => !sharedOnly || row.Visibility == CycleVisibility.Shared)
+            .Select(row => new CycleFact(row.StartDate, row.EndDate)).ToArray(), today).NextPrediction?.ExpectedStart;
+        if (Predict(false) is { } expected && expected >= today && expected >= first && expected <= last &&
+            expected.Year is >= 1900 and <= 2200 &&
+            !records.Any(row => row.StartDate <= expected && expected <= (row.EndDate ?? today))) {
+            var onlyMine = records.Any(row => row.Visibility != CycleVisibility.Shared) && Predict(true) != expected;
+            marks.Add(new(expected, CycleMarkKind.Prediction, onlyMine));
+        }
+        return marks;
+    }
+
     public async Task<string> GetHomeStatusAsync(int userId, CancellationToken cancellationToken = default) {
         var relationshipId = await FindRelationshipAsync(userId, cancellationToken);
         if (relationshipId is null) {
@@ -480,9 +524,7 @@ internal sealed partial class CycleService(
         IReadOnlyList<CycleRecord> records,
         (DateOnly From, DateOnly To) span,
         CancellationToken cancellationToken) {
-        var logs = await db.CycleDailyLogs
-            .Where(item => item.RelationshipId == relationshipId && item.Date >= span.From && item.Date <= span.To
-                && (item.Visibility == CycleVisibility.Shared || item.CreatedByUserId == viewer))
+        var logs = await VisibleLogs(relationshipId, viewer, span.From, span.To)
             .Include(item => item.CreatedByUser)
             .Include(item => item.UpdatedByUser)
             .AsNoTracking()

@@ -1,7 +1,7 @@
 // run.sh 的新建回环站点。每次 open 都使用独立的 Cookie 和 localStorage。
 const { assert, engine, errors, open } = require('./story-fixture.cjs');
 const api = '/api/navigation';
-const fixed = ['home', 'moments', 'memories'];
+const fixed = ['home', 'moments', 'calendar', 'memories'];
 const defaults = ['anniversaries', 'affinity'];
 const homeDefaults = ['checklist', 'plans'];
 const initial = { home: { keys: homeDefaults, version: 0 }, desktop: { keys: defaults, version: 0 } };
@@ -102,7 +102,7 @@ async function run() {
     const stale = await post(phone, {area: 'home', keys: [], version: oldVersion}, 409);
     assert.deepEqual(stale, state);
     await post(phone, {area: 'home', keys: ['shop','habits','calendar'], version: state.home.version}, 400);
-    for (const keys of [[...defaults, 'calendar', 'cycles', 'tree'], ['calendar','calendar'], ['home']]) {
+    for (const keys of [[...defaults, 'plans', 'cycles', 'tree'], ['plans','plans'], ['home'], ['calendar']]) {
       await post(phone, {area: 'desktop', keys, version: state.desktop.version}, 400);
     }
     await post(phone, {area: 'home', keys: [], version: state.home.version}, 403, false);
@@ -110,24 +110,33 @@ async function run() {
 
     // 从手机调整桌面导航，电脑刷新后通过新入口打开日历。
     await choose(phone, 'choose-desktop');
-    assert.ok(await phone.isEnabled('[data-desktop-pin=calendar]'));
+    assert.equal(await phone.locator('[data-desktop-pin=calendar]').count(), 0, '固定的日历不可再次添加');
     const remaining = [...defaults, 'shop'];
     state = await save(phone, state, 'desktop', remaining, () => phone.check('[data-desktop-pin=shop]'));
-    state = await save(phone, state, 'desktop', [...remaining, 'calendar'], () => phone.check('[data-desktop-pin=calendar]'));
+    state = await save(phone, state, 'desktop', [...remaining, 'plans'], () => phone.check('[data-desktop-pin=plans]'));
     assert.ok(await phone.isDisabled('[data-desktop-pin=cycles]'), '桌面最多自选四项');
     const reordered = [...state.desktop.keys];
-    const index = reordered.indexOf('calendar');
-    assert.ok(index > 0, '新选的日历应可前移');
+    const index = reordered.indexOf('plans');
+    assert.ok(index > 0, '新选的一起计划应可前移');
     [reordered[index - 1], reordered[index]] = [reordered[index], reordered[index - 1]];
-    const move = phone.locator('.choose-desktop .nav-order > div[data-key=calendar] > button[data-step="-1"]');
+    const move = phone.locator('.choose-desktop .nav-order > div[data-key=plans] > button[data-step="-1"]');
     state = await save(phone, state, 'desktop', reordered, () => move.click());
-    assert.deepEqual(state.desktop.keys, reordered, '日历应向前移动一位');
+    assert.deepEqual(state.desktop.keys, reordered, '一起计划应向前移动一位');
     await shot(phone, '03-nav-phone');
     await closeMenu(phone);
     await computer.reload();
     await checkDesktop(computer, state.desktop.keys);
+    for (const width of [1041, 1141, 1366]) {
+      await computer.setViewportSize({...desktop, width});
+      assert.ok(await computer.locator('.site-nav').evaluate(bar => {
+        const logo = bar.querySelector('.brand-name').getBoundingClientRect();
+        const nav = bar.querySelector('nav').getBoundingClientRect();
+        const actions = bar.querySelector('.nav-actions').getBoundingClientRect();
+        return logo.width > 0 && logo.right <= nav.left && nav.right <= actions.left && actions.right <= innerWidth;
+      }), '四个自选项也不应遮挡站名或操作区 ' + width);
+    }
     await computer.click('.site-nav nav [data-nav-key=calendar]');
-    await computer.waitForURL('/memories/calendar');
+    await computer.waitForURL('/calendar');
     await computer.locator('.site-nav nav [data-nav-key=calendar][aria-current]:not([aria-current=false])').waitFor();
     await shot(computer, '03-nav-desktop');
     await partner.reload();

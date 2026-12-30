@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information.
 
 using System.Globalization;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.AspNetCore.WebUtilities;
 using OurStory.Core;
@@ -37,7 +38,6 @@ public class IndexModel(
     public string? Tag { get; private set; }
     public DateOnly? SelectedDate { get; private set; }
     public DateOnly Today { get; private set; }
-    public bool MonthView { get; private set; }
     public DateOnly Focus { get; private set; }
     public DateOnly FirstDay { get; private set; }
     public DateOnly LastDay { get; private set; }
@@ -45,24 +45,30 @@ public class IndexModel(
     public string? PreviousUrl { get; private set; }
     public string? NextUrl { get; private set; }
 
-    // 翻周、翻月仅移动日历，不改变列表当前选中的日期。改变筛选条件才重置页码。
+    // 翻周仅移动日历，不改变列表当前选中的日期。改变筛选条件才重置页码。
     private DateOnly? _focus;
     public string ListUrl => TagUrl(Tag);
-    public string TagUrl(string? tag) => BuildUrl(SelectedDate, tag, _focus, MonthView);
-    public string DayUrl(DateOnly? day) => BuildUrl(day, Tag, day.HasValue ? null : Focus, MonthView);
-    public string ToggleUrl => CalendarUrl(SelectedDate is { } day && day >= FirstDay && day <= LastDay ? day : Focus, !MonthView);
+    public string TagUrl(string? tag) => BuildUrl(SelectedDate, tag, _focus);
+    public string DayUrl(DateOnly? day) => BuildUrl(day, Tag, day.HasValue ? null : Focus);
+    public string ToggleUrl {
+        get {
+            var focus = SelectedDate is { } day && day >= FirstDay && day <= LastDay ? day : Focus;
+            var url = CalendarLinks.Month(focus) + $"&day={focus.Day}&scope=diary";
+            return QueryHelpers.AddQueryString(url, "week", BuildUrl(SelectedDate, Tag, Focus, PageNumber));
+        }
+    }
     public string WriteUrl => "/admin/moments/edit?from=moments" + DateSuffix;
     public string QuickUrl => "/admin/moments/edit?quick=true&from=moments" + DateSuffix;
     private string DateSuffix => SelectedDate.HasValue ? "&date=" + Iso(SelectedDate) : "";
 
-    private string CalendarUrl(DateOnly focus, bool month) =>
-        BuildUrl(SelectedDate, Tag, focus, month, PageNumber);
+    private string CalendarUrl(DateOnly focus) =>
+        BuildUrl(SelectedDate, Tag, focus, PageNumber);
 
-    private string BuildUrl(DateOnly? date, string? tag, DateOnly? focus, bool month, int page = 1) =>
+    private string BuildUrl(DateOnly? date, string? tag, DateOnly? focus, int page = 1) =>
         QueryHelpers.AddQueryString("/moments", new Dictionary<string, string?> {
             ["q"] = Search, ["author"] = Author, ["from"] = FromMemory,
             ["year"] = date.HasValue && date.Value.Year != Year ? null : Year?.ToString(CultureInfo.InvariantCulture),
-            ["date"] = Iso(date), ["tag"] = tag, ["focus"] = Iso(focus), ["view"] = month ? "month" : null,
+            ["date"] = Iso(date), ["tag"] = tag, ["focus"] = Iso(focus),
             [PageNumbers.Key] = page > 1 ? page.ToString(CultureInfo.InvariantCulture) : null
         });
 
@@ -93,7 +99,7 @@ public class IndexModel(
     /// <summary>
     /// 处理 GET 请求
     /// </summary>
-    public async Task OnGetAsync(CancellationToken cancellationToken) {
+    public async Task<IActionResult> OnGetAsync(CancellationToken cancellationToken) {
         Site = await settingsService.GetAsync(cancellationToken);
         PageNumber = Request.PageNumber();
 
@@ -111,7 +117,6 @@ public class IndexModel(
             if (tag.Length is > 0 and <= 256) Tag = tag;
             SelectedDate = ParseDate("date");
             _focus = ParseDate("focus");
-            MonthView = Request.Query["view"] == "month";
         }
         Items = await moments.GetPageAsync(PageNumber, viewer, cancellationToken, role, Year, Search, SelectedDate, Tag);
         if (viewer.IsOwner) {
@@ -120,27 +125,30 @@ public class IndexModel(
                 ? Items.Items.Count > 0 ? DateOnly.FromDateTime(Items.Items[0].MomentDate) : new DateOnly(y, 1, 1)
                 : Today);
             SetCalendarRange();
+            // 兼容收藏的旧整月视图。所有月历均由双人日历展示。
+            if (Request.Query["view"] == "month") return LocalRedirect(ToggleUrl);
             Counts = await moments.GetCalendarAsync(FirstDay, LastDay, viewer, role, Year, Search, Tag, cancellationToken);
         }
 
         LoveDays = LoveTimeline.DayNumber(clock.LocalNow, Site.LoveStartedAt);
+        return Page();
     }
 
     private void SetCalendarRange() {
         // 周一为第一列。按年份筛选时，跨年周中不属于该年的日期不参与计数。
         var min = new DateOnly(Year ?? 2, 1, 1);
         var max = new DateOnly(Year ?? 9998, 12, 31);
-        var start = MonthView ? new DateOnly(Focus.Year, Focus.Month, 1) : Focus.AddDays(-(((int)Focus.DayOfWeek + 6) % 7));
-        var end = MonthView ? start.AddMonths(1).AddDays(-1) : start.AddDays(6);
+        var start = Focus.AddDays(-(((int)Focus.DayOfWeek + 6) % 7));
+        var end = start.AddDays(6);
         FirstDay = start < min ? min : start;
         LastDay = end > max ? max : end;
         if (FirstDay > min) {
-            var previous = MonthView ? Focus.AddMonths(-1) : Focus.AddDays(-7);
-            PreviousUrl = CalendarUrl(previous < min ? min : previous, MonthView);
+            var previous = Focus.AddDays(-7);
+            PreviousUrl = CalendarUrl(previous < min ? min : previous);
         }
         if (LastDay < max) {
-            var next = MonthView ? Focus.AddMonths(1) : Focus.AddDays(7);
-            NextUrl = CalendarUrl(next > max ? max : next, MonthView);
+            var next = Focus.AddDays(7);
+            NextUrl = CalendarUrl(next > max ? max : next);
         }
     }
 }

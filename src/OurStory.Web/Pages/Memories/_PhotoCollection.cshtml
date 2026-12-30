@@ -1,73 +1,58 @@
-@using OurStory.Web.Pages.Memories
 @model OurStory.Web.Pages.Memories.IndexModel
 @{
-    var timeline = Model.Section == "timeline";
     var card = 0;
-    var latest = Model.LatestDay;
-    var noPictures = Model.PhotoCount == 0 && latest.Count > 0;
-
 }
-@if (noPictures)
+@if (Model.PhotoCount == 0)
 {
-    var date = latest[0].Date;
-    <section class="mem-latest">
-        <h3>@date.ToString("yyyy 年 M 月 d 日") · 最近写下的故事</h3>
-        <div class="mem-story-grid">
-            @foreach (var story in latest)
-            {
-                <partial name="_MemoryStory" model="@((story, Model.Site))" />
-            }
-        </div>
-        <a class="mem-link" href="@IndexModel.CalendarUrl(date)#day-@date.Day">翻到这一天 @Icon("calendar-days")</a>
-        <a class="mem-link" href="#pictures">看相册 @Icon("image")</a>
-    </section>
-}
-<nav class="mem-shortcuts" aria-label="找回一段回忆">
-    <a class="mem-link" asp-page="/Moments/Index" asp-route-year="@Model.Year" asp-route-from="@Model.Section" asp-fragment="diary-search">@Icon("book-heart")按文字找日记</a>
-    @if (!noPictures && latest.Count > 0 && latest.Any(e => e.Images.Count == 0))
-    {
-        <a class="mem-link" href="@IndexModel.CalendarUrl(latest[0].Date)#day-@latest[0].Date.Day">最近的文字记录</a>
-    }
-    <a class="mem-link" href="/family">单独分享家庭相册 @Icon("arrow-right")</a>
-</nav>
-<div class="mem-blurb" id="pictures">
-    <p>@(timeline ? "按日记发生月份排列，每月内相同的照片只显示一次。" : "来自两个人已发布的日记，照片注解只有我们能看到。")</p>
-    <span>@Model.PhotoCount 张照片</span>
-    @if (Model.SynologyEnabled && Model.PhotoCount > 0)
-    {
-        <label class="mem-data"><input type="checkbox" data-preview-only>省流量，群晖仅看预览，按需取原图</label>
-    }
-</div>
-@if (Model.Photos.Count == 0)
-{
-    <div class="mem-empty">
-        @if (Model.Year != null)
+    <div class="mem-empty" id="pictures">
+        @if (Model.PhotoDate != null)
         {
-            <p>@Model.Year 年没有可显示的照片。</p>
-            <a class="mem-link" href="@Model.PathFor(Model.Section)">查看全部年份</a>
+            <p>这一天还没有可见的日记照片。</p>
+        }
+        else if (Model.Year != null)
+        {
+            <p>@Model.Year 年还没有日记照片。</p>
+            <a class="mem-link" href="@Model.ViewPath">查看全部年份 @Icon("arrow-right")</a>
         }
         else if (!Model.SynologyEnabled)
         {
-            <p>还没有可显示的日记照片。本站没有启用群晖相册，仍可在日历中翻看文字记录。</p>
-            <a class="mem-link" href="/memories/calendar">@Icon("calendar-days")日记日历</a>
+            <h2>还没有可以一起看的照片</h2>
+            <p>这里只收录已发布日记里的站内照片。小站暂未启用群晖相册，外链图片也不会收录。</p>
         }
         else
         {
-            <p>@(Model.Binding?.Warning ?? "还没有日记照片。发布一篇带群晖照片的日记，两个人就能在这里一起看。")</p>
-            @if (Model.Binding?.Warning != null)
+            <h2>等我们放进第一张照片</h2>
+            <p>在日记里加上群晖照片，发布后就能在这里一起看。</p>
+            @if (Model.Binding?.Warning is string warning)
             {
+                <p>@warning</p>
                 <a class="mem-link" href="/admin/account#synology">@(Model.Binding.Account == null ? "绑定群晖账号" : "检查群晖绑定") @Icon("arrow-right")</a>
             }
         }
-        <a class="mem-link" href="/admin/moments/edit?from=memories">@Icon("pen-line")写日记</a>
+        <a class="mem-action" href="@(Model.PhotoDate is { } date ? CalendarLinks.Write(date) : "/admin/moments/edit?from=memories")">@Icon("pen-line")@(Model.SynologyEnabled ? "写篇带照片的日记" : "写日记")</a>
     </div>
+    return;
 }
-else if (timeline)
+<div class="mem-blurb" id="pictures">
+    <p>@Model.PhotoCount 张照片 · @(Model.ByMonth ? "同图每月只算一次" : "来自已发布的日记")</p>
+    @if (Model.SynologyEnabled)
+    {
+        <label class="mem-data" title="开启后先看群晖预览图，按需加载原图">
+            <input type="checkbox" data-preview-only aria-description="开启后先看群晖预览图，按需加载原图">
+            <span><span class="mem-data-hint">省流量，</span>仅看预览</span>
+        </label>
+    }
+</div>
+@if (Model.ByMonth)
 {
     @foreach (var group in Model.Photos.GroupBy(p => (p.Story.Date.Year, p.Story.Date.Month)))
     {
         <section class="mem-month">
-            <h3><a href="@IndexModel.CalendarUrl(group.First().Story.Date)">@group.Key.Year 年 @group.Key.Month 月 @Icon("calendar-days")</a></h3>
+            <h2>
+                <a href="@CalendarLinks.Month(group.First().Story.Date)" title="在双人日历中查看这个月">
+                    @group.Key.Year 年 @group.Key.Month 月 @Icon("calendar-days")
+                </a>
+            </h2>
             <div class="mem-gallery">
                 @foreach (var photo in group)
                 {

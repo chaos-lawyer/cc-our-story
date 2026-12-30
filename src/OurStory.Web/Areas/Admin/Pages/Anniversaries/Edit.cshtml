@@ -5,7 +5,8 @@
     ViewData["ActiveMenu"] = "anniversaries";
     ViewData["Eyebrow"] = Model.IsNew ? "NEW ANNIVERSARY" : "EDIT ANNIVERSARY";
     ViewData["Title"] = Model.IsNew ? "添加纪念日" : "编辑纪念日";
-    ViewData["BackUrl"] = "/admin/anniversaries";
+    var calendarDate = Model.IsNew ? CalendarLinks.FromQuery(Request) : null;
+    ViewData["BackUrl"] = calendarDate is { } day ? CalendarLinks.Day(day) : "/admin/anniversaries";
 }
 <form method="post" data-dirty-guard data-module-edit>
     @if (!ViewData.ModelState.IsValid)

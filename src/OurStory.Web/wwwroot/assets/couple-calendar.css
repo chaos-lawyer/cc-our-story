@@ -1,0 +1,139 @@
+/* 双人日历。日格只标记种类，长标题和操作留在当天。 */
+.couple-calendar {
+    max-width: 1152px; margin: 0 auto; padding: 118px 26px 100px;
+    --day-teal: #327670; --day-gold: #976514; --day-violet: #785995;
+    font-size: 15px; line-height: 1.55;
+}
+[data-theme=dark] .couple-calendar { --day-teal: #7ecbc2; --day-gold: #eab971; --day-violet: #c8a3e8 }
+.couple-calendar :is(a,button) { color: inherit; text-decoration: none; touch-action: manipulation }
+.couple-calendar :is(a,button,summary,select) { cursor: pointer }
+.couple-calendar :is(a,button):hover { color: var(--pink-dark) }
+.couple-calendar :is(button,select,input) { color: inherit; background: transparent; border: none; font: inherit }
+.couple-calendar :is(h1,h2,h3,p) { margin: 0 }
+.days-title, .days-title nav, .days-title a, .day-period, .days-back, .day-hint, .day-period a, .month-picker,
+.day-legend, .day-legend span, .day-scope, .day-scope label, .mem-day-list header, .day-actions, .day-actions a,
+.day-event a, .day-trace summary, .week-notice, .week-notice > *, .days-list h2 a {
+    display: flex; align-items: center; gap: 8px;
+}
+.days-title, .week-notice { justify-content: space-between; flex-wrap: wrap; margin: 0 2px 26px }
+.days-title > div > span { font-size: 10px; font-weight: 700; letter-spacing: .25em; color: var(--pink-dark) }
+.days-title h1 { font: 500 clamp(32px,4vw,46px)/1.3 var(--serif); margin-top: 4px }
+.days-title nav { padding: 5px; border-radius: 99px; background: var(--surface-muted); gap: 0 }
+.days-title nav a { padding: 10px 20px; border-radius: 99px; color: var(--muted) }
+.days-title nav a[aria-current] { background: var(--surface); box-shadow: var(--shadow-sm); color: var(--pink-dark); font-weight: 600 }
+.days-title .days-back, .week-notice a, .days-list .days-back { color: var(--pink-dark) }
+.days-body { display: grid; grid-template-columns: minmax(0,1.13fr) minmax(0,1fr); align-items: start; gap: 26px }
+.days-body.days-next, .days-body.days-week { display: block; max-width: 760px; margin-inline: auto }
+.month-card, .day-detail, .days-list {
+    background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow-sm);
+    padding: clamp(18px,2.3vw,30px); border-radius: 26px; min-width: 0;
+}
+.day-period { gap: 6px; justify-content: center; color: var(--ink) }
+.day-period a, .month-picker button, .day-scope button { min-height: 42px; min-width: 40px; justify-content: center; border-radius: 12px }
+.day-period a:hover, .day-scope button:hover { background: var(--surface-muted) }
+.month-picker { min-width: 0; gap: 4px; background: var(--surface-soft); border: 1px solid var(--line); border-radius: 14px; padding: 0 4px }
+.month-field { display: flex; position: relative; min-width: 0 }
+.month-field span { display: none }
+.month-field.localized input:not(:focus) { opacity: 0 }
+.month-field.localized input:not(:focus) + span { display: grid; position: absolute; inset: 0; place-content: center; font-size: 17px; font-weight: 600; pointer-events: none }
+.month-field input { cursor: pointer }
+.month-picker input { width: 146px; min-width: 0; min-height: 42px; font: 600 18px var(--sans); text-align: center }
+.month-picker input::-webkit-calendar-picker-indicator { cursor: pointer }
+.day-period .days-today, .day-period button, .day-scope button { margin-left: auto; color: var(--pink-dark); font-size: 14px }
+.days-grid { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: 5px; margin: 20px 0 16px; text-align: center }
+.day-weekday { font-size: 14px; color: var(--muted); padding: 0 0 6px }
+.day-weekday:nth-child(n+6) { color: var(--pink-dark) }
+.days-grid .mem-day { display: grid; justify-items: center; align-content: center; gap: 3px; min-height: 59px; border-radius: 16px; font-variant-numeric: tabular-nums }
+.mem-day b { display: grid; place-items: center; height: 29px; min-width: 29px; font-size: 17px; font-weight: 500 }
+.mem-day[aria-current=date] b { color: var(--pink-dark); font-weight: 700; border-radius: 50%; box-shadow: 0 0 0 1.5px var(--pink) }
+.days-grid .mem-day:hover { background: var(--surface-muted) }
+.days-grid .mem-day.picked { background: var(--pink-softer); color: var(--pink-dark); box-shadow: inset 0 0 0 1px var(--pink) }
+.mem-day.picked b { font-weight: 700 }
+.day-marks { height: 8px; display: flex; align-items: center; gap: 3px }
+.day-legend { flex-wrap: wrap; justify-content: center; gap: 6px 15px; color: var(--muted); font-size: 13px }
+.day-legend span { gap: 5px }
+.day-legend i, .day-marks i { display: inline-block; width: 6px; height: 6px; border-radius: 50%; flex: none }
+i.mark-important { background: var(--pink-dark); border-radius: 1px; transform: rotate(45deg) }
+.mark-plan { background: var(--day-teal) }
+.mark-pending { box-shadow: 0 0 0 1.4px var(--day-gold) }
+i.mark-memory { background: var(--day-violet); border-radius: 1px }
+i.mark-cycle { background: var(--pink); border-radius: 65% 10% }
+.mark-personal { background: var(--muted) }
+.mark-trace { background: var(--day-teal) }
+.day-scope { justify-content: space-between; border-top: 1px solid var(--line); margin-top: 20px; padding-top: 16px; color: var(--muted); font-size: 14px }
+.day-scope label { gap: 12px }
+.day-scope select { height: 42px; color: var(--ink); border: 1px solid var(--line-strong); border-radius: 14px; padding: 0 12px; background: var(--surface); min-height: 42px }
+.day-scope.ready button { display: none }
+.mem-day-list { display: none; scroll-margin-top: 145px }
+.mem-day-list.initial, .mem-day-list:target { display: block }
+.day-detail:has(:target) .initial:not(:target) { display: none }
+.mem-day-list header { gap: 12px; color: var(--muted) }
+.mem-day-list h2, .days-list h2 { font: 600 27px/1.5 var(--serif); color: var(--ink) }
+.day-detail { background: radial-gradient(ellipse at 100% 0,var(--pink-softer),transparent 230px),var(--surface) }
+.couple-calendar .day-hint { color: var(--muted); margin: 25px 0 20px; font-size: 15px }
+.mem-day-list h3, .day-trace summary { color: var(--muted); font: 500 14px/1.5 var(--sans); margin: 22px 0 10px }
+.mem-agenda { display: grid; gap: 10px }
+.day-event { border: 1px solid var(--line); border-radius: 16px; background: var(--surface); min-width: 0 }
+.day-event > a { min-height: 58px; padding: 13px 16px; gap: 12px; overflow-wrap: anywhere }
+.day-event .day-kind { color: var(--pink-dark); font-size: 13px; font-weight: 600; flex-shrink: 0 }
+.day-event[data-group="plan"] .day-kind { color: var(--day-teal) }
+.day-event[data-group="pending"] .day-kind { color: var(--day-gold) }
+.day-event[data-group="memory"] .day-kind { color: var(--day-violet) }
+.day-event .day-copy { min-width: 0; flex: 1 }
+.day-copy strong { font-size: 16px; font-weight: 500 }
+.day-copy small { display: block; font-size: 13px; color: var(--muted); margin-top: 2px }
+.day-event .icon { color: var(--muted); flex: none }
+.day-event .day-related { border-top: 1px solid var(--line); color: var(--pink-dark); font-size: 14px; min-height: 44px }
+.day-trace summary { min-height: 42px; margin-block: 10px 0 }
+.day-trace[open] .icon { transform: rotate(180deg) }
+.day-trace[open] .day-event .icon { transform: none }
+.mem-day-list .mem-story-grid { grid-template-columns: minmax(0,1fr); margin-top: 12px }
+.mem-day-list .day-photos { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; min-height: 40px; color: var(--pink-dark) }
+.day-actions { margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--line); flex-wrap: wrap; gap: 4px 18px; font-size: 14px; color: var(--pink-dark) }
+.day-actions a { min-height: 44px; gap: 5px }
+.day-actions a.mem-action { order: -1; background: var(--pink-softer); border-radius: 99px; padding: 0 16px; font-weight: 600 }
+.days-next .month-card { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding-block: 16px }
+.days-next .day-scope { border: none; margin: 0; padding: 0 }
+.days-list { margin-top: 18px }
+.days-list h2 { font-size: 20px; margin-bottom: 12px }
+.days-list .icon { font-size: 16px; color: var(--pink-dark) }
+.days-list article + article { margin-top: 28px }
+@media (max-width: 900px) {
+    .couple-calendar { max-width: 650px; padding: 101px 20px 90px }
+    .days-body { grid-template-columns: minmax(0,1fr); gap: 16px }
+    .mem-day-list { scroll-margin-top: 115px }
+}
+@media (max-width: 560px) {
+    .couple-calendar { padding: 76px 14px 70px }
+    .days-title { margin-bottom: 16px }
+    .days-title nav { padding: 3px }
+    .days-title nav a { font-size: 14px; padding: 9px 11px; gap: 5px }
+    .days-title h1 { font-size: 29px; margin-top: 1px }
+    .days-title > div > span { letter-spacing: .18em; font-size: 9px }
+    .month-card, .day-detail, .days-list { border-radius: 20px; padding: 14px }
+    .day-period, .days-grid { gap: 2px }
+    .days-grid { margin-block: 12px }
+    .days-grid .mem-day { min-height: 46px; border-radius: 12px }
+    .mem-day b { min-width: 26px; height: 26px; font-size: 16px }
+    .month-picker input { width: 128px; font-size: 16px }
+    .month-field.localized input:not(:focus) + span { font-size: 15px }
+    .day-legend { gap: 5px 10px; font-size: 12px }
+    .day-scope { margin-top: 12px; padding-top: 10px }
+    .day-marks { gap: 2px }
+    .day-marks i { width: 5px; height: 5px }
+    .mem-day-list h2 { font-size: 23px }
+    .day-actions { margin-top: 14px; padding-top: 10px; gap: 0 14px }
+    .day-event > a { gap: 9px; padding-inline: 12px }
+    .days-next .day-period { flex-wrap: wrap; font-size: 14px }
+}
+@media (max-width: 365px) {
+    .day-marks { gap: 1px }
+    .day-marks i { width: 4px; height: 4px }
+    .days-title nav .icon { display: none }
+    .month-picker input { width: 110px; font-size: 15px }
+    .day-period a, .month-picker button { min-width: 34px; padding: 0 }
+    .day-period .days-today { font-size: 13px }
+}
+/* 键盘定位只强调日期，避免焦点轮廓盖住整列卡片。 */
+.day-detail .mem-day-list:focus { outline: none }
+.mem-day-list:focus-visible h2 { text-decoration: underline var(--pink); text-underline-offset: 6px; text-decoration-thickness: 2px }

@@ -21,17 +21,18 @@ namespace OurStory.Tests;
 
 public sealed class NavigationPreferencesTests {
     [Fact]
-    public async Task MenuUsesThreeGroupsWhileAllPlacesRemainSelectableAndPreviousDesktopOrderSurvives() {
+    public async Task MenuUsesThreeGroupsWhileCustomShortcutsRetainTheirOrder() {
         var menu = SiteNavigation.More(true);
         Assert.Equal(["一起做", "互动与心意", "重要日子"], menu.Select(group => group.Title));
         var keys = menu.SelectMany(group => group.Places).Select(p => p.Key).ToArray();
-        Assert.Equal(["checklist", "plans", "habits", "pacts", "letters", "affinity", "games", "shop",
-            "calendar", "anniversaries", "cycles"], keys);
-        Assert.Equal(["weekend", "coupons", "collections", "tree"], SiteNavigation.Catalog.Select(p => p.Key).Except(keys));
+        Assert.Equal(["checklist", "pacts", "plans", "habits", "letters", "affinity", "games", "shop",
+            "anniversaries", "cycles"], keys);
+        Assert.Equal(keys, SiteNavigation.Catalog.Take(keys.Length).Select(item => item.Key));
+        Assert.Equal(["calendar", "weekend", "coupons", "collections", "tree"], SiteNavigation.Catalog.Select(p => p.Key).Except(keys));
         Assert.Equal(["shop"], SiteNavigation.More(false).SelectMany(g => g.Places).Select(p => p.Key));
         foreach (var item in SiteNavigation.Catalog) {
             Assert.True(NavigationPreferences.IsValid("home", [item.Key], 0));
-            Assert.True(NavigationPreferences.IsValid("desktop", [item.Key], 0));
+            Assert.Equal(item.Key != "calendar", NavigationPreferences.IsValid("desktop", [item.Key], 0));
         }
         await using var h = SqliteHarness.Create();
         var service = new NavigationPreferences(h.Db);
@@ -44,6 +45,30 @@ public sealed class NavigationPreferencesTests {
         Assert.Equal(5, snapshot.Desktop.Version);
         Assert.Equal(["tree", "weekend", "collections", "coupons"], snapshot.Desktop.Keys);
         Assert.Equal(["pacts", "letters"], (await service.ReadAsync(1)).Home.Keys);
+    }
+
+    [Fact]
+    public async Task CalendarIsFixedForOwnersAndMigratesFromOldDesktopShortcutsWithoutChangingHome() {
+        await using var h = SqliteHarness.Create();
+        var service = new NavigationPreferences(h.Db);
+        h.Db.Settings.Add(new() {
+            Key = "navigation.1.desktop",
+            Value = """{"keys":["pacts","calendar","tree","plans"],"version":4}"""
+        });
+        h.Db.Settings.Add(new() {
+            Key = "navigation.1.home",
+            Value = """{"keys":["calendar","habits"],"version":2}"""
+        });
+        await h.Db.SaveChangesAsync();
+        var saved = await service.ReadAsync(1);
+        Assert.Equal(["pacts", "tree", "plans"], saved.Desktop.Keys);
+        Assert.Equal(["calendar", "habits"], saved.Home.Keys);
+        Assert.Equal((4, 2), (saved.Desktop.Version, saved.Home.Version));
+        var desktop = SiteNavigation.Desktop(true, saved.Desktop.Keys);
+        Assert.Equal(["home", "moments", "calendar", "memories", "pacts", "tree", "plans"], desktop.Select(place => place.Key));
+        Assert.Equal("/calendar", Assert.Single(desktop, place => place.Key == "calendar").Url);
+        Assert.DoesNotContain(SiteNavigation.Desktop(false), place => place.Key == "calendar");
+        Assert.True((await service.SaveAsync(1, "desktop", [.. saved.Desktop.Keys, "games"], 4)).Saved);
     }
 
     [Fact]
@@ -146,7 +171,7 @@ public sealed class NavigationPreferencesTests {
         var service = new NavigationPreferences(h.Db);
         foreach (var (area, keys, version) in new (string Area, string[] Keys, int Version)[] {
             ("home", ["calendar", "tree", "habits"], 0),
-            ("desktop", ["calendar", "tree", "habits", "affinity", "shop"], 0),
+            ("desktop", ["plans", "tree", "habits", "affinity", "shop"], 0), ("desktop", ["calendar"], 0),
             ("home", ["tree", "tree"], 0), ("desktop", ["moments"], 0), ("desktop", ["memories"], 0),
             ("home", ["home"], 0), ("home", ["moments"], 0), ("unknown", [], 0), ("home", ["not-a-place"], 0),
             ("home", [null!], 0), ("desktop", [" "], 0), ("desktop", [], -1)

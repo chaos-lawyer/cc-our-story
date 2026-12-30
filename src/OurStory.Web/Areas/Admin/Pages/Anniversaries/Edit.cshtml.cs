@@ -40,6 +40,7 @@ public class EditModel(IAnniversaryService anniversaries, SiteClock clock, INoti
     public async Task<IActionResult> OnGetAsync(int? id, CancellationToken cancellationToken) {
         AnniversaryId = id;
         if (id is null) {
+            if (CalendarLinks.FromQuery(Request) is { } selected) Input = InputModel.Today(selected);
             if (Request.Query["mode"] == "plan") {
                 Input.RepeatYearly = false;
                 Input.Kind = AnniversaryKind.Promise;
@@ -103,6 +104,7 @@ public class EditModel(IAnniversaryService anniversaries, SiteClock clock, INoti
 
         if (id is null) {
             _ = await anniversaries.CreateAsync(model, User.UserId(), cancellationToken);
+            if (CalendarLinks.FromQuery(Request) != null) return LocalRedirect(CalendarLinks.Day(anniversaryDate));
             TempData["Flash"] = "纪念日已创建。";
             return Redirect("/admin/anniversaries");
         }
@@ -116,7 +118,9 @@ public class EditModel(IAnniversaryService anniversaries, SiteClock clock, INoti
             queue.Enqueue(NotificationRequest.ToPartner(NotificationTopic.Anniversary, me,
                 new PushMessage("有个日子改期了", "来看看我们新约的时间。", $"/anniversaries/{id}", $"date-{id}")));
         }
-        TempData["Flash"] = "纪念日已更新。";
+        TempData["Flash"] = model.TravelReturnCleared
+            ? "纪念日已更新。原返程日早于新的出发日，已改为待定，请在旅行计划里重新选择。"
+            : "纪念日已更新。";
         return Redirect("/admin/anniversaries");
     }
 

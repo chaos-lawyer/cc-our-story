@@ -11,11 +11,12 @@
     @if (owner)
     {
         <a href="@writeUrl" class="dock-compose"><span>@Icon("pen-line")</span>写一篇</a>
+        <a href="/calendar" aria-description="双人日历，按天看记录和安排" aria-current="@(active == "calendar" ? "page" : null)">@Icon("calendar-days")日历</a>
         <a href="/memories" aria-current="@(active == "memories" ? "page" : null)">@Icon("image")回忆</a>
     }
     else
     {
         <a href="/anniversaries" aria-current="@(active == "anniversaries" ? "page" : null)">@Icon("calendar-heart")纪念日</a>
+        <button type="button" aria-haspopup="dialog" aria-controls="more-places" aria-expanded="false" class="@(extraActive ? "is-active" : null)" data-more-open>@Icon("ellipsis")更多</button>
     }
-    <button type="button" aria-haspopup="dialog" aria-controls="more-places" aria-expanded="false" class="@(extraActive ? "is-active" : null)" data-more-open>@Icon("ellipsis")更多</button>
 </nav>

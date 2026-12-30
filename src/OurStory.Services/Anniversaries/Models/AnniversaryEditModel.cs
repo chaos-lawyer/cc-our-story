@@ -49,4 +49,7 @@ public class AnniversaryEditModel {
     /// 获取或设置是否仅情侣双方可见
     /// </summary>
     public bool IsPrivate { get; set; }
+
+    /// <summary>本次改期时，关联行程的原返程日已早于新出发日，需要重新选择。</summary>
+    public bool TravelReturnCleared { get; internal set; }
 }

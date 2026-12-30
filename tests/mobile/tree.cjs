@@ -49,22 +49,19 @@ async function run() {
     assert.equal(await b.innerText('[data-blooms]'), '0');
     assert.equal(await b.innerText('[data-fruits]'), '0');
     await b.goto('/tree?period=' + date.slice(0,7));
-    await b.click('.garden-head a[href^="/memories/calendar"]');
+    await b.click('.garden-head a[href^="/calendar"]');
     const day = '#day-' + Number(date.slice(-2));
     await b.waitForSelector(day + ' .mem-agenda');
     assert.ok((await b.innerText(day + ' .mem-agenda')).includes(title));
     assert.equal(await b.getAttribute(day + ' .mem-story','href'), diary);
     await fit(b, 'couple-calendar');
-    await b.click('.mem-scope summary');
-    const directory = await b.locator('.mem-scope section').evaluateAll(groups => groups.map(group =>
-      [...group.querySelectorAll('a')].map(a => a.getAttribute('href')).sort()));
-    const sources = ['/moments', '/anniversaries', '/checklist', '/plans', '/shop', '/shop#coupons', '/habits', '/weekend'];
-    // 日历展示完整目录，含「更多」默认收起的四个入口。
-    const others = ['/pacts', '/games', '/affinity', '/letters', '/cycles', '/collections', '/tree'];
-    assert.deepEqual(directory, [sources.sort(), others.sort()]);
-    assert.equal(await b.locator('.mem-scope a small:visible').count(), sources.length + others.length);
-    await fit(b, 'calendar-directory');
-    await b.click('.mem-scope summary');
+    assert.equal(await b.locator('.mem-day-list:visible').count(), 1);
+    assert.equal(await b.locator('.day-scope select option').count(), 9);
+    assert.equal(await b.locator('.day-scope select option[value="cycle"]').innerText(), '花信如期');
+    await Promise.all([b.waitForEvent('load'), b.selectOption('.day-scope select', 'diary')]);
+    assert.equal(await b.locator('.day-event').count(), 0);
+    assert.equal(await b.getAttribute(day + ' .mem-story', 'href'), diary);
+    await Promise.all([b.waitForEvent('load'), b.selectOption('.day-scope select', '')]);
     await b.click(day + ' .mem-agenda a[href^="/checklist?focus="]');
     await b.waitForSelector('.cl-item.is-done[data-selected=true]');
     await a.goto('/tree');

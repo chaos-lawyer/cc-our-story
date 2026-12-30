@@ -3,7 +3,7 @@
   const page = document.querySelector('.memory-page');
   if (!page) return;
   const fail = image => {
-    const tile = image.closest('.mem-tile, .mem-day, .mem-story-pic, .mem-strip a');
+    const tile = image.closest('.mem-tile, .mem-story-pic, .mem-strip a');
     if (tile) tile.classList.add('mem-broken');
   };
   page.addEventListener('error', event => {
@@ -50,21 +50,6 @@
     if (window.storyLayers) views.addEventListener('click', window.storyLayers.followMenuLink);
     views.addEventListener('click', event => { if (event.target === views) close(); });
   }
-  const month = page.querySelector('.mem-period input');
-  if (month?.type === 'month') {
-    month.closest('nav').classList.add('js-period');
-    month.addEventListener('change', () => {
-      if (!month.checkValidity()) return;
-      const [year, number] = month.value.split('-').map(Number);
-      location.assign('/memories/calendar?year=' + year + '&month=' + number);
-    });
-  }
-  const highlightDay = () => page.querySelectorAll('.mem-day').forEach(day => {
-    day.classList.toggle('is-selected', day.hash === location.hash);
-  });
-  highlightDay();
-  window.addEventListener('hashchange', highlightDay);
-
   const related = [...page.querySelectorAll('.mem-card-copy details')];
   page.addEventListener('click', event => {
     if (!event.target.closest('a[href^="/moments/"],a[href^="/admin/moments/edit"]')) return;

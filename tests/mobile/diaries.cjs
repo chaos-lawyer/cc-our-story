@@ -90,9 +90,11 @@ async function run() {
     const originalEditor = new URL(a.url()).pathname;
     const left = await publish(a);
     await b.goto('/memories');
-    assert.equal(await b.locator('.mem-latest .mem-story').getAttribute('href'), left);
+    assert.equal(await b.locator('.mem-latest, .mem-story').count(), 0);
+    await b.goto('/calendar?year=2026&month=8#day-1');
+    assert.equal(await b.locator('#day-1 .mem-story').getAttribute('href'), left);
     await fits(b);
-    await b.click('.mem-latest .mem-story');
+    await b.click('#day-1 .mem-story');
     assert.equal((await b.request.get(originalEditor, { maxRedirects: 0 })).status(), 302);
     await b.fill('#comment-form textarea', reply);
     await b.click('#comment-form button');
@@ -120,12 +122,22 @@ async function run() {
       await a.goto('/moments?year=2026&q=' + encodeURIComponent(query));
       assert.equal(await a.locator('.moment-content h2').innerText(), match);
     }
+    await a.goto('/calendar?year=2026&month=8#day-1');
+    await a.click('#day-1 .day-photos');
+    assert.equal(new URL(a.url()).searchParams.get('date'), day);
+    await a.waitForSelector('.mem-card');
+    assert.equal(await a.locator('.mem-card').count(), 1);
+    await fits(a);
+    await capture(a, 'calendar-album', '.memory-page');
+    await a.click('a[href^="/calendar?year=2026"]');
+    assert.equal(new URL(a.url()).hash, '#day-1');
     for (const [page, text] of [[a, '他眼中的照片'], [b, '她眼中的照片']]) {
-      await page.goto('/memories');
+      await page.goto(page === a ? '/memories?date=' + day : '/memories');
       await page.click('.mem-note-editor summary');
       await page.fill('.mem-note-editor textarea', text);
       await submit(page, page.locator('.mem-note-editor button'));
       await page.getByText(text, { exact: false }).first().waitFor();
+      if (page === a) assert.equal(new URL(page.url()).searchParams.get('date'), day);
       await fits(page);
     }
     assert.equal(await b.locator('.mem-note').count(), 2);

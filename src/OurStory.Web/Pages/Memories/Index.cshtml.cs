@@ -15,26 +15,29 @@ public sealed class IndexModel(MemoryBook book, MemoryLocations locations, SiteC
     private readonly KeepsakeBook _keepsakes = new(db, book);
     public YearPage Front { get; private set; } = new([], []);
     public IReadOnlyDictionary<string, PhotoNote[]> Notes { get; private set; } = new Dictionary<string, PhotoNote[]>();
-    public IReadOnlyList<MemoryEntry> LatestDay => Entries.Count == 0 ? [] : Entries.TakeWhile(e => e.Date == Entries[0].Date).ToArray();
 
-    public static readonly (string Key, string Label, string Icon, string Description)[] Tabs = [
-        ("album", "共同相册", "image", "翻看日记里的照片"),
-        ("timeline", "照片时间轴", "history", "按月份浏览照片"),
-        ("calendar", "双人日历", "calendar-days", SiteNavigation.Get("calendar").Description),
-        ("today", "那年今日", "clock", "读一读往年今天的日记"),
-        ("map", "回忆地图", "map-pin", "看看一起走过的地方"),
-        ("year", "年度回顾", "sparkles", "回看这一年，制作纪念册")
+    public static readonly SiteNavigation.Place[] Tabs = [
+        new("album", "/memories", "image", "共同相册", "翻看日记里的照片"),
+        new("today", "/memories/today", "clock", "那年今日", "读一读往年今天的日记"),
+        new("map", "/memories/map", "map-pin", "回忆地图", "看看一起走过的地方"),
+        new("year", "/memories/year", "sparkles", "年度回顾", "回看这一年，制作纪念册")
     ];
 
     private const int PageSize = 36;
     public bool SynologyEnabled => synology.Enabled;
     public PickerState? Binding { get; private set; }
     public string Section { get; private set; } = "album";
-    public string Label => Tabs.Single(t => t.Key == Section).Label;
-    public string PathFor(string key) => key == "album" ? "/memories" : "/memories/" + key;
+    // 保留原有时间轴链接、日记搜索返回参数和注解表单路径，两种排列都属于共同相册。
+    public bool ByMonth => Section == "timeline";
+    public string TabKey => ByMonth ? "album" : Section;
+    public SiteNavigation.Place ActiveTab => Tabs.Single(t => t.Key == TabKey);
+    private const string MonthlyPath = "/memories/timeline";
+    public string ViewPath => ByMonth ? MonthlyPath : ActiveTab.Url;
+    public string AlbumUrl(bool byMonth) => (byMonth ? MonthlyPath : "/memories")
+        + (Year.HasValue ? "?year=" + Year : "");
     public DateOnly Today { get; private set; }
-    public DateOnly MonthStart { get; private set; }
     public int? Year { get; private set; }
+    public DateOnly? PhotoDate { get; private set; }
     public IReadOnlyList<int> Years { get; private set; } = [];
     public int PageNumber { get; private set; }
     public int PageCount => (PhotoCount + PageSize - 1) / PageSize;
@@ -44,49 +47,38 @@ public sealed class IndexModel(MemoryBook book, MemoryLocations locations, SiteC
     public IReadOnlyList<MemoryPhoto> Photos { get; private set; } = [];
     public IReadOnlyList<MemoryPlace> Places { get; private set; } = [];
     public IReadOnlyList<MemoryAnniversary> Anniversaries { get; private set; } = [];
-    public IReadOnlyList<CoupleEvent> Events { get; private set; } = [];
 
-    public string PageUrl(int page) => PathFor(Section) + "?p=" + page + (Year.HasValue ? "&year=" + Year : "");
-    public static string CalendarUrl(DateOnly month) => $"/memories/calendar?year={month.Year}&month={month.Month}";
+    public string PageUrl(int page) => ViewPath + "?p=" + page +
+        (PhotoDate is { } d ? $"&date={d:yyyy-MM-dd}" : Year.HasValue ? "&year=" + Year : "");
 
-    public async Task<IActionResult> OnGetAsync([FromRoute] string? view, [FromQuery] int? year, [FromQuery] int? month,
-        CancellationToken ct) {
+    public async Task<IActionResult> OnGetAsync([FromRoute] string? view, [FromQuery] int? year,
+        CancellationToken ct, [FromQuery] DateOnly? date = null) {
         if (!User.IsOwner() || User.UserId() is not { } me) return NotFound();
         Response.Headers.CacheControl = "private, no-store";
         Section = view?.ToLowerInvariant() ?? "album";
-        if (!Tabs.Any(t => t.Key == Section)) return NotFound();
-        if (!ModelState.IsValid || year is < 2 or > 9998 || month is < 1 or > 12) return BadRequest();
-        if (Section == "calendar" && Request.Query.TryGetValue("period", out var monthText)) {
-            if (!DateOnly.TryParseExact(monthText + "-01", "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture,
-                System.Globalization.DateTimeStyles.None, out var picked) || picked.Year is < 2 or > 9998) return BadRequest();
-            year = picked.Year;
-            month = picked.Month;
-        }
+        if (!Tabs.Any(t => t.Key == TabKey)) return NotFound();
+        if (!ModelState.IsValid || year is < 2 or > 9998) return BadRequest();
         Today = clock.Today;
-        Year = year ?? (Section is "calendar" or "year" ? Today.Year : null);
+        if (date.HasValue && (Section != "album" || date.Value.Year is < 2 or > 9998)) return BadRequest();
+        PhotoDate = date;
+        Year = date?.Year ?? year ?? (Section == "year" ? Today.Year : null);
         Site = await settings.GetAsync(ct);
         if (Section == "today") {
             Entries = await book.OnThisDayAsync(me, Today, ct);
             return Page();
         }
-        if (Section == "calendar") {
-            MonthStart = new DateOnly(Year!.Value, month ?? Today.Month, 1);
-            Entries = await book.EntriesAsync(me, Year, MonthStart.Month, ct, groupPhotos: false);
-            Events = await new CoupleDays(db, clock, book).CalendarAsync(me, MonthStart, ct);
-            return Page();
-        }
 
-        Years = (await book.YearsAsync(me, ct)).Append(Year ?? Today.Year)
+        if (PhotoDate == null) Years = (await book.YearsAsync(me, ct)).Append(Year ?? Today.Year)
             .Where(y => y is >= 2 and <= 9998).Distinct().OrderDescending().ToArray();
         if (Section == "map") {
             Places = await locations.PlacesAsync(me, Year, ct);
             return Page();
         }
 
-        Entries = await book.EntriesAsync(me, Year, null, ct);
+        Entries = await book.EntriesAsync(me, Year, null, ct, date: PhotoDate);
 
         // 相册按同一来源合并。时间轴按月合并，跨月使用的照片在对应月份各保留一次。
-        var photos = Section == "timeline"
+        var photos = ByMonth
             ? Entries.GroupBy(e => (e.Date.Year, e.Date.Month)).SelectMany(g => MemoryBook.Album(g)).ToArray()
             : MemoryBook.Album(Entries);
         PhotoCount = photos.Count;
@@ -106,13 +98,15 @@ public sealed class IndexModel(MemoryBook book, MemoryLocations locations, SiteC
     }
 
     public async Task<IActionResult> OnPostCaptionAsync([FromRoute] string? view, [FromForm] int? year, [FromForm] int p,
-        [FromForm] int card, [FromForm] string photo, [FromForm] string? caption, CancellationToken ct) {
+        [FromForm] int card, [FromForm] string photo, [FromForm] string? caption, CancellationToken ct, [FromForm] DateOnly? date = null) {
         if (!User.IsOwner() || User.UserId() is not { } me) return NotFound();
         Section = view ?? "album";
         if (!ModelState.IsValid || Section is not ("album" or "timeline") || year is < 2 or > 9998 ||
             p < 1 || card is < 1 or > PageSize || caption?.Length > 180) return BadRequest();
+        if (date.HasValue && (Section != "album" || year != date.Value.Year)) return BadRequest();
         Year = year;
-        var saved = await _keepsakes.CaptionAsync(me, year, photo, caption, ct);
+        PhotoDate = date;
+        var saved = await _keepsakes.CaptionAsync(me, year, photo, caption, ct, date);
         TempData["MemoryMessage"] = saved
             ? (string.IsNullOrWhiteSpace(caption) ? "已移除我的照片注解。" : "已保存我的照片注解。")
             : "这张照片已不在可见的日记里，未保存注解。";

@@ -85,6 +85,8 @@
 .plan-book .nest-date { gap:5px; padding-block:16px }
 .plan-book .plan-edit[open] { padding:16px; border:1px solid var(--line); border-radius:16px; background:var(--surface) }
 .plan-book .plan-edit:not([open]) { margin-block:-6px; padding-inline:4px }
+.plan-book [data-plan-return][hidden],
+.plan-book form:has(select[name=kind] option:checked:not([value=travel])) [data-plan-return] { display:none }
 .plan-edit summary { font-size:15px }
 .plan-ideas:not([hidden]) { display:flex; gap:0 12px; flex-wrap:wrap }
 .plan-ideas button { padding:6px 0; background:none; color:var(--pink-dark); font-size:14px; text-align:left }

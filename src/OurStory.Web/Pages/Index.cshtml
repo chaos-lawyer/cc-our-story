@@ -7,6 +7,14 @@
     ViewData["Bundle"] = "home";
 
     var site = Model.Site;
+    var heading = site.SiteDescription;
+    var headingSize = new System.Globalization.StringInfo(heading).LengthInTextElements switch {
+        > 40 => "home-title-long",
+        > 12 => "home-title-medium",
+        _ => null
+    };
+    // 只在短标题中强调「的」后面的短语，保留默认标题的两种字色。
+    var accentStart = heading.LastIndexOf('的') + 1;
     var heart = Model.Heartbeat;
     var isGuest = Model.IsGuest;
     var heartHint = isGuest ? "送上一句祝福" : "点按想你，长按连续发送";
@@ -39,7 +47,12 @@
         <div class="hero-content">
             <partial name="_PhotoStatus" />
             <p class="kicker"><i></i> WELCOME TO OUR LITTLE WORLD <i></i></p>
-            <h1><span class="home-title-lead">两个人的</span><span>小宇宙</span></h1>
+            @if (headingSize == null && accentStart > 1 && heading.Length - accentStart is >= 1 and <= 5
+                && heading[accentStart..].All(char.IsLetter)) {
+                <h1>@heading[..accentStart]<span>@heading[accentStart..]</span></h1>
+            } else {
+                <h1 class="@headingSize">@heading</h1>
+            }
             <p class="subtitle">
                 @if (Model.HomeLineUrl is {} url) {
                     <a href="@url">@Model.HomeLine</a>

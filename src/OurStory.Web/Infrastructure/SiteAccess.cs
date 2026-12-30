@@ -114,13 +114,18 @@ public static class SiteAccess {
                 && n >= min && n <= max) safe = safe.Add(key, n.ToString(CultureInfo.InvariantCulture));
         }
 
-        if (path is "/memories" or "/memories/timeline" or "/memories/map" or "/memories/calendar" or "/memories/year") {
+        if (path is "/calendar" or "/memories" or "/memories/timeline" or "/memories/map" or "/memories/calendar" or "/memories/year") {
             Keep("year", 2, 9998);
-            if (path == "/memories/calendar") {
+            if (path is "/calendar" or "/memories/calendar") {
                 Keep("month", 1, 12);
                 if (DateOnly.TryParseExact(request.Query["period"] + "-01", "yyyy-MM-dd",
                     CultureInfo.InvariantCulture, DateTimeStyles.None, out var period) && period.Year is >= 2 and <= 9998) {
                     safe = QueryString.Create("period", period.ToString("yyyy-MM", CultureInfo.InvariantCulture));
+                }
+                Keep("day", 1, 31);
+                if (request.Query["view"] == "next") {
+                    safe = safe.Add("view", "next");
+                    Keep("offset", 0, 1200);
                 }
             }
             if (path is "/memories" or "/memories/timeline") Keep("p", 1, 1000000);
