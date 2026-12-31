@@ -52,6 +52,9 @@ builder.Services.AddSingleton(_ => new PrivatePhotoCache(PrivatePhotoCache.Capac
 builder.Services.AddSiteAccess(builder.Configuration);
 builder.Services.AddScoped<EditorDrafts>();
 builder.Services.AddScoped<NavigationPreferences>();
+builder.Services.AddScoped<SkinLibrary>();
+builder.Services.AddScoped<StickerLibrary>();
+builder.Services.AddStoryWeather(builder.Configuration);
 builder.Services.AddScoped<Mailbox>();
 builder.Services.AddScoped<TogetherService>();
 builder.Services.AddScoped<GamePhotos>();
@@ -93,7 +96,8 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
         options.ExpireTimeSpan = TimeSpan.FromDays(30);
         options.SlidingExpiration = true;
         options.Events.OnCheckSlidingExpiration = context => {
-            if (NavigationEndpoints.IsRefresh(context.Request) || GameRoom.IsRefresh(context.Request)) context.ShouldRenew = false;
+            if (NavigationEndpoints.IsRefresh(context.Request) || GameRoom.IsRefresh(context.Request) ||
+                context.Request.Path == "/api/appearance" || context.Request.Path == "/api/weather") context.ShouldRenew = false;
             return Task.CompletedTask;
         };
         options.Events.OnValidatePrincipal = SiteAccess.ValidateAsync;
@@ -189,6 +193,9 @@ app.MapRazorPages();
 app.MapFamilyLinks();
 app.MapHeartbeatEndpoints();
 app.MapNavigationEndpoints();
+SkinState.Map(app);
+app.MapStickerEndpoints();
+app.MapStoryWeather();
 app.MapMediaEndpoints();
 // 字体只用于两人的页面，即使开放访客浏览也不公开提供字库。
 app.MapGet("/private/fonts/{name}.woff2", (string name, HttpContext context, PrivateFonts fonts) => {

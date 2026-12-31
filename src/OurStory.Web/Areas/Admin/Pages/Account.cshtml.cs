@@ -29,6 +29,32 @@ public class AccountModel(IUserService users, ISettingsService settings) : PageM
     public async Task<IActionResult> OnGetAsync(CancellationToken cancellationToken) =>
         await LoadAsync(cancellationToken) is null ? NotFound() : Page();
 
+    public async Task<IActionResult> OnPostWeatherAsync([FromServices] WeatherPreferences weather,
+        [FromForm] int? weatherVersion, [FromForm] string? city, [FromForm] bool suggest,
+        [FromForm] bool effects, [FromForm] bool reduceMotion, [FromForm] string? customName,
+        [FromForm] string? system, [FromForm] decimal? longitude, [FromForm] decimal? latitude, CancellationToken ct) {
+        if (User.UserId() is not int user || User.Role() is not (UserRole.Boy or UserRole.Girl)) return Unauthorized();
+        if (weatherVersion == null) return BadRequest();
+        var custom = city == "custom";
+        var point = custom ? WeatherPoint.From(longitude, latitude, system) : null;
+        var selected = custom ? customName?.Trim() : city;
+        if (custom && (point == null || string.IsNullOrWhiteSpace(selected) || system is not ("gcj02" or "world"))) {
+            TempData["Flash"] = "请补全自定义城市名、坐标系和中心点。";
+        } else if (effects && selected == null) {
+            TempData["Flash"] = "首页雨雪需要常用城市。请选择城市，或取消勾选首页雨雪。";
+        } else {
+            try {
+                var choices = new WeatherChoices(selected, suggest, effects, reduceMotion, weatherVersion.Value,
+                    point, custom ? system : null);
+                TempData["Flash"] = await weather.SaveAsync(user, choices, ct)
+                    ? "天气与动效已保存。" : "另一台设备已经更新了偏好，请核对后再保存。";
+            } catch (ArgumentException) {
+                TempData["Flash"] = "请检查城市名和坐标。自定义名称不能与列表里的城市重名。";
+            }
+        }
+        return Redirect("/admin/account#weather");
+    }
+
     public async Task<IActionResult> OnPostNicknameAsync([FromForm] string? nickname, CancellationToken ct) {
         var me = await LoadAsync(ct);
         if (me is null) {

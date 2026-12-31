@@ -1,0 +1,7 @@
+@model LoveNote
+@if (Model.StickerAssetId.HasValue) {
+    <img class="letter-sticker" src="/private/stickers/note/@Model.Id/poster" alt="@Model.StickerAlt"
+         loading="lazy" data-sticker-motion="/private/stickers/note/@Model.Id/motion" />
+} else if (!string.IsNullOrEmpty(Model.StickerAlt)) {
+    <small>表情已撤下</small>
+}

@@ -1,0 +1,72 @@
+@page "/appearance"
+@model AppearanceModel
+@using OurStory.Core.Time
+@{
+    ViewData["Title"] = "节日装扮";
+    ViewData["Bundle"] = "nest";
+    var prefs = Model.Prefs;
+    var pinned = Model.Choices.Any(c => c.Id == prefs.Fixed) ? prefs.Fixed : "pumpkin";
+}
+<main class="nest wardrobe" id="main">
+    <header>
+        <div class="nest-row"><a href="/">← 回家</a><a href="/admin/skins">@Icon("sparkles") 管理和导入</a></div>
+        <h1>节日装扮</h1>
+        <p>今天穿的是「@Model.Today」。你的选择会跟随账号，不影响对方。</p>
+    </header>
+    @if (Model.Notice != null) { <p role="status">@Model.Notice</p> }
+    @if (Model.Unavailable) { <p role="status">有皮肤已停用或不再共享。已恢复默认外观，保存前请重新选择。</p> }
+    <form method="post" class="outfits">
+        <input type="hidden" name="version" value="@prefs.Version">
+        <fieldset class="outfit-modes">
+            <legend>什么时候换装</legend>
+            @foreach (var (value,text) in new[] { ("auto","跟随节日"), ("fixed","固定一款"), ("off","关闭") }) {
+                <label><input type="radio" name="mode" value="@value" checked="@(prefs.Mode == value)"> @text</label>
+            }
+        </fieldset>
+        <fieldset class="outfit-modes">
+            <legend>装扮到什么程度</legend>
+            @foreach (var (value,text) in new[] { ("color","仅配色"), ("pins","加挂件"), ("full","完整装扮") }) {
+                <label><input type="radio" name="level" value="@value" checked="@(prefs.Level == value)"> @text</label>
+            }
+        </fieldset>
+        <p class="outfit-caption">选中一款即可固定。试穿只在首页临时显示，点右上角的外观按钮可看夜间效果。</p>
+        <div class="outfit-grid">
+            @foreach (var item in Model.Choices) {
+                var m = item.Design;
+                var titles = (m.SuggestedFestivals ?? []).Select(id => ChineseAlmanac.FestivalNames[id]).ToList();
+                if (item.Edition != null) titles.Insert(0, item.Edition.OwnerId == User.UserId() ? "我的导入" : "对方分享");
+                var subtitle = string.Join(" · ", titles);
+                <article class="outfit" style="--tile:@m.Light["wash"];--tile-dark:@m.Dark["wash"];--tile-ink:@m.Light["accent"];--tile-night:@m.Dark["accent"]">
+                    <label>
+                        <input type="radio" name="fixedSkin" value="@item.Id" checked="@(pinned == item.Id)">
+                        <img src="@item.Url("hero")" alt="" loading="lazy">
+                        <b>@item.Label</b>
+                    </label>
+                    <div><span>@subtitle</span><a href="/?trySkin=@item.Id&level=@prefs.Level" data-outfit="@item.Id" aria-label="试穿@item.Label">试穿</a></div>
+                </article>
+            }
+        </div>
+        <details class="nest-card">
+            <summary>给每个节日单独指定皮肤</summary>
+            <small>在「跟随节日」时生效。节日重叠时优先手动指定，再按顺序从小到大选择。关闭当天装扮优先。</small>
+            <label class="nest-check"><input type="checkbox" name="extendSpring" value="true" checked="@prefs.ExtendSpring"> 春节延续到正月初三</label>
+            @foreach (var (id,title) in ChineseAlmanac.FestivalNames) {
+                var selected = prefs.Rules.GetValueOrDefault(id);
+                var fallback = SkinLibrary.BuiltIns.FirstOrDefault(c => c.Id == SkinLibrary.DefaultFor(id))?.Label ?? "小窝原色";
+                <div class="outfit-rule">
+                    <label>@title
+                        <select name="rule-@id">
+                            <option value="">默认 · @fallback</option>
+                            <option value="off" selected="@(selected == "off")">这天不装扮</option>
+                            @foreach (var choice in Model.Choices) {
+                                <option value="@choice.Id" selected="@(selected == choice.Id)">@choice.Label@(choice.Edition == null ? "" : choice.Edition.OwnerId == User.UserId() ? " · 我的" : " · 分享")</option>
+                            }
+                        </select>
+                    </label>
+                    <label>顺序<input name="order-@id" aria-label="@(title)顺序" type="number" value="@prefs.Priorities.GetValueOrDefault(id,50)" min="1" max="99" required></label>
+                </div>
+            }
+        </details>
+        <div class="outfit-save"><button class="primary" type="submit">保存装扮</button><a href="/admin/account#weather">天气与动效</a></div>
+    </form>
+</main>

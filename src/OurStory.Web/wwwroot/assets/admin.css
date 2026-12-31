@@ -1931,3 +1931,19 @@ body.auth-page {
 .site-privacy p { margin: 0 0 14px; font-size: 14px }
 [data-check-result] { margin: 12px 0 0 }
 [data-check-links]:empty { display: none }
+
+/* 站点设置中的天气凭证独立提交。 */
+.weather-admin { scroll-margin-top:90px; overflow-wrap:anywhere }
+.weather-admin p:not(.admin-panel-hint) { font-size:14px; line-height:1.75; margin:10px 0; color:var(--muted) }
+.weather-admin p.weather-source { color:var(--ink); font-weight:600 }
+.weather-admin p.weather-feedback { color:var(--ink); background:var(--pink-softer); padding:10px 14px; border-radius:12px }
+.weather-admin a, .weather-admin summary { color:var(--pink-dark); font-weight:600 }
+.weather-admin details { border:1px solid var(--line); border-radius:14px; background:var(--surface-soft) }
+.weather-admin summary { padding:13px 16px; cursor:pointer; font-size:14px }
+.weather-admin details form { padding:0 16px 16px }
+.weather-admin .field-grid { grid-template-columns:repeat(auto-fit,minmax(min(100%,225px),1fr)); margin-block:14px }
+.weather-admin .field { margin:0 }
+.weather-admin .weather-buttons,.weather-admin .weather-clear { display:flex; align-items:center; flex-wrap:wrap; gap:10px; margin-top:16px }
+.weather-admin .weather-clear { border-top:1px solid var(--line); padding-top:14px; justify-content:space-between }
+.weather-admin .weather-clear .field-check { margin:0 }
+.weather-admin .btn { min-height:44px; padding-inline:14px }

@@ -1,0 +1,93 @@
+@page "/admin/skins"
+@model SkinsModel
+@using OurStory.Core.Time
+@inject AssetVersionProvider Assets
+@{
+    ViewData["Title"] = "皮肤管理";
+    ViewData["ActiveMenu"] = "skins";
+    ViewData["Eyebrow"] = "APPEARANCE";
+    var used = Model.Items.Sum(e => e.Size) / 1048576.0;
+}
+<link rel="stylesheet" href="@Assets.Url("assets/skin-import.css")">
+@if (Model.ErrorText != null) { <p class="admin-error" role="alert">@Model.ErrorText</p> }
+<section class="admin-panel skin-library">
+    <h2>@Icon("sparkles")我的装扮</h2>
+    <p class="admin-panel-hint">内置 @SkinLibrary.BuiltIns.Count 款节日装扮。导入的皮肤默认仅自己可用，共享后对方可以自行选择。</p>
+    <div class="skin-samples" aria-hidden="true">
+        @foreach (var item in SkinLibrary.BuiltIns) {
+            <img src="@item.Url("hero")" alt="" title="@item.Label" style="background-color:@item.Design.Light["wash"]">
+        }
+    </div>
+    <a class="btn btn-ghost" href="/appearance">试穿与设置节日 @Icon("arrow-right")</a>
+</section>
+<section class="admin-panel skin-library">
+    <h2>@Icon("upload")导入皮肤</h2>
+    <p class="admin-panel-hint">选择一款 .ccskin.zip（最多 12 MiB），或一张静态 PNG、WebP、JPG（最多 4 MiB）。先在本机预览，确认安装后才上传到小窝。请使用有权使用的图片。</p>
+    <form asp-page-handler="Import" method="post" enctype="multipart/form-data" id="skin-upload">
+        <label class="field">皮肤包或插画
+            <input type="file" name="package" accept=".zip,.webp,.png,.jpg,.jpeg" required>
+        </label>
+        <details id="skin-settings">
+            <summary>单张图片的设置</summary>
+            <div class="skin-fields">
+                <label class="field">名称<input name="title" maxlength="24" placeholder="例：小熊来信"></label>
+                <label class="field">额外装饰
+                    <select name="position">
+                        <option value="hero">只作首页和日历插画</option>
+                        <option value="corner">也用作卡片角饰</option>
+                        <option value="both">也挂在两人头像上</option>
+                        <option value="avatarBoy">也挂在男生头像上</option>
+                        <option value="avatarGirl">也挂在女生头像上</option>
+                    </select>
+                </label>
+                <label class="field">建议节日
+                    <select name="festival"><option value="">不限节日</option>
+                        @foreach (var (key, title) in ChineseAlmanac.FestivalNames) { <option value="@key">@title</option> }
+                    </select>
+                </label>
+                <div class="skin-swatches">
+                    <label>日间强调色<input type="color" name="light" value="#803549"></label>
+                    <label>夜间强调色<input type="color" name="dark" value="#FFDEBC"></label>
+                </div>
+            </div>
+        </details>
+        <div data-import-preview aria-live="polite"></div>
+        <label><input type="checkbox" name="share" value="true"> 新安装后也允许对方选择</label>
+        <p class="admin-panel-hint">同款更新保留原来的共享和启用状态，以及上一版文件。站点备份会包含这些图片。</p>
+        <div><button class="btn" type="submit">确认安装</button></div>
+    </form>
+</section>
+<section class="admin-panel skin-library">
+    <h2>@Icon("image")我的导入</h2>
+    <p class="admin-panel-hint">含历史版本，已用 @used.ToString("0.00") / 128 MiB。停用、撤销共享或卸载后，相关设置会回退。</p>
+    @if (Model.Items.Count == 0) { <p class="admin-empty">还没有导入私人皮肤。</p> }
+    @foreach (var item in Model.Items.Where(s => s.Current)) {
+        var other = Model.Items.FirstOrDefault(s => s.Key == item.Key && !s.Current);
+        var id = $"p-{item.OwnerId}-{item.Key}";
+        <form method="post" asp-page-handler="Change" data-edition="@item.Id">
+            <input type="hidden" name="id" value="@item.Id">
+            <input type="hidden" name="revision" value="@item.Revision">
+            <h3>@(item.Alias ?? SkinsModel.Title(item)) · v@(item.Version)</h3>
+            <p class="admin-panel-hint">@((item.Size / 1024.0).ToString("0.#")) KiB · @(item.Shared ? "两人可选" : "仅自己") · 我的设置为「@Model.Uses(id)」</p>
+            <label class="field">显示名称<input name="alias" value="@item.Alias" placeholder="@SkinsModel.Title(item)" maxlength="24"></label>
+            <div class="skin-ops">
+                <label><input type="checkbox" checked="@item.Enabled" name="enabled" value="true"> 启用</label>
+                <label><input type="checkbox" checked="@item.Shared" name="shared" value="true"> 允许对方选择</label>
+            </div>
+            <div class="skin-ops">
+                <button class="btn" name="operation" value="update">保存</button>
+                @if (item.Enabled) { <a class="btn btn-ghost" href="/?trySkin=@id">试穿</a> }
+                @if (other != null) {
+                    <button class="btn btn-ghost" name="operation" value="rollback">切换至 v@(other.Version)</button>
+                }
+            </div>
+            <details><summary>卸载这款皮肤</summary>
+                <div class="skin-ops">
+                    <label><input type="checkbox" name="confirm" value="true"> 确认删除所有版本，双方都将无法使用</label>
+                    <button class="btn btn-danger" name="operation" value="remove">卸载</button>
+                </div>
+            </details>
+        </form>
+    }
+</section>
+@section Scripts { <script defer src="@Assets.Url("assets/skin-import.js")"></script> }

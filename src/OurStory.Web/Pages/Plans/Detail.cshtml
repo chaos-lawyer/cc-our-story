@@ -1,6 +1,7 @@
 @page "/plans/detail"
 @model OurStory.Web.Pages.Plans.DetailModel
 @inject ISettingsService Settings
+@inject AssetVersionProvider StickerAssets
 @{
     var project = Model.Project;
     var kind = project != null ? PlanBook.KindOf(project) : null;
@@ -13,6 +14,7 @@
     var today = (Model.CalendarDate ?? Model.Today).ToString("yyyy-MM-dd");
     var done = Model.Plans.Count(p => p.Done);
 }
+<link rel="stylesheet" href="@StickerAssets.Url("assets/stickers.css")" />
 <main id="main" class="nest plan-book">
     <header>
         @if (Model.CalendarDate is { } selected) {
@@ -70,7 +72,7 @@
                 @if (note.RecipientId == Model.Me && !note.Seen) {
                     <a href="/letters?focus=@note.Id#note-@note.Id">有一封写给我的信，去拆信</a>
                 } else {
-                    <details><summary>@(note.SenderId == Model.Me ? "我写的信" : "写给我的信")</summary><p class="nest-words">@note.Body</p></details>
+                    <details><summary>@(note.SenderId == Model.Me ? "我写的信" : "写给我的信")</summary><p class="nest-words">@note.Body</p><partial name="_LetterSticker" model="note" /></details>
                 }
             }
         </section>
@@ -242,3 +244,5 @@
         </article>
     }
 </main>
+
+@section Scripts { <script src="@StickerAssets.Url("assets/stickers.js")" defer></script> }

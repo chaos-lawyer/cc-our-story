@@ -1,0 +1,105 @@
+// Licensed under the MIT License.
+using System.IO.Compression;
+using System.Text;
+using System.Text.Json;
+using OurStory.Web.Infrastructure;
+using SkiaSharp;
+using Xunit;
+
+namespace OurStory.Tests;
+
+public sealed class SkinTests {
+    private static readonly string[] Catalog = SkinLibrary.BuiltIns.Select(m => m.Id).ToArray();
+    private static readonly SkinManifest Pumpkin = SkinLibrary.BuiltIns.Single(m => m.Id == "pumpkin").Design;
+
+    [Theory]
+    [InlineData(1,1,"sparks")]
+    [InlineData(2,5,"lanterns")]
+    [InlineData(2,6,"lanterns")]
+    [InlineData(2,14,"roses")]
+    [InlineData(2,20,"tangyuan")]
+    [InlineData(6,9,"bamboo")]
+    [InlineData(8,8,"magpies")]
+    [InlineData(9,15,"moon")]
+    [InlineData(10,31,"pumpkin")]
+    [InlineData(12,25,"winter")]
+    [InlineData(12,26,null)]
+    public void AutomaticThemesMatchFestivalsNotDaysOff(int month,int day,string? key) {
+        Assert.Equal(9, Catalog.Length);
+        Assert.Equal(key,new SkinPreferences().Resolve(new(2027,month,day),Catalog));
+        foreach (var c in SkinLibrary.BuiltIns) {
+            Assert.NotEmpty(c.Url("avatarBoy"));
+            Assert.NotEmpty(c.Url("avatarGirl"));
+            Assert.Equal(11,c.Design.Dark.Count);
+            Assert.Equal(11,c.Design.Light.Count);
+        }
+    }
+
+    [Fact]
+    public void OverridesArePerAccountAndFallBackWhenAccessIsLost() {
+        var one = new SkinPreferences { Rules = { ["spring-festival"] = "custom" }, ExtendSpring = true };
+        var two = new SkinPreferences();
+        var third = new DateOnly(2027,2,8);
+        Assert.Equal("custom",one.Resolve(third,[..Catalog,"custom"]));
+        Assert.Equal("lanterns",one.Resolve(third,Catalog));
+        Assert.Null(two.Resolve(third,Catalog));
+        Assert.Null(one.Resolve(third.AddDays(1),Catalog));
+        var overlap = new DateOnly(2010,2,14);
+        Assert.Equal("roses", two.Resolve(overlap,Catalog));
+        two.Priorities["spring-festival"] = 1;
+        Assert.Equal("lanterns",two.Resolve(overlap,Catalog));
+        two.Rules["valentine"] = "winter";
+        Assert.Equal("winter",two.Resolve(overlap,Catalog));
+        two.Rules["spring-festival"] = "off";
+        Assert.Null(two.Resolve(overlap,Catalog));
+        Assert.Equal("moon",(two with { Mode = "fixed", Fixed = "moon" }).Resolve(overlap,Catalog));
+        Assert.Null((two with { Mode = "off" }).Resolve(overlap,Catalog));
+    }
+
+    private static byte[] Pack(string manifest, string filename = "hero.png", bool duplicate = false, bool symlink = false) {
+        using var file = new MemoryStream();
+        using (var zip = new ZipArchive(file,ZipArchiveMode.Create,true)) {
+            using var image = new SKBitmap(14,14);
+            image.Erase(SKColors.Transparent);
+            image.SetPixel(3,3,SKColors.Red);
+            using var data = image.Encode(SKEncodedImageFormat.Png,90);
+            using (var output = zip.CreateEntry("manifest.json", CompressionLevel.NoCompression).Open()) {
+                output.Write(Encoding.UTF8.GetBytes(manifest));
+            }
+            var entry = zip.CreateEntry(filename, CompressionLevel.NoCompression);
+            if (symlink) entry.ExternalAttributes = unchecked((int)0xa1ff0000);
+            using (var output = entry.Open()) output.Write(data.ToArray());
+            if (duplicate) {
+                using var output = zip.CreateEntry(filename, CompressionLevel.NoCompression).Open();
+                output.Write(data.ToArray());
+            }
+        }
+        return file.ToArray();
+    }
+
+    [Fact]
+    public void PrivateArchiveRejectsMismatchesAndReencodesImages() {
+        var design = Pumpkin with { Art = new() { ["hero"]="hero.png", ["avatarBoy"]="hero.png" } };
+        var manifest = JsonSerializer.Serialize(design,SkinManifest.Json);
+        var good = Pack(manifest);
+        var pack = SkinPackage.Parse(good,"test.ccskin.zip");
+        Assert.Equal("pumpkin",pack.Design.Key);
+        using var result = SKCodec.Create(new MemoryStream(pack.Images["hero.png"]));
+        Assert.Equal(SKEncodedImageFormat.Webp,result.EncodedFormat);
+        var old = design with { Schema = 1, Pattern="none", Reaction="none", Art = new() { ["hero"]="hero.png" },
+            Light = new() { ["accent"]="#945522", ["wash"]="#FAEBCD" },
+            Dark = new() { ["accent"]="#F4C57F", ["wash"]="#3D302D" } };
+        Assert.Equal(1,SkinPackage.Parse(Pack(JsonSerializer.Serialize(old,SkinManifest.Json)),"old.zip").Design.Schema);
+        good[30] ^= 1;
+        var crc = Pack(manifest);
+        crc[55] ^= 1;
+        foreach (var bytes in new[] { good, crc, Pack(manifest,duplicate:true), Pack(manifest,symlink:true),
+            Pack(manifest,"../hero.png"),Pack(manifest,"secret.png"),Pack(manifest,"hero.css"),Pack(manifest,".png"),
+            Pack(manifest.Replace("hero.png","hero.webp",StringComparison.Ordinal),"hero.webp"),
+            Pack("{\"key\":\"duplicate\"," + manifest[1..]), Pack("{\"customCSS\":true,"+manifest[1..]),
+            Pack(manifest.Replace("hero.png","https://example.invalid/image",StringComparison.Ordinal)),
+            Pack(manifest.Replace("#392442","#FBF2E9",StringComparison.Ordinal)), Pack(manifest,"x.zip"), good[..40] }) {
+            Assert.Throws<InvalidDataException>(() => SkinPackage.Parse(bytes,"invalid.ccskin.zip"));
+        }
+    }
+}

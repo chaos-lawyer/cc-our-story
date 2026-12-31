@@ -137,3 +137,19 @@ i.mark-cycle { background: var(--pink); border-radius: 65% 10% }
 /* 键盘定位只强调日期，避免焦点轮廓盖住整列卡片。 */
 .day-detail .mem-day-list:focus { outline: none }
 .mem-day-list:focus-visible h2 { text-decoration: underline var(--pink); text-underline-offset: 6px; text-decoration-thickness: 2px }
+.day-display { font-size: 14px; border-top: 1px solid var(--line); margin-top: 12px; padding-top: 4px }
+.day-display summary, .day-display label, .day-display form {
+    display: flex; align-items: center; gap: 7px; min-height: 42px;
+}
+.day-display summary { justify-content: space-between; color: var(--muted); list-style: none }
+.day-display summary::-webkit-details-marker { display: none }
+.day-display[open] summary .icon { transform: rotate(180deg) }
+.day-display form { flex-wrap: wrap; gap: 4px 16px }
+.day-display label, .day-display input { cursor: pointer }
+.day-display input { accent-color: var(--ink); width: 17px; height: 17px; margin: 0 }
+.day-display form button {
+    margin-left: auto; border-radius: 14px; padding: 0 16px; min-height: 42px;
+    background: var(--ink); color: var(--surface);
+}
+.day-display form button:hover { color: var(--surface); text-decoration: underline }
+.day-display small { color: var(--muted); flex-basis: 100%; font-size: 13px }

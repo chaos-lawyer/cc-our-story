@@ -1,0 +1,38 @@
+@model LettersModel
+@{
+    var items = Model.Shelf.Entries;
+    var recent = Model.Shelf.Recent.ToArray();
+    var current = items.FirstOrDefault(e => e.AssetId == Model.Kept?.StickerAssetId);
+}
+<div class="sticker-picker" data-sticker-picker>
+    <button type="button" aria-expanded="false" aria-controls="sticker-options" hidden data-sticker-toggle>
+        @Icon("heart") 表情
+        <img alt="" hidden data-sticker-selection />
+    </button>
+    <fieldset id="sticker-options">
+        <legend>选一张表情，可单独寄出</legend>
+        <div class="sticker-filters" hidden>
+            @if (recent.Length > 0) { <button type="button" data-filter="recent">最近</button> }
+            @if (items.Any(e => e.Variant != "couple")) { <button type="button" data-filter="mine">我的</button> }
+            @if (items.Any(e => e.Variant == "couple")) { <button type="button" data-filter="couple">双人</button> }
+        </div>
+        <div class="sticker-grid">
+            @if (current == null && Model.Kept is {} kept) {
+                <label class="sticker-choice">
+                    <input type="radio" name="Sticker" value="keep" checked="@(Model.Sticker == "keep")" />
+                    <partial name="_LetterSticker" model="kept" />
+                </label>
+            }
+            @foreach (var item in items) {
+                var token = item == current ? "keep" : item.Token;
+                <label class="sticker-choice" data-group="@(item.Variant == "couple" ? "couple" : "mine")"
+                       data-recent="@Array.IndexOf(recent, item.AssetId)">
+                    <input type="radio" name="Sticker" value="@token" checked="@(Model.Sticker == token)" />
+                    <img loading="lazy" src="/private/stickers/pick/@item.Id/poster" alt="@item.Alt"
+                         data-sticker-motion="@(item.Animated ? $"/private/stickers/pick/{item.Id}/motion" : null)" />
+                </label>
+            }
+        </div>
+        <label class="nest-check"><input type="radio" name="Sticker" value="" checked="@(string.IsNullOrEmpty(Model.Sticker))" />不带表情</label>
+    </fieldset>
+</div>

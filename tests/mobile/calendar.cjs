@@ -14,6 +14,70 @@ const address = iso => {
   return '/calendar?year=' + year + '&month=' + month + '#day-' + day;
 };
 const shown = '.mem-day-list:visible';
+async function almanac(a, b) {
+  const target = '/calendar?period=2027-02&day=14';
+  const cell = '.mem-day[data-date="2027-02-14"]';
+  const week = '.moment-day[data-date="2027-02-14"]';
+  await a.goto(target);
+  assert.match(await a.getAttribute(cell, 'aria-label'), /正月初九.*情人节.*春节调休补班/);
+  assert.equal(await a.innerText(cell + ' .date-badge'), '班');
+  assert.equal(await a.innerText('.mem-day[data-day="5"] .date-badge'), '休');
+  assert.match(await a.getAttribute('.mem-day[data-day="6"]', 'title'), /正月初一.*春节/);
+  assert.match(await a.innerText(shown), /正月初九.*情人节.*补班/);
+  assert.equal(await a.locator('.mem-day .day-marks i, .day-event').count(), 0);
+  await fit(a, 'calendar-festivals');
+  const checkBadges = async (page, grid) => {
+    for (const width of [320, 390, 905, 1200]) {
+      await page.setViewportSize({width, height: 844});
+      assert.ok(await page.locator(grid + ' .date-badge').evaluateAll(tags => tags.length > 0 && tags.every(tag => {
+        const cell = tag.parentElement;
+        const n = cell.querySelector('b,time').getBoundingClientRect();
+        const b = tag.getBoundingClientRect();
+        return (n.right <= b.left || n.top >= b.bottom) && cell.scrollWidth <= cell.clientWidth + 1;
+      })), '休班角标避开日期 ' + grid + ' ' + width);
+    }
+    await page.setViewportSize({width:390, height:844});
+  };
+  await checkBadges(a, '.days-grid');
+  await a.click('.mem-day[data-day="20"]');
+  await a.click('.day-display summary');
+  for (const name of ['lunar', 'festivals', 'schedule']) await a.uncheck('.day-display [name=' + name + ']');
+  await submit(a, '.day-display button');
+  assert.equal(await a.getAttribute('.mem-day.picked', 'data-day'), '20');
+  assert.equal(await a.locator('.date-caption, .date-badge, .date-details').count(), 0);
+  await a.goto('/moments?date=2027-02-14');
+  assert.equal(await a.locator(week + ' .date-caption,' + week + ' .date-badge').count(), 0);
+  await b.goto('/moments?date=2027-02-14&author=girl&tag=日常&q=晚餐');
+  assert.match(await b.getAttribute(week, 'aria-label'), /情人节.*补班.*0 篇日记/);
+  await checkBadges(b, '.moment-days');
+  await b.fill('.moment-filters [name=q]', '保留搜索内容');
+  await b.evaluate(() => {
+    document.querySelector('.moment-calendar').dataset.before = 'yes';
+    window.dispatchEvent(new Event('site-day-changed'));
+  });
+  await b.waitForSelector('.moment-calendar:not([data-before])');
+  assert.equal(await b.inputValue('.moment-filters [name=q]'), '保留搜索内容');
+  await b.click('.calendar-toggle');
+  assert.equal(await b.innerText(cell + ' .date-badge'), '班');
+  await b.click('.day-display summary');
+  await b.uncheck('.day-display [name=schedule]');
+  await submit(b, '.day-display button');
+  assert.equal(await b.locator('.date-badge').count(), 0);
+  assert.match(await b.getAttribute(cell, 'title'), /正月初九.*情人节/);
+  await b.click('.days-back');
+  const query = new URL(b.url()).searchParams;
+  for (const [key,value] of Object.entries({author:'girl', tag:'日常', q:'晚餐', date:'2027-02-14'}))
+    assert.equal(query.get(key), value);
+  await b.goto('/calendar?year=2020&month=10');
+  assert.match(await b.getAttribute('.mem-day[data-day="1"]', 'aria-label'), /中秋节.*国庆节/);
+  await b.click('.day-display summary');
+  await b.check('.day-display [name=schedule]');
+  await submit(b, '.day-display button');
+  assert.equal(await b.innerText('.date-unavailable'), '本年度调休安排暂未收录');
+  await b.goto('/calendar?year=9998&month=12');
+  assert.equal(await b.locator('.mem-day').count(), 31);
+  assert.equal(await b.locator('.date-caption, .date-badge').count(), 0);
+}
 async function run() {
   const browser = await engine.launch();
   try {
@@ -110,6 +174,7 @@ async function run() {
     await submit(b, '.month-picker button');
     assert.equal(await b.locator('.mem-day').count(), 28);
     assert.equal((await b.request.get('/calendar?year=9999&month=12')).status(), 400);
+    await almanac(a, b);
     assert.deepEqual(errors, []);
     console.log(engine.name(), '双人日历选日、确认改期、分工、纪念日、跨月、旧链接、补记以及周历筛选往返通过');
   } finally { await browser.close(); }

@@ -939,11 +939,20 @@ namespace OurStory.Data.Migrations
                     b.Property<long?>("SentAt")
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("StickerAlt")
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("StickerAssetId")
+                        .HasColumnType("TEXT");
+
                     b.Property<int>("Version")
                         .IsConcurrencyToken()
                         .HasColumnType("INTEGER");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("StickerAssetId");
 
                     b.HasIndex("RecipientId", "SentAt");
 
@@ -1648,6 +1657,153 @@ namespace OurStory.Data.Migrations
                     b.HasIndex("IsActive", "SortOrder");
 
                     b.ToTable("shop_presets", (string)null);
+                });
+
+            modelBuilder.Entity("OurStory.Core.Entities.SkinEdition", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Alias")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("Current")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Digest")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("Enabled")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Manifest")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("OwnerId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("RelationshipId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Revision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("Shared")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Size")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RelationshipId", "OwnerId", "Key", "Version")
+                        .IsUnique();
+
+                    b.ToTable("skin_editions", (string)null);
+                });
+
+            modelBuilder.Entity("OurStory.Core.Entities.SkinImage", b =>
+                {
+                    b.Property<Guid>("EditionId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Name")
+                        .HasColumnType("TEXT");
+
+                    b.Property<byte[]>("WebP")
+                        .IsRequired()
+                        .HasColumnType("BLOB");
+
+                    b.HasKey("EditionId", "Name");
+
+                    b.ToTable("skin_images", (string)null);
+                });
+
+            modelBuilder.Entity("OurStory.Core.Entities.StickerAsset", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<byte[]>("Animation")
+                        .HasColumnType("BLOB");
+
+                    b.Property<string>("Digest")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<byte[]>("Poster")
+                        .IsRequired()
+                        .HasColumnType("BLOB");
+
+                    b.Property<int>("RelationshipId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RelationshipId", "Digest")
+                        .IsUnique();
+
+                    b.ToTable("sticker_assets", (string)null);
+                });
+
+            modelBuilder.Entity("OurStory.Core.Entities.StickerEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Alt")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("AssetId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Label")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("Published")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("RelationshipId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Variant")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AssetId");
+
+                    b.HasIndex("RelationshipId", "Label", "Variant")
+                        .IsUnique();
+
+                    b.ToTable("sticker_entries", (string)null);
                 });
 
             modelBuilder.Entity("OurStory.Core.Entities.StoryCollection", b =>
@@ -2487,6 +2643,26 @@ namespace OurStory.Data.Migrations
                     b.Navigation("Seller");
                 });
 
+            modelBuilder.Entity("OurStory.Core.Entities.SkinImage", b =>
+                {
+                    b.HasOne("OurStory.Core.Entities.SkinEdition", null)
+                        .WithMany("Images")
+                        .HasForeignKey("EditionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("OurStory.Core.Entities.StickerEntry", b =>
+                {
+                    b.HasOne("OurStory.Core.Entities.StickerAsset", "Asset")
+                        .WithMany()
+                        .HasForeignKey("AssetId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Asset");
+                });
+
             modelBuilder.Entity("OurStory.Core.Entities.StoryCollection", b =>
                 {
                     b.HasOne("OurStory.Core.Entities.User", null)
@@ -2684,6 +2860,11 @@ namespace OurStory.Data.Migrations
             modelBuilder.Entity("OurStory.Core.Entities.PactRevision", b =>
                 {
                     b.Navigation("Comments");
+                });
+
+            modelBuilder.Entity("OurStory.Core.Entities.SkinEdition", b =>
+                {
+                    b.Navigation("Images");
                 });
 
             modelBuilder.Entity("OurStory.Core.Entities.User", b =>

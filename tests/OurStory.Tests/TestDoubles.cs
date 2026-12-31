@@ -31,7 +31,7 @@ internal static class TestDoubles {
             .UseInMemoryDatabase(name + "-" + Guid.NewGuid().ToString("n"))
             .Options);
 
-    /// <summary>提供未配置时区的 UTC 站点时钟，避免断言受宿主时区影响。</summary>
+    /// <summary>使用默认配置的站点时钟，避免断言受宿主时区影响。</summary>
     public static SiteClock Clock() =>
         new(new ActiveConfiguration(new ConfigurationStore("."), new OurStoryConfiguration()));
 

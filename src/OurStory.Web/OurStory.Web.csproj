@@ -9,6 +9,7 @@
 	<ItemGroup>
 		<Content Remove="appsettings*.json" />
 		<None Include="appsettings*.json" />
+		<EmbeddedResource Include="Infrastructure/Skins/Festivals.json" />
 		<EmbeddedResource Include="Fonts/*.woff2" />
 	</ItemGroup>
 

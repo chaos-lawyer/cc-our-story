@@ -9,6 +9,7 @@ using Microsoft.AspNetCore.WebUtilities;
 using OurStory.Core;
 using OurStory.Core.Models;
 using OurStory.Core.Time;
+using OurStory.Data;
 using OurStory.Services.Moments;
 using OurStory.Services.Settings;
 using OurStory.Web.Infrastructure;
@@ -22,7 +23,7 @@ public class IndexModel(
     ISettingsService settingsService,
     IMomentService moments,
     MomentUnlockStore unlockStore,
-    SiteClock clock) : PageModel {
+    SiteClock clock, OurStoryDbContext db) : PageModel {
     /// <summary>
     /// 获取或设置 PageNumber
     /// </summary>
@@ -41,6 +42,7 @@ public class IndexModel(
     public DateOnly Focus { get; private set; }
     public DateOnly FirstDay { get; private set; }
     public DateOnly LastDay { get; private set; }
+    public CalendarDisplay Display { get; private set; } = new();
     public IReadOnlyDictionary<DateOnly, int> Counts { get; private set; } = new Dictionary<DateOnly, int>();
     public string? PreviousUrl { get; private set; }
     public string? NextUrl { get; private set; }
@@ -104,6 +106,13 @@ public class IndexModel(
         PageNumber = Request.PageNumber();
 
         var viewer = new MomentViewer(User.IsOwner(), unlockStore.UnlockedIds(), User.UserId());
+        // 跨日刷新只取周历。核对打开页面时的账号，不重新读取正文和留言。
+        var weekOnly = Request.Headers.TryGetValue("X-Week-Viewer", out var owner);
+        if (weekOnly) {
+            Response.Headers.CacheControl = "private, no-store";
+            if (!viewer.IsOwner || viewer.UserId is not { } member ||
+                owner != member.ToString(CultureInfo.InvariantCulture)) return NotFound();
+        }
         var by = Request.Query["author"].ToString();
         Author = by is "boy" or "girl" ? by : null;
         Year = int.TryParse(Request.Query["year"], out var year) && year is >= 2 and <= 9998 ? year : null;
@@ -118,7 +127,8 @@ public class IndexModel(
             SelectedDate = ParseDate("date");
             _focus = ParseDate("focus");
         }
-        Items = await moments.GetPageAsync(PageNumber, viewer, cancellationToken, role, Year, Search, SelectedDate, Tag);
+        if (!weekOnly)
+            Items = await moments.GetPageAsync(PageNumber, viewer, cancellationToken, role, Year, Search, SelectedDate, Tag);
         if (viewer.IsOwner) {
             Today = clock.Today;
             Focus = _focus ?? SelectedDate ?? (Year is { } y && y != Today.Year
@@ -127,7 +137,9 @@ public class IndexModel(
             SetCalendarRange();
             // 兼容收藏的旧整月视图。所有月历均由双人日历展示。
             if (Request.Query["view"] == "month") return LocalRedirect(ToggleUrl);
+            if (viewer.UserId is { } me) Display = await CalendarDisplay.ReadAsync(db, me, cancellationToken);
             Counts = await moments.GetCalendarAsync(FirstDay, LastDay, viewer, role, Year, Search, Tag, cancellationToken);
+            if (weekOnly) return Partial("_MomentCalendar", this);
         }
 
         LoveDays = LoveTimeline.DayNumber(clock.LocalNow, Site.LoveStartedAt);

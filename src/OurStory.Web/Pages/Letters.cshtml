@@ -1,11 +1,13 @@
 @page "/letters"
 @model LettersModel
 @inject OurStory.Core.Time.SiteClock Clock
+@inject AssetVersionProvider StickerAssets
 @{
     ViewData["Title"] = "留言信箱";
     ViewData["ActiveNav"] = "letters";
     ViewData["Bundle"] = "nest";
 }
+<link rel="stylesheet" href="@StickerAssets.Url("assets/stickers.css")" />
 <main id="main" class="nest">
     <header><a href="/">← 回家</a><h1>留言信箱</h1><p>两个人的信。没有开通知，也会好好留在这里。</p></header>
     @if (Model.Notice != null) { <p role="status">@Model.Notice</p> }
@@ -19,9 +21,12 @@
         <form method="post" class="nest-card" id="write" data-letter autocomplete="off">
             <h2>@(Model.Edit.HasValue ? "把这封信再读一遍" : Model.Reply == null ? "想对你说" : "回一句")</h2>
             <div asp-validation-summary="All" role="alert"></div>
-            @if (Model.Reply is {} reply) { <blockquote>@reply.Body</blockquote> }
+            @if (Model.Reply is {} reply) { <blockquote>@reply.Body<partial name="_LetterSticker" model="reply" /></blockquote> }
             <input type="hidden" asp-for="Edit" /><input type="hidden" asp-for="Version" /><input type="hidden" asp-for="ReplyTo" />
-            <textarea asp-for="Text" maxlength="4000" required rows="4" placeholder="今天的蛋糕，给你留了最后一口。" aria-label="信的内容"></textarea>
+            <textarea asp-for="Text" maxlength="4000" required="@(Model.Shelf.Entries.Count == 0 && Model.Kept == null)" rows="4" placeholder="今天的蛋糕，给你留了最后一口。" aria-label="信的内容"></textarea>
+            @if (Model.Shelf.Entries.Count != 0 || Model.Kept != null) {
+                <partial name="_StickerPicker" model="Model" />
+            }
             <details open="@(Model.OpenOn.HasValue || Model.Edit.HasValue)">
                 <summary>留到特别的日子</summary>
                 <label>哪天拆信<input type="date" asp-for="OpenOn" min="@Model.Today.ToString("yyyy-MM-dd")" /></label>
@@ -39,6 +44,7 @@
             <section class="nest-card" id="sealed-@n.Id">
                 <small>仅自己 · @n.OpenOn.ToString("yyyy.MM.dd") · @(n.AutoSend ? "自动寄出" : "等我亲手寄出")</small>
                 <p class="nest-words">@n.Body</p>
+                <partial name="_LetterSticker" model="n" />
                 <form method="post" class="nest-row">
                     <input type="hidden" name="Edit" value="@n.Id" /><input type="hidden" name="Version" value="@n.Version" />
                     @if (n.OpenOn <= Model.Today) { <button name="action" value="deliver" class="primary">亲手寄出</button> }
@@ -62,9 +68,10 @@
                 </form>
             } else {
                 @if (n.ReplyTo is {} id && Model.Posted.FirstOrDefault(x => x.Id == id && (x.SenderId == Model.Me || x.Seen)) is {} original) {
-                    <blockquote>@original.Body</blockquote>
+                    <blockquote>@original.Body<partial name="_LetterSticker" model="original" /></blockquote>
                 }
                 <p class="nest-words">@n.Body</p>
+                <partial name="_LetterSticker" model="n" />
                 @if (Model.Reminders.TryGetValue(n.Id, out var reminder)) {
                     <a href="/pacts/care?id=@reminder.PactId">看看我们说好的事 @Icon("chevron-right")</a>
                     @if (!reminder.Mine) {
@@ -94,3 +101,5 @@
         @if (Model.More) { <a href="/letters?view=@Model.View&amp;batch=@(Model.Batch + 1)#inbox">更早的信</a> }
     </nav>
 </main>
+
+@section Scripts { <script src="@StickerAssets.Url("assets/stickers.js")" defer></script> }

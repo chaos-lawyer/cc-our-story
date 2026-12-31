@@ -1,6 +1,22 @@
 (function () {
   'use strict';
 
+  // 跨天只刷新周历。日记列表里的搜索框和未提交的文字保持原样。
+  if (document.querySelector('.moment-calendar')) window.addEventListener('site-day-changed', async () => {
+    const week = document.querySelector('.moment-calendar');
+    const url = new URL(location.href);
+    url.searchParams.set('focus', week.dataset.focus);
+    try {
+      const result = await fetch(url, {
+        cache: 'no-store', redirect: 'error', headers: { 'X-Week-Viewer': document.body.dataset.viewer }
+      });
+      if (!result.ok) return;
+      const page = new DOMParser().parseFromString(await result.text(), 'text/html');
+      const refreshed = page.querySelector('.moment-calendar');
+      if (refreshed) week.replaceWith(refreshed);
+    } catch { /* 保留原周历。 */ }
+  });
+
 /* 留言：回复框跟着被回复的那条走，取消后回到最下面 */
   const timeline = document.querySelector('.moment-timeline');
   if (timeline) {

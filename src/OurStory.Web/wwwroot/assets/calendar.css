@@ -134,3 +134,50 @@
 @media (prefers-reduced-motion: reduce) {
     .calendar-day:hover { transform: none }
 }
+
+/* 双人日历和日记周历共享日期标注。班、休和日记圆点使用独立的位置。 */
+.days-grid, .moment-days { container-type: inline-size }
+:is(.days-grid,.moment-days) :is(.mem-day,.moment-day) { position: relative; min-width: 0 }
+.date-badge {
+    position: absolute; right: 2px; top: 2px; border-radius: 4px;
+    display: grid; place-content: center; width: 15px; height: 15px;
+    font: 600 11px/1 var(--sans); color: #8c304a; background: #ffe7ed;
+}
+.date-badge.is-work { color: #3f5269; background: #e6eff9 }
+[data-theme=dark] .date-badge.is-off { color: #ffb7c2; background: #522835 }
+[data-theme=dark] .date-badge.is-work { color: #c2dcff; background: #273c53 }
+.date-caption, .date-unavailable, .date-details {
+    color: color-mix(in srgb, var(--muted) 72%, var(--ink)); font-size: 13px;
+}
+.date-caption { white-space: nowrap; line-height: 16px }
+.date-caption.is-festival { font-weight: 600; color: color-mix(in srgb, var(--pink-dark) 76%, var(--ink)) }
+.date-short { display: none }
+.date-details { display: block; margin-top: 5px; line-height: 1.7; text-wrap: pretty }
+.date-unavailable, .couple-calendar .date-unavailable { text-align: center; margin: 10px 0 0 }
+.days-grid:has(.date-caption) .mem-day,
+.moment-days:has(.date-caption) .moment-day {
+    display: grid; grid-template-rows: 29px 16px 8px;
+    align-content: center; justify-items: center; align-items: center; min-height: 66px; gap: 2px;
+}
+.moment-days:has(.date-caption) .moment-day time { min-width: 29px; height: 29px }
+.days-grid:has(.date-caption) .day-marks,
+.moment-days:has(.date-caption) .moment-day::after { grid-row: 3 }
+@container (max-width: 490px) {
+    /* 窄格把角标留在独立的顶部空间，跨月的 12/31 也不会与它重叠。 */
+    :is(.days-grid,.moment-days):has(.date-badge) :is(.mem-day,.moment-day) {
+        padding-top: 13px; min-height: 64px; gap: 1px;
+    }
+    :is(.days-grid,.moment-days):has(.date-caption) :is(.mem-day,.moment-day) {
+        grid-template-rows: 24px 15px 8px; min-height: 64px;
+    }
+    :is(.days-grid,.moment-days) .date-badge { inset: 1px 4px auto auto; width: 13px; height: 13px }
+    .days-grid .mem-day b, .moment-days .moment-day time, .moment-days:has(.date-caption) .moment-day time {
+        min-width: 24px; height: 24px;
+    }
+    .date-caption { font-size: 12px; line-height: 15px }
+    .date-full { display: none }
+    .date-short { display: inline }
+}
+@container (max-width: 270px) {
+    .date-caption { font-size: 11px }
+}

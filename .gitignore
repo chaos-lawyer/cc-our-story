@@ -32,3 +32,8 @@ node_modules/
 
 # 私有字库仅限本地使用
 /src/OurStory.Web/Fonts/*.woff2
+
+# 私人装扮与专属表情在仓库之外编辑、保存
+*.ccskin.zip
+*.ccstickers.zip
+caiyun.credentials*

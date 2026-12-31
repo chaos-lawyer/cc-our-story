@@ -1,0 +1,66 @@
+@inject WeatherPreferences Preferences
+@inject CaiyunWeather Service
+@{
+    var current = await Preferences.ServiceAsync(User.UserId()!.Value, Context.RequestAborted);
+    var credentials = Service.Credentials;
+    var status = Service.Status;
+    var message = TempData["WeatherNotice"] as string;
+    var state = current.Enabled ? (credentials.Configured ? "已开启" : "缺少凭证，已暂停") : "未开启";
+    var source = credentials.Source switch {
+        "admin" => "已配置应用凭证 · 后台保存",
+        "deployment" => "已配置应用凭证 · 部署配置",
+        "unreadable" => "后台凭证无法读取，请重新填写或清除",
+        _ => "尚未配置应用凭证"
+    };
+}
+<section class="admin-panel weather-admin" id="weather" aria-labelledby="weather-title" data-credential-source="@credentials.Source">
+    <h2 id="weather-title">@Icon("sun")天气服务</h2>
+    <p class="admin-panel-hint">彩云天气 · @state</p>
+    @if (!string.IsNullOrEmpty(message)) {
+        <p class="weather-feedback" role="status">@message</p>
+    }
+    <p class="weather-source">@source</p>
+    <details data-credential-editor open="@(!credentials.Configured)">
+        <summary>@(credentials.Configured ? "更换或管理凭证" : "配置彩云天气")</summary>
+        <form method="post" asp-page-handler="WeatherCredentials" asp-fragment="weather" data-weather-credentials autocomplete="off">
+            <input type="hidden" name="credentialRevision" value="@credentials.Revision">
+            <p>填写<a href="https://platform.caiyunapp.com/" rel="noreferrer noopener" target="_blank">彩云开放平台</a>的应用凭证。两人共用，保存后立即生效，已有凭证不会显示在页面上。</p>
+            @if (credentials.HasDeployment) {
+                <p>后台保存的凭证优先。清除后会恢复部署配置。</p>
+            }
+            <div class="field-grid">
+                <label class="field">
+                    <span>App Key</span>
+                    <input type="password" name="appKey" autocomplete="new-password" spellcheck="false" autocapitalize="none"
+                           maxlength="256" placeholder="应用 Key" required>
+                </label>
+                <label class="field">
+                    <span>App Secret</span>
+                    <input type="password" name="appSecret" autocomplete="new-password" spellcheck="false" autocapitalize="none"
+                           maxlength="1024" placeholder="应用 Secret" required>
+                </label>
+            </div>
+            <button type="submit" class="btn" name="operation" value="save">@Icon("save")保存凭证</button>
+            @if (credentials.HasLocal) {
+                <div class="weather-clear">
+                    <label class="field-check"><input type="checkbox" name="confirmClear" value="true"><span>确认清除两人共用的后台凭证</span></label>
+                    <button type="submit" class="btn btn-danger" name="operation" value="clear" formnovalidate>清除后台凭证</button>
+                </div>
+            }
+        </form>
+    </details>
+    <div class="weather-buttons">
+        <form method="post" asp-page-handler="WeatherCredentials" asp-fragment="weather">
+            <input type="hidden" name="credentialRevision" value="@credentials.Revision">
+            <button class="btn btn-ghost" type="submit" name="operation" value="test" disabled="@(!credentials.Configured)">测试连接</button>
+        </form>
+        <form method="post" asp-page-handler="Weather" asp-fragment="weather" data-weather-switch>
+            <input type="hidden" name="weatherVersion" value="@current.Version">
+            <input type="hidden" name="enableWeather" value="@(current.Enabled ? "false" : "true")">
+            <button type="submit" class="btn @(current.Enabled ? "btn-ghost" : null)" disabled="@(!credentials.Configured && !current.Enabled)">@(current.Enabled ? "关闭天气服务" : "开启天气服务")</button>
+        </form>
+    </div>
+    <p>测试使用已保存的凭证查询一次北京市中心实况，会消耗调用额度，不读取个人定位。</p>
+    <p>本次启动以来请求 @status.Calls 次，成功 @status.Successes 次。@status.Notice</p>
+    <p>开启后，各自在<a href="/admin/account#weather">账号设置 → 天气与动效</a>中选择常用城市、日记建议和首页雨雪。</p>
+</section>

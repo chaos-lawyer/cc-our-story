@@ -52,6 +52,21 @@ public static class ChineseLunarCalendar {
         var calendar = new ChineseLunisolarCalendar();
         var value = date.ToDateTime(TimeOnly.MinValue);
         EnsureSupported(calendar, value);
+        return ConvertSolar(calendar, value);
+    }
+
+    public static bool TryFromSolar(DateOnly date, out ChineseLunarDate lunar) {
+        var calendar = new ChineseLunisolarCalendar();
+        var value = date.ToDateTime(TimeOnly.MinValue);
+        if (value < calendar.MinSupportedDateTime || value > calendar.MaxSupportedDateTime) {
+            lunar = default;
+            return false;
+        }
+        lunar = ConvertSolar(calendar, value);
+        return true;
+    }
+
+    private static ChineseLunarDate ConvertSolar(ChineseLunisolarCalendar calendar, DateTime value) {
         var year = calendar.GetYear(value);
         var frameworkMonth = calendar.GetMonth(value);
         var leapMonth = calendar.GetLeapMonth(year);

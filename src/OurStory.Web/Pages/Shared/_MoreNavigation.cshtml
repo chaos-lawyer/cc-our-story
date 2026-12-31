@@ -38,6 +38,7 @@
         <div class="more-utils">
             @if (owner)
             {
+                <a href="/appearance">@Icon("sparkles")<span><strong>节日装扮</strong><small>挑选皮肤与头像挂件</small></span></a>
                 <a href="/admin/account">@Icon("user-round")<span><strong>@(Synology.Enabled ? "账号与相册" : "账号设置")</strong><small>@(Synology.Enabled ? "改资料，绑定群晖" : "改头像和登录口令")</small></span></a>
                 <a href="/admin/notifications">@Icon("bell")<span><strong>通知与安装</strong><small>设置提醒与安装</small></span></a>
             }

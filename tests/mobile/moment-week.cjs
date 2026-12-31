@@ -82,6 +82,9 @@ async function run() {
     const a = await openPage(browser, 'boy'), b = await openPage(browser, 'girl');
     await a.goto('/moments');
     assert.equal(await a.locator('.moment-calendar .moment-day').count(), 7);
+    const toggle = a.locator('.moment-period .calendar-toggle');
+    assert.equal((await toggle.innerText()).trim(), '展开整月');
+    assert.ok(await toggle.locator('svg.icon:has(use[href="#i-chevron-down"])').isVisible());
     const today = await a.getAttribute('.moment-day.is-today', 'data-date');
     const line = '我们一路走到河边，刚好赶上最后一班渡船。';
     await startQuick(a, today);

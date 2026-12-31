@@ -34,7 +34,9 @@ run_case() {
     echo "Running $suite ($size)"
     (
         cd "$web"
-        exec env -i HOME="$HOME" PATH="$PATH" ASPNETCORE_URLS=http://127.0.0.1:0 \
+        local test_key= test_secret=
+        if [[ "$suite" == weather ]]; then test_key=mobiletest; test_secret=not-a-key; fi
+        exec env -i OURSTORY_CAIYUN_APP_KEY="$test_key" OURSTORY_CAIYUN_APP_SECRET="$test_secret" HOME="$HOME" PATH="$PATH" ASPNETCORE_URLS=http://127.0.0.1:0 \
             OURSTORY_DATA_DIR="$OURSTORY_TEST_DATA" OURSTORY_BACKUP_DIR="$OURSTORY_TEST_DATA/backups" \
             Mobile__Navigation="$enabled" Mobile__Editor="$enabled" Mobile__Picker="$enabled" \
             OURSTORY_SYNOLOGY_URL=http://127.0.0.1:19999 dotnet bin/Release/net10.0/OurStory.Web.dll
@@ -61,12 +63,12 @@ run_case() {
     node "tests/mobile/$suite.cjs"
     stop_server
 }
-if (( $# == 0 )); then set -- navigation nav-sync editor photos upload privacy account interactions notifications fallback home agenda letters care couple diaries checklist checklist-plans moment-week collections tree calendar together pacts pact-care plans games; fi
+if (( $# == 0 )); then set -- navigation nav-sync editor photos upload privacy account interactions notifications fallback home agenda letters stickers skins weather care couple diaries checklist checklist-plans moment-week collections tree calendar together pacts pact-care plans games; fi
 for name in "$@"; do
     case "$name" in
         performance) for count in 0 100 1000; do run_case performance "$count"; done ;;
         photos|privacy) run_case "$name" 100 ;;
-        navigation|nav-sync|editor|upload|account|interactions|notifications|fallback|home|agenda|letters|care|couple|diaries|checklist|checklist-plans|moment-week|collections|tree|calendar|together|pacts|pact-care|plans|games) run_case "$name" 0 ;;
+        navigation|nav-sync|editor|upload|account|interactions|notifications|fallback|home|agenda|letters|stickers|skins|weather|care|couple|diaries|checklist|checklist-plans|moment-week|collections|tree|calendar|together|pacts|pact-care|plans|games) run_case "$name" 0 ;;
         *) echo "Unknown suite $name" >&2; exit 2 ;;
     esac
 done

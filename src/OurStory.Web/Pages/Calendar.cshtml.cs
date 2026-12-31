@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.WebUtilities;
 using OurStory.Core;
 using OurStory.Core.Models;
 using OurStory.Core.Time;
+using OurStory.Data;
 using OurStory.Services.Moments;
 using OurStory.Services.Settings;
 using OurStory.Web.Infrastructure;
@@ -13,8 +14,9 @@ using OurStory.Web.Infrastructure;
 namespace OurStory.Web.Pages;
 
 public sealed class CalendarModel(CoupleDays days, SiteClock clock, MemoryBook book, ISettingsService settings,
-    IMomentService moments) : PageModel {
+    IMomentService moments, OurStoryDbContext db) : PageModel {
     public SiteSettings Site { get; private set; } = new();
+    public CalendarDisplay Display { get; private set; } = new();
     public DateOnly Today => clock.Today;
     public DateOnly First { get; private set; }
     public DateOnly Last { get; private set; }
@@ -75,6 +77,16 @@ public sealed class CalendarModel(CoupleDays days, SiteClock clock, MemoryBook b
             role, DiaryYear, Diary.GetValueOrDefault("q"), Diary.GetValueOrDefault("tag"), ct);
     }
 
+    public async Task<IActionResult> OnPostDisplayAsync([FromForm] bool lunar, [FromForm] bool festivals,
+        [FromForm] bool schedule, string returnMonth, int selected, CancellationToken ct) {
+        if (!User.IsOwner() || User.UserId() is not { } me || !await days.AllowedAsync(me, ct)) return NotFound();
+        if (!ModelState.IsValid || selected is < 1 or > 31 ||
+            returnMonth?.StartsWith("/calendar?", StringComparison.Ordinal) != true || !Url.IsLocalUrl(returnMonth))
+            return BadRequest();
+        await new CalendarDisplay(lunar, festivals, schedule).SaveAsync(db, me, ct);
+        return LocalRedirect(QueryHelpers.AddQueryString(returnMonth, "day", selected.ToString(CultureInfo.InvariantCulture)));
+    }
+
     public async Task<IActionResult> OnGetAsync(int? year, int? month, int? day, string? period, string? scope,
         string? view, string? week, int? offset, CancellationToken ct) {
         if (!User.IsOwner() || User.UserId() is not { } me) return NotFound();
@@ -96,6 +108,7 @@ public sealed class CalendarModel(CoupleDays days, SiteClock clock, MemoryBook b
                 First = start;
             } else First = new(year ?? Today.Year, month ?? Today.Month, 1);
             Last = First.AddMonths(1).AddDays(-1);
+            Display = await CalendarDisplay.ReadAsync(db, me, ct);
             Selected = day is > 0 && day <= Last.Day ? First.AddDays(day.Value - 1)
                 : Today >= First && Today <= Last ? Today : First;
             if (Scope == "diary" && week?.StartsWith("/moments?", StringComparison.Ordinal) == true) {

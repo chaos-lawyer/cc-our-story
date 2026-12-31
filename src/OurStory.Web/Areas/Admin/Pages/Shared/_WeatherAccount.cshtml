@@ -1,0 +1,47 @@
+@using System.Globalization
+@inject WeatherPreferences Preferences
+@inject CaiyunWeather Service
+@{
+    var user = User.UserId()!.Value;
+    var p = await Preferences.ReadAsync(user, Context.RequestAborted);
+    var available = Service.Configured && (await Preferences.ServiceAsync(user, Context.RequestAborted)).Enabled;
+}
+<section class="admin-panel" id="weather" aria-labelledby="weather-title">
+    <h2 id="weather-title">@Icon("sun")天气与动效</h2>
+    <p class="admin-panel-hint">只影响我的账号。向彩云天气查询时使用城市中心点，不会写入日记地点。首页不请求定位。</p>
+    @if (!available) {
+        <p>可以先保存偏好。请在<a href="/admin/settings#weather">站点设置</a>开启天气服务后使用实况。</p>
+    }
+    <form method="post" asp-page-handler="Weather" asp-fragment="weather">
+        <input type="hidden" name="weatherVersion" value="@p.Version">
+        <label class="field">
+            <span>常用城市</span>
+            <select name="city">
+                <option value="">不设置</option>
+                @foreach (var city in WeatherPlaces.Cities.Keys) {
+                    <option value="@city" selected="@(city == p.City && p.Custom == null)">@city</option>
+                }
+                <option value="custom" selected="@(p.Custom.HasValue)">自定义城市或区县</option>
+            </select>
+            <small>城市中心点选自 GeoNames，经近似处理。</small>
+        </label>
+        <details open="@p.Custom.HasValue">
+            <summary>自定义城市或区县的中心点</summary>
+            <p class="admin-panel-hint">选择上方“自定义城市或区县”后生效。只填写公共中心点，不要填家庭地址。坐标只保留两位小数，和账号偏好一起备份。</p>
+            <div class="field-grid">
+                <label class="field"><span>城市或区县名称</span><input name="customName" type="text" maxlength="24" value="@(p.Custom.HasValue ? p.City : "")"></label>
+                <label class="field"><span>坐标系</span><select name="system">
+                    <option value="gcj02" selected="@(p.CustomSystem == "gcj02")">中国大陆 · 高德 GCJ-02</option>
+                    <option value="world" selected="@(p.CustomSystem == "world")">其他地区 · WGS84</option>
+                </select></label>
+                <label class="field"><span>经度</span><input name="longitude" type="number" min="-180" max="180" step="any" value="@p.Custom?.Longitude.ToString(CultureInfo.InvariantCulture)"></label>
+                <label class="field"><span>纬度</span><input name="latitude" type="number" min="-90" max="90" step="any" value="@p.Custom?.Latitude.ToString(CultureInfo.InvariantCulture)"></label>
+            </div>
+        </details>
+        <label class="field-check"><input type="checkbox" name="suggest" value="true" checked="@p.Suggest"><span>写今天的日记时建议天气，点采用才记录</span></label>
+        <label class="field-check"><input type="checkbox" name="effects" value="true" checked="@p.Effects"><span>按常用城市实况在首页显示雨雪</span></label>
+        <label class="field-check"><input type="checkbox" name="reduceMotion" value="true" checked="@p.ReduceMotion"><span>减弱动态，关闭雨雪、装扮特效和表情自动播放</span></label>
+        <p class="admin-panel-hint">设备开启减弱动态时会优先遵循系统设置。</p>
+        <button class="btn" type="submit">@Icon("check")保存天气与动效</button>
+    </form>
+</section>

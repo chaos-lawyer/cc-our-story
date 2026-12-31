@@ -87,6 +87,7 @@
             <a href="#settings-hearts">心意规则</a>
         }
         <a href="#settings-comments">留言</a>
+        <a href="#weather">天气服务</a>
     </nav>
     @if (!string.IsNullOrEmpty(Model.Error))
     {
@@ -353,7 +354,9 @@
 
     </div>
     <div class="settings-actions">
-        <span role="status" data-edit-status>各分区统一保存，访问权限单独确认</span>
+        <span role="status" data-edit-status>访问权限和天气服务单独保存</span>
         <button class="btn" type="submit">@Icon("save")保存设置</button>
     </div>
 </form>
+
+<partial name="_WeatherService" />

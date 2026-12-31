@@ -127,6 +127,10 @@
                     </label>
                     <small id="write-tag-help">标签用空格或逗号隔开，最多 8 个，每个 16 字。</small>
                 </div>
+                @if (own && Model.IsNew && Model.DraftRevision == 0 && !Model.Conflict && HttpMethods.IsGet(Request.Method))
+                {
+                    <partial name="_WeatherSuggestion" />
+                }
             </div>
         </div>
         <div class="editor-side">

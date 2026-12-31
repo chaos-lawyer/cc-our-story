@@ -1,0 +1,51 @@
+@inject OurStory.Core.Time.SiteClock Clock
+@inject WeatherPreferences Preferences
+@inject AssetVersionProvider Assets
+@inject CaiyunWeather Service
+@if (User.UserId() is int viewer && Service.Configured
+     && await Preferences.ReadAsync(viewer, Context.RequestAborted) is { Suggest: true } choices
+     && (await Preferences.ServiceAsync(viewer, Context.RequestAborted)).Enabled) {
+    var today = Clock.Today;
+    var midnight = Clock.ToUtc(today.AddDays(1).ToDateTime(TimeOnly.MinValue));
+    <link rel="stylesheet" href="@Assets.Url("assets/weather.css")">
+    <aside class="weather-advice" data-weather-diary data-today="@today.ToString("yyyy-MM-dd")"
+           data-midnight="@midnight.ToString("O")" data-default="@(choices.Point.HasValue ? "1" : "0")" hidden>
+        <div class="weather-row" data-weather-notice hidden>
+            <span data-weather-notice-text></span>
+            <button type="button" data-weather-keep>保留</button>
+            <button type="button" data-weather-clear>清除</button>
+        </div>
+        <div data-weather-tools>
+            <div class="weather-row">
+                <span data-weather-result role="status"></span>
+                <button type="button" data-weather-use hidden>采用</button>
+            </div>
+            <details>
+                <summary>换个城市或用一次当前位置</summary>
+                <div class="weather-row">
+                    <select aria-label="本次天气的城市" data-weather-city>
+                        @if (choices.Point.HasValue) {
+                            <option value="">常用 · @choices.City</option>
+                        } else {
+                            <option value="" disabled selected>选择城市</option>
+                        }
+                        @foreach (var city in WeatherPlaces.Cities.Keys) {
+                            <option value="@city">@city</option>
+                        }
+                    </select>
+                    <button type="button" data-weather-query>查询实况</button>
+                </div>
+                <p>只影响本次建议。定位会将约一公里精度的位置交给本站与彩云天气，不会写入日记或常用城市。请先核对所在区域。</p>
+                <div class="weather-row">
+                    <select aria-label="定位区域和坐标系" data-weather-region>
+                        <option value="mainland">中国大陆 · 浏览器标准定位</option>
+                        <option value="gcj02">中国大陆 · 已是 GCJ-02</option>
+                        <option value="world">港澳台及其他地区 · WGS84</option>
+                    </select>
+                    <button type="button" data-weather-locate>用一次当前位置</button>
+                </div>
+            </details>
+        </div>
+    </aside>
+    <script src="@Assets.Url("assets/weather.js")" defer></script>
+}

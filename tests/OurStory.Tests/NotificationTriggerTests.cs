@@ -82,7 +82,7 @@ public class NotificationTriggerTests {
         _ = await Anniversaries(db, queue).CreateAsync(
             new AnniversaryEditModel {
                 Title = "我们的第一次旅行",
-                AnniversaryDate = DateOnly.FromDateTime(DateTime.UtcNow),
+                AnniversaryDate = TestDoubles.Clock().Today,
                 RepeatYearly = true
             },
             authorId: 2);

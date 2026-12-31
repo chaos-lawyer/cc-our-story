@@ -1,5 +1,6 @@
 @inject AssetVersionProvider Assets
 @inject PrivateFonts Handwriting
+@inject WeatherPreferences Weather
 @inject OurStory.Web.Synology.SynologyOptions Synology
 @inject ISettingsService SettingsService
 @{
@@ -15,12 +16,14 @@
         ("内容", "anniversaries", "/admin/anniversaries", "calendar-heart", "纪念日", "重要日子"),
         ("内容", "media", "/admin/media", "image", "图片", "管理附件"),
         ("互动", "affinity", "/admin/affinity", "sparkles", "心有灵犀", "每日问答"),
+        ("互动", "stickers", "/admin/stickers", "heart", "专属表情", "管理两个人的表情"),
         ("互动", "shop", "/admin/shop", "store", "心意商城", "管理心愿"),
         ("互动", "comments", "/admin/comments", "message-circle-heart", "留言", "管理评论"),
         ("互动", "atmosphere", "/admin/atmosphere", "users-round", "氛围组", "设置互动角色"),
         ("互动", "cycles", "/admin/cycles", "flower", "花信如期", "周期小结"),
         ("管理", "account", "/admin/account", "key-round", "账号", Synology.Enabled ? "资料与相册" : "资料与口令"),
         ("管理", "notifications", "/admin/notifications", "bell", "通知", "提醒与安装"),
+        ("管理", "skins", "/admin/skins", "sparkles", "皮肤管理", "导入和分享节日装扮"),
         ("管理", "settings", "/admin/settings", "settings", "站点设置", "外观与访问"),
         ("管理", "backups", "/admin/backups", "save", "数据备份", "备份与恢复")
     };
@@ -43,7 +46,7 @@
     }
 }
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-reduce-motion="@(User.UserId() is int uid && (await Weather.ReadAsync(uid, Context.RequestAborted)).ReduceMotion ? "true" : null)">
 <head>
 	<meta charset="utf-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">

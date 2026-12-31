@@ -82,7 +82,7 @@ async function ownerMenu(tab) {
   const settings = menu.locator('.more-settings summary');
   assert.equal(await menu.locator('.more-utils').isVisible(), false);
   await settings.click();
-  assert.equal(await menu.locator('.more-utils > :visible').count(), 4);
+  assert.equal(await menu.locator('.more-utils > :visible').count(), 5);
   assert.ok(await menu.locator('.more-utils').evaluate(el => [...el.querySelectorAll('a,button')].every(item =>
     item.querySelector('strong')?.innerText.trim() && item.querySelector('small')?.innerText.trim())), '管理入口需说明用途');
   await settings.click();
@@ -332,14 +332,15 @@ async function run() {
     const adminGroups = ['内容','互动','管理'];
     assert.deepEqual(await sidebar.locator('h2').allInnerTexts(), adminGroups);
     const adminLinks = await sidebar.locator('a').evaluateAll(nodes => nodes.map(a => [a.pathname, a.querySelector('small')?.textContent]));
-    assert.equal(adminLinks.length, 13);
+    assert.equal(adminLinks.length, 15);
+    assert.ok(['/admin/skins','/admin/stickers'].every(path => adminLinks.some(([url]) => url === path)));
     assert.ok(adminLinks.every(([,hint]) => hint));
     await shot('05-admin-desktop');
     await resize(320,568);
     await page.click('[data-sheet-open]');
     await page.waitForSelector('.admin-sheet.is-open');
     assert.ok(await inMenu('.admin-sheet-card'));
-    assert.equal(await page.locator('.admin-sheet-links a').count(),15);
+    assert.equal(await page.locator('.admin-sheet-links a').count(),17);
     assert.deepEqual(await page.locator('.admin-sheet h2.sheet-group').allInnerTexts(), adminGroups);
     assert.deepEqual(await page.locator('.admin-sheet-links:not(.sheet-end) a').evaluateAll(nodes =>
       nodes.map(a => [a.pathname, a.querySelector('small')?.textContent])), adminLinks);

@@ -1,0 +1,45 @@
+/* 写信和预览共用图格，表情下方不排文字。 */
+.sticker-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,88px),1fr)); gap:8px; align-items:start }
+.sticker-grid img,.nest .sticker-grid img { display:block; object-fit:contain; width:100%; aspect-ratio:1; border-radius:12px }
+.nest .sticker-picker { width:100%; min-width:0 }
+.nest .sticker-picker [hidden] { display:none }
+.nest [data-sticker-toggle] { display:inline-flex; align-items:center; gap:7px }
+.nest [data-sticker-toggle] svg { width:18px; height:18px }
+.nest [data-sticker-selection] { width:52px; height:52px }
+.nest #sticker-options { margin:12px 0 0; min-width:0; padding:12px; border:1px solid var(--line); border-radius:16px }
+.nest #sticker-options legend { color:var(--muted); font-size:14px }
+.nest .sticker-filters,.sticker-admin nav { display:flex; flex-wrap:wrap; gap:6px; margin-block:0 10px }
+.nest .sticker-filters button,.sticker-admin nav a { padding:6px 12px; font-size:14px; color:var(--ink); border-radius:14px; background:var(--surface-soft) }
+.nest .sticker-filters [aria-pressed=true],.sticker-admin nav a[aria-current] { color:var(--pink-dark); background:var(--pink-soft); font-weight:700 }
+.nest .sticker-grid { max-height:min(42vh,300px); overflow:auto; overscroll-behavior:contain; padding:5px }
+.nest .sticker-choice { position:relative; border-radius:16px; overflow:hidden; cursor:pointer; background:var(--surface-soft) }
+.nest .sticker-choice input { position:absolute; opacity:0; inset:0; width:100%; height:100%; margin:0; cursor:pointer }
+.nest .sticker-choice:has(:checked) { outline:2px solid var(--pink-dark); background:var(--pink-soft) }
+.nest .sticker-choice:has(:focus-visible) { outline:3px solid var(--ink) }
+.nest .letter-sticker { width:min(100%,168px); max-height:168px; display:block }
+.nest blockquote .letter-sticker { width:min(100%,96px) }
+.nest .nest-words:empty:has(+ .letter-sticker) { display:none }
+
+/* 统一管理、成对编辑和单边补位。 */
+.sticker-admin { display:grid; gap:18px; grid-template-columns:minmax(0,1fr); overflow-wrap:anywhere }
+.sticker-admin .admin-panel { margin:0; max-width:100%; min-width:0 }
+.sticker-admin .panel-head { gap:12px; flex-wrap:wrap }
+.sticker-admin nav { margin-top:16px }
+.sticker-admin nav a,.sticker-admin summary { cursor:pointer; min-height:44px; align-content:center; color:var(--pink-dark) }
+.sticker-admin summary { font-weight:600 }
+.sticker-admin :is(.sticker-fields,.sticker-pair) { display:grid; gap:16px; grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr)) }
+.sticker-admin :is(.sticker-slot,.sticker-missing) { display:grid; justify-items:center; align-content:start; gap:6px; background:var(--surface-soft); border-radius:18px; padding:16px; min-width:0; grid-template-columns:minmax(0,1fr) }
+.sticker-admin .sticker-missing { align-content:center; color:var(--muted); border:1px dashed var(--line-strong); min-height:76px }
+.sticker-admin .sticker-slot img { width:min(100%,136px); aspect-ratio:1; object-fit:contain }
+.sticker-admin .sticker-slot details { width:100%; min-width:0 }
+.sticker-admin .sticker-slot > details > summary { text-align:center }
+.sticker-admin .sticker-form { display:grid; gap:12px; justify-items:start; grid-template-columns:minmax(0,1fr) }
+.sticker-admin .sticker-form :is(details,label) { min-width:0; width:100% }
+.sticker-admin label { display:grid; gap:6px; padding-block:6px; color:var(--ink) }
+.sticker-admin label.sticker-checkbox { display:flex; align-items:center; min-height:44px }
+.sticker-admin .sticker-form :is(input:not([type=checkbox]),select) { display:block; font:inherit; font-size:16px; background:var(--surface); color:var(--ink); width:100%; min-width:0; max-width:100%; border:1px solid var(--line-strong); border-radius:10px; padding:9px }
+.sticker-admin .sticker-batch-actions { display:flex; flex-wrap:wrap; gap:8px }
+.sticker-admin .btn[hidden] { display:none }
+.sticker-admin .sticker-checkbox input { width:18px; height:18px; accent-color:var(--pink-dark) }
+.nest #sticker-options .nest-check {display:flex;align-items:center;gap:8px;min-height:40px;cursor:pointer}
+.nest #sticker-options .nest-check input {margin:0}

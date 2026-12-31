@@ -1,0 +1,146 @@
+/* 装扮覆盖纸面与指定控件，事件类别、焦点、删除、校验色仍由各组件管理。 */
+.season-portrait { position:relative; flex:none; max-width:100% }
+.season-pin,.season-scene { display:none; pointer-events:none }
+:root.is-dressed:not([data-theme=dark]) {
+    --paper: var(--sl-paper, #fffdfb);
+    --surface: var(--sl-surface, #fff);
+    --ink: var(--sl-ink, #302d37);
+    --muted: var(--sl-muted, #655d6b);
+    --line: var(--sl-line, #e6dde1);
+    --season-accent: var(--sl-accent);
+    --season-wash: var(--sl-wash);
+    --season-nav: var(--sl-nav, #fffaf8);
+    --season-primary: var(--sl-primary, #ac425f);
+    --season-onPrimary: var(--sl-onPrimary, #ffffff);
+    --season-ring: var(--sl-ring, #df728d);
+}
+:root.is-dressed[data-theme=dark] {
+    --paper: var(--sd-paper, #17151b);
+    --surface: var(--sd-surface, #221f29);
+    --ink: var(--sd-ink, #eae6f0);
+    --muted: var(--sd-muted, #b7afc2);
+    --line: var(--sd-line, #433949);
+    --season-accent: var(--sd-accent);
+    --season-wash: var(--sd-wash);
+    --season-nav: var(--sd-nav, #221f29);
+    --season-primary: var(--sd-primary, #f0a3b6);
+    --season-onPrimary: var(--sd-onPrimary, #33222b);
+    --season-ring: var(--sd-ring, #ef91a8);
+}
+:root.is-dressed {
+    --nav-bg: var(--season-nav);
+    --faint: var(--muted);
+    --surface-soft: color-mix(in srgb,var(--surface) 78%,var(--season-wash));
+    --surface-muted: color-mix(in srgb,var(--surface) 36%,var(--season-wash));
+    --line-strong: color-mix(in srgb,var(--line) 75%,var(--season-accent));
+    --hero-bg: radial-gradient(ellipse at 50% 47%,var(--surface) 0,transparent 64%),linear-gradient(141deg,var(--season-wash),var(--paper) 60%,var(--season-wash));
+    --footer-bg: var(--season-nav);
+    --footer-ink: var(--muted);
+}
+:root.is-dressed :is(.site-nav,.mobile-dock,.more-places,.home-hero,.home-actions,.home-links,.daily-note,
+    .section-title,.moments-heading,.moment-card,.recent-card,.letter-filters,.days-title,.wardrobe,.nest:has(#inbox),.nest:has([data-letter])) {
+    --pink-dark:var(--season-accent);
+    --pink-soft:var(--season-wash);
+    --pink-softer:var(--surface-soft);
+}
+:root.is-dressed .site-nav, :root.is-dressed.dock-ready .use-dock .site-nav:is(.is-scrolled,:has(~ main.nest)),
+:root.is-dressed.dock-ready .mobile-dock {
+    background:var(--season-nav); box-shadow:0 1px 0 var(--line)
+}
+:root.is-dressed :is(.home-hero h1 span,.heart,.together-letter .icon,.heart-count .icon,.logo .icon) { color:var(--season-primary) }
+:root.is-dressed .site-nav nav .active, :root.is-dressed .mobile-dock > :is([aria-current],.is-active) {
+    color:var(--season-accent); background:var(--season-wash); border-radius:14px
+}
+:root.is-dressed .nest button.primary,:root.is-dressed .mobile-dock .dock-compose span,
+:root.is-dressed .admin-link { background:var(--season-primary); color:var(--season-onPrimary) }
+:root.is-dressed .feature-card { background:linear-gradient(150deg,var(--season-wash),var(--surface-soft)); box-shadow:inset 0 0 0 1px var(--line) }
+:root.is-dressed .feature-card:nth-child(2n) { background:linear-gradient(150deg,var(--surface),var(--surface-muted)) }
+:root.is-dressed .mem-day.picked {
+    color:var(--season-accent); background:var(--season-wash); box-shadow:inset 0 0 0 1.5px var(--season-primary)
+}
+:root.is-dressed .mem-day[aria-current=date] b { box-shadow:0 0 0 1.5px var(--season-accent); color:var(--season-accent) }
+:root.is-dressed .story-author-avatar { outline:1px solid var(--season-ring); outline-offset:1px }
+:root.is-dressed .season-portrait .avatar { outline:2px solid var(--season-ring); outline-offset:3px; background:var(--season-accent) }
+:root.is-dressed .season-portrait .avatar span { color:var(--season-wash) }
+:root.is-dressed .season-pin {
+    display:block; position:absolute; z-index:1; width:46%; aspect-ratio:1;
+    bottom:-5%; left:-12%; background:var(--ss-avatarBoy,none) center/contain no-repeat;
+    filter:drop-shadow(0 2px 2px #482a331c)
+}
+:root.is-dressed [data-person=girl] .season-pin { background-image:var(--ss-avatarGirl,none) }
+:root.is-dressed .person-right .season-pin { right:-12%; left:auto }
+:root.is-dressed[data-skin-level=color] .season-pin { display:none }
+:root.is-dressed[data-skin-level=full] .season-scene {
+    position:absolute; display:block; inset:0; overflow:hidden;
+    background:var(--ss-calendar,none) no-repeat left 3% top 104px / clamp(88px,11vw,170px) auto,
+               var(--ss-hero,none) no-repeat right 3% top 120px / clamp(120px,16vw,250px) auto
+}
+[data-pattern=stars] { --season-symbol:'✦' }
+[data-pattern=petals] { --season-symbol:'❀' }
+[data-pattern=leaves] { --season-symbol:'❧' }
+[data-pattern=hearts] { --season-symbol:'♥' }
+[data-pattern=snow] { --season-symbol:'❄' }
+.season-scene::after {
+    content:var(--season-symbol); position:absolute; top:14%; left:18%; color:var(--season-accent); opacity:.25;
+    font-size:clamp(12px,1.55vw,22px); text-shadow:6vw 9rem, -12vw 16rem, 20vw 1.5rem, 56vw 6rem, 45vw 0, 76vw 17rem, 63vw 21rem,-4vw 23rem;
+}
+.is-dressed[data-skin-level=full] :is(.home-actions h2,.nest:has(.letter-filters) header h1,.days-title h1,.moments-heading h1)::after {
+    content:"";display:inline-block;vertical-align:middle;margin-inline-start:.3em;
+    width:1.45em;height:1.45em;background:var(--ss-corner,none) center/contain no-repeat;pointer-events:none
+}
+.is-dressed[data-skin-level=full] .days-title h1::after { background-image:var(--ss-calendar,none) }
+.is-dressed[data-skin-level=full] .nest:has(.letter-filters) .nest-card {
+    border-top:3px solid var(--season-ring);background:linear-gradient(135deg,var(--surface),var(--surface-soft))
+}
+.is-dressed[data-skin-level=full] #write h2 {padding-inline-end:2em;background:var(--ss-corner,none) no-repeat right center/1.5em auto}
+[data-reduce-motion=true] .heart > .icon { animation:none }
+@media(max-width:1020px) {
+    :root.is-dressed[data-skin-level=full] .season-scene {background-size:9vw auto,12vw auto;background-position:left 2% top 94px, right 2% top 94px}
+}
+@media(max-width:760px) {
+    :root.is-dressed[data-skin-level=full] .hero-content {padding-top:113px}
+    :root.is-dressed[data-skin-level=full] .season-scene {
+        background-size:clamp(44px,14vw,66px) 54px,clamp(57px,18vw,87px) 60px;
+        background-position:left 5% top 60px, right 5% top 59px
+    }
+    .season-scene::after {top:84px;text-shadow:17vw -.6rem,42vw 0,69vw 8rem,-12vw 7rem}
+    :root.is-dressed .season-pin {bottom:-1%}
+}
+.skin-preview-bar { position:fixed; z-index:24; bottom:calc(var(--mobile-bottom,0px) + 14px); left:50%; transform:translateX(-50%); width:max-content; max-width:96%; font-size:13px; background:var(--ink);color:var(--paper);padding:12px 17px;border-radius:24px;box-shadow:var(--shadow-md) }
+.skin-preview-bar a {color:inherit;text-decoration:underline;margin-left:12px;padding-block:10px}
+.wardrobe .outfits {gap:20px}
+.outfit-modes { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); padding:0; border:0; margin:0; width:100%; min-width:0; gap:6px }
+.outfit-modes legend {font:600 18px/1.6 var(--serif);margin-bottom:8px}
+.wardrobe .outfit-modes label { min-height:46px; display:flex; align-items:center;justify-content:center; border-radius:14px; border:1px solid var(--line);background:var(--surface);cursor:pointer;font-size:clamp(14px,3vw,16px) }
+.wardrobe .outfit-modes label:has(:checked),.outfits:has([value=fixed]:checked) .outfit:has(:checked) { color:var(--pink-dark);box-shadow:inset 0 0 0 2px var(--pink-dark) }
+.wardrobe .outfit-modes label:has(:checked) {background:var(--pink-softer);font-weight:600}
+.wardrobe .outfit-modes input,.wardrobe .outfit input { position:absolute;opacity:0; margin:0 }
+.outfits :is(label,.outfit):has(input:focus-visible) {outline:2px solid var(--ink);outline-offset:2px}
+.wardrobe .outfit-caption {font-size:14px;color:var(--muted)}
+.outfit-grid {width:100%;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,178px),1fr)); gap:13px}
+.outfit {--tint:var(--tile);--paint:var(--tile-ink);border-radius:19px; background:linear-gradient(145deg,var(--tint),var(--surface)); overflow:hidden; min-width:0; border:1px solid var(--line)}
+[data-theme=dark] .outfit {--tint:var(--tile-dark);--paint:var(--tile-night)}
+.wardrobe .outfit label {cursor:pointer;padding:12px 14px 0;gap:7px;color:var(--paint)}
+.outfit img {width:100%;height:115px;object-fit:contain}
+.outfit b {font:600 19px/1.4 var(--serif)}
+.outfit div {display:flex;flex-wrap:wrap; gap:2px;align-items:center;justify-content:space-between;padding:0 14px 4px;color:var(--muted);font-size:13px}
+.wardrobe .outfit a {color:var(--paint);display:grid;min-height:44px;min-width:44px;place-items:center;font-size:14px}
+.outfit-rule {display:grid;grid-template-columns:minmax(0,1fr) 5em;gap:12px;width:100%}
+.outfit-save {position:sticky;bottom:var(--mobile-bottom,0);display:flex;align-items:center;background:var(--paper);gap:18px;width:100%;padding:10px 0;border-top:1px solid var(--line)}
+@media(max-width:560px) {
+    .outfit-grid {grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+    .outfit img {height:88px}
+    .outfit b {font-size:17px}
+    .wardrobe .outfit label,.outfit div {padding-inline:10px}
+}
+
+:root.is-dressed .moment-day.is-today time { box-shadow:inset 0 0 0 1.5px var(--season-accent); color:var(--season-accent) }
+:root.is-dressed .moment-day.is-selected time { background:var(--season-primary);color:var(--season-onPrimary) }
+:root.is-dressed .home-pins a:nth-child(2) {background:linear-gradient(115deg,var(--season-wash),var(--surface))}
+:root.is-dressed :is(.miss-count,.guest-count) .icon {color:var(--season-primary)}
+:root.is-dressed .miss-count.is-mine {border-color:var(--season-primary)}
+:root.is-dressed .brand-mark { background:linear-gradient(130deg,var(--season-primary),var(--season-accent)); color:var(--season-onPrimary);box-shadow:0 4px 10px color-mix(in srgb, var(--season-ring) 30%, transparent) }
+:root.is-dressed .nest:has(.letter-filters) :is(.nest-row a[aria-current],summary::marker) { color:var(--season-accent) }
+:root.is-dressed .nest:has(.letter-filters) header h1::after {background-image:var(--ss-hero,none)}
+:root.is-dressed .moment-day.is-selected.is-today time {box-shadow:inset 0 0 0 2px var(--season-ring)}
+@media(prefers-reduced-motion:reduce){ .is-dressed .heart > .icon {animation:none} }

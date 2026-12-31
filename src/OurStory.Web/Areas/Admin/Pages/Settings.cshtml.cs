@@ -27,6 +27,32 @@ public class SettingsModel(
 
     public Task<bool> IsPrivateAsync() => SiteAccess.IsPrivateAsync(settings, HttpContext.RequestAborted);
 
+    public async Task<IActionResult> OnPostWeatherAsync([FromServices] WeatherPreferences weather,
+        [FromServices] CaiyunWeather service, [FromForm] int? weatherVersion, [FromForm] bool? enableWeather,
+        CancellationToken ct) {
+        if (User.UserId() == null || User.Role() is not (UserRole.Boy or UserRole.Girl)) return Unauthorized();
+        if (enableWeather == null || weatherVersion == null) return BadRequest();
+        TempData["WeatherNotice"] = enableWeather.Value && !service.Configured ? "请先保存彩云天气凭证。"
+            : !await weather.SetServiceAsync(enableWeather.Value, weatherVersion.Value, ct) ? "天气设置已经更新，请核对后再保存。"
+            : enableWeather.Value ? "已开启天气服务。请在账号设置里选择常用城市和功能。" : "已关闭天气服务。";
+        return Redirect("/admin/settings#weather");
+    }
+
+    public async Task<IActionResult> OnPostWeatherCredentialsAsync(
+        [FromServices] CaiyunWeather service, [FromForm] Guid credentialRevision, [FromForm] string? operation,
+        [FromForm] string? appKey, [FromForm] string? appSecret, [FromForm] bool confirmClear) {
+        if (User.UserId() == null || User.Role() is not (UserRole.Boy or UserRole.Girl)) return Unauthorized();
+        if (credentialRevision == Guid.Empty) return BadRequest();
+        TempData["WeatherNotice"] = operation switch {
+            "save" => service.UpdateCredentials(credentialRevision, appKey, appSecret, clear: false),
+            "clear" when confirmClear => service.UpdateCredentials(credentialRevision, null, null, clear: true),
+            "clear" => "请先勾选确认清除，原配置未更改。",
+            "test" => await service.TestAsync(credentialRevision),
+            _ => "请选择天气凭证操作。"
+        };
+        return Redirect("/admin/settings#weather");
+    }
+
     public async Task<IActionResult> OnPostPrivacyAsync(
         [FromForm] bool? makePrivate,
         [FromForm] bool confirmed, [FromForm] string? version, [FromForm] Guid? proposal,

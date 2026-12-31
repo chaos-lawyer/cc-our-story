@@ -30,7 +30,10 @@
         var key = isBoy ? "boy" : "girl";
         var avatar = new AvatarModel(site.RoleAvatar(role), System.Globalization.StringInfo.GetNextTextElement(site.RoleName(role)), $"avatar-{key}");
         <article class="person person-@side">
-            <partial name="_Avatar" model="avatar" />
+            <div class="season-portrait" data-person="@key">
+                <partial name="_Avatar" model="avatar" />
+                <i class="season-pin" aria-hidden="true"></i>
+            </div>
             <div>
                 <p>@(isBoy ? "BOY" : "GIRL")</p>
                 <div class="home-name"><h2>@site.RoleName(role)</h2>
@@ -44,6 +47,10 @@
 }
 <main id="main">
     <section class="home-hero">
+        @if (!isGuest) {
+            <div class="season-scene" aria-hidden="true"></div>
+            <partial name="_WeatherHome" />
+        }
         <div class="hero-content">
             <partial name="_PhotoStatus" />
             <p class="kicker"><i></i> WELCOME TO OUR LITTLE WORLD <i></i></p>

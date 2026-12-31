@@ -16,14 +16,20 @@ public sealed class Mailbox(OurStoryDbContext db, SiteClock clock, INotification
             u.Role != p.Role && u.CoupleRelationshipId == p.CoupleRelationshipId))
             .Select(p => (int?)p.Id).SingleOrDefaultAsync(ct);
 
-    public IQueryable<LoveNote> Shared(int me, int partner) => db.LoveNotes.AsNoTracking()
+    // 同一对账号重新建立关系后，旧关系绑定的图和待寄信不会带到新关系。
+    private IQueryable<LoveNote> Current(int me) => db.LoveNotes.Where(n =>
+        n.StickerAssetId == null || db.Set<StickerAsset>().Any(a => a.Id == n.StickerAssetId &&
+            db.Users.Any(u => u.Id == me && u.IsActive && u.CoupleRelationshipId == a.RelationshipId &&
+                u.CoupleRelationship!.IsActive)));
+
+    public IQueryable<LoveNote> Shared(int me, int partner) => Current(me).AsNoTracking()
         .Where(n => n.SentAt != null && ((n.SenderId == me && n.RecipientId == partner)
             || (n.RecipientId == me && n.SenderId == partner)));
 
-    public IQueryable<LoveNote> Sealed(int me) => db.LoveNotes.Where(n => n.SentAt == null && n.SenderId == me);
+    public IQueryable<LoveNote> Sealed(int me) => Current(me).Where(n => n.SentAt == null && n.SenderId == me);
 
     // 拆信与「晚点回」只认收件人和当前的另一半，浏览或翻页不会改变状态。
-    public IQueryable<LoveNote> Received(int me, int partner) => db.LoveNotes.AsNoTracking()
+    public IQueryable<LoveNote> Received(int me, int partner) => Current(me).AsNoTracking()
         .Where(n => n.SentAt != null && n.SenderId == partner && n.RecipientId == me);
 
     public async Task<bool> OpenAsync(int me, int partner, Guid id, CancellationToken ct) {
@@ -52,8 +58,8 @@ public sealed class Mailbox(OurStoryDbContext db, SiteClock clock, INotification
         var due = await db.LoveNotes.AsNoTracking().Where(n => n.SentAt == null && n.AutoSend && n.OpenOn <= clock.Today)
             .Select(n => new { n.Id, n.SenderId, n.RecipientId, n.Version, n.ReplyTo }).ToListAsync(ct);
         foreach (var note in due) {
-            if (await PartnerAsync(note.SenderId, ct) != note.RecipientId) continue;
             await using var tx = await db.Database.BeginTransactionAsync(ct);
+            if (await PartnerAsync(note.SenderId, ct) != note.RecipientId) continue;
             var sent = SiteClock.UtcNow;
             // 编辑、撤回和自动投递只能有一方赢得这次更新。
             var changed = await Sealed(note.SenderId).Where(n => n.Id == note.Id && n.Version == note.Version)

@@ -1,7 +1,8 @@
 (function () {
   'use strict';
 
-  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const quiet = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches ||
+    document.documentElement.dataset.reduceMotion === 'true' || document.documentElement.hasAttribute('data-weather-active');
 
   // 常用项跨设备更新时，只合并同地址提醒。具体信件、分工和约会保留直达链接。
   const links = document.querySelector('.home-links');
@@ -254,7 +255,7 @@
     };
 
     const celebrateLimit = () => {
-      if (document.querySelector('.heart-celebration')) return;
+      if (quiet() || document.querySelector('.heart-celebration')) return;
       celebrating = true;
       window.clearTimeout(feedbackTimer);
       feedback.className = 'heart-feedback';
@@ -310,14 +311,19 @@
       window.clearTimeout(beatTimer);
       beatTimer = window.setTimeout(() => heart.classList.remove('is-beating'), beatDuration + 90);
 
-      if (reduceMotion || mark.querySelectorAll('.heart-spark').length > 16) return;
+      if (quiet() || mark.querySelectorAll('.heart-spark').length > 16) return;
 
       const spark = document.createElement('span');
       spark.className = 'heart-spark';
       spark.style.setProperty('--drift', (Math.random() * 72 - 36).toFixed(1) + 'px');
       spark.style.setProperty('--tilt', (Math.random() * 50 - 25).toFixed(1) + 'deg');
       spark.style.setProperty('--size', (0.65 + Math.random() * 0.5).toFixed(2));
-      spark.innerHTML = '<svg class="icon" aria-hidden="true"><use href="#i-heart"></use></svg>';
+      const glyph = { stars: '✦', petals: '❀', hearts: '♥' }[document.documentElement.dataset.reaction];
+      if (glyph) {
+        spark.textContent = glyph;
+        spark.setAttribute('aria-hidden', 'true');
+        spark.style.color = 'var(--season-primary)';
+      } else spark.innerHTML = '<svg class="icon" aria-hidden="true"><use href="#i-heart"></use></svg>';
       spark.addEventListener('animationend', () => spark.remove());
       // 页面在后台时动画不会推进，animationend 也就不会来，兜底删掉
       window.setTimeout(() => spark.remove(), 2000);

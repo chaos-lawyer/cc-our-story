@@ -1,5 +1,6 @@
 @page "/calendar"
 @model OurStory.Web.Pages.CalendarModel
+@using OurStory.Core.Time
 @{
     ViewData["Title"] = "双人日历";
     ViewData["ActiveNav"] = "calendar";
@@ -12,6 +13,7 @@
     var offset = (start.Year - Model.Today.Year) * 12 + start.Month - Model.Today.Month;
     var weekdays = new[] { "一", "二", "三", "四", "五", "六", "日" };
     var month = start.ToString("yyyy-MM", System.Globalization.CultureInfo.InvariantCulture);
+    var labels = new Dictionary<DateOnly, DateCaption>();
     void Agenda(IEnumerable<CoupleEvent> items) {
         <div class="mem-agenda">
         @foreach (var item in items) {
@@ -34,7 +36,7 @@
         </div>
     }
 }
-<main class="couple-calendar" id="main" data-selected="@Model.Selected.Day">
+<main class="couple-calendar" id="main" data-selected="@Model.Selected.Day" data-month="@(upcoming ? null : month)">
     <header class="days-title">
         <div>
             <span>OUR CALENDAR</span>
@@ -92,13 +94,16 @@
                         var marks = byDay[date].Select(e => e.Group).ToHashSet();
                         if (Model.Scope == "") marks.UnionWith(byDay[date].SelectMany(e => e.Links).Select(l => l.Group));
                         var count = Model.Counts.GetValueOrDefault(date);
+                        var caption = labels[date] = Model.Display.Describe(date);
                         var label = date.ToString("M 月 d 日") + (date == Model.Today ? "，今天" : "") +
+                            caption.Accessible +
                             string.Concat(CalendarModel.Groups.Where(g => marks.Contains(g.Key)).Select(g => "，" + g.Label)) +
                             (count > 0 || Model.FromWeek ? $"，{count} 篇日记" : "");
                         <a class="mem-day @(date == Model.Selected ? "picked" : "")" data-date="@date.ToString("yyyy-MM-dd")" data-day="@d" data-count="@count"
                            href="@(Model.FromWeek ? Model.DiaryUrl(date) : "#day-" + d)" aria-label="@label" title="@label"
                            aria-current="@(date == Model.Today ? "date" : null)">
                             <b>@d</b>
+                            <partial name="_DateCaption" model="caption" />
                             <span class="day-marks" aria-hidden="true">
                                 @if (marks.Contains("important")) { <i class="mark-important"></i> }
                                 @if (marks.Contains("plan")) { <i class="mark-plan"></i> }
@@ -120,6 +125,9 @@
                     @if (Model.Events.Any(e => e.Group == "personal")) { <span><i class="mark-personal"></i>仅自己</span> }
                     @if (Model.Scope == "trace") { <span><i class="mark-trace"></i>当天足迹</span> }
                 </div>
+                @if (Model.Display.Schedule && !ChineseAlmanac.HasSchedule(start.Year)) {
+                    <p class="date-unavailable">本年度调休安排暂未收录</p>
+                }
             }
             @if (Model.FromWeek) {
                 <p class="day-hint">本月 @Model.Counts.Values.Sum() 篇日记，选一天回到日记列表。</p>
@@ -142,6 +150,20 @@
                     </label>
                     <button type="submit">应用</button>
                 </form>
+            }
+            @if (!upcoming) {
+                <details class="day-display">
+                    <summary>日期显示 @Icon("chevron-down")</summary>
+                    <form method="post" asp-page-handler="Display">
+                        <input type="hidden" name="returnMonth" value="@Model.MonthUrl(start)">
+                        <input type="hidden" name="selected" value="@Model.Selected.Day">
+                        <label><input name="lunar" type="checkbox" value="true" checked="@Model.Display.Lunar">农历</label>
+                        <label><input name="festivals" type="checkbox" value="true" checked="@Model.Display.Festivals">节日与节气</label>
+                        <label><input name="schedule" type="checkbox" value="true" checked="@Model.Display.Schedule">放假调休</label>
+                        <button type="submit">保存</button>
+                        <small>同步到我的日记周历和整月视图</small>
+                    </form>
+                </details>
             }
         </section>
         @if (upcoming) {
@@ -173,6 +195,9 @@
                         <h2>@date.ToString("M 月 d 日")</h2>
                         <span>@(date == Model.Today ? "今天 · " : "")周@(weekdays[((int)date.DayOfWeek + 6) % 7])</span>
                     </header>
+                    @if (labels[date].Details.Length > 0) {
+                        <p class="date-details">@labels[date].Details</p>
+                    }
                     @if (empty) {
                         <p class="day-hint">@(Model.Scope != "" ? "这一天没有符合筛选的内容。" : future ? "这天还空着，留给我们吧。" : date == Model.Today ? "今天想一起做点什么？" : "还没有记下这一天。")</p>
                     }

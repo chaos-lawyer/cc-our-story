@@ -1,0 +1,23 @@
+.weather-advice {
+    margin-top: 14px; padding: 12px 15px; border: 1px solid var(--line); border-radius: 16px;
+    color: var(--ink); background: var(--surface-soft); font-size: 14px; line-height: 1.65;
+}
+.weather-advice p { margin: 10px 0; color: var(--muted); overflow-wrap: anywhere }
+.weather-advice summary { cursor: pointer; padding-block: 10px; color: var(--pink-dark) }
+.weather-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap }
+.weather-row span { flex: 1 1 180px; min-width: 0; overflow-wrap: anywhere }
+.weather-row :is(button,select) {
+    background: var(--surface); color: var(--ink); border: 1px solid var(--line-strong);
+    border-radius: 12px; padding: 5px 12px; font: inherit; min-height: 44px; cursor: pointer;
+}
+.weather-row select { flex: 1 1 150px; min-width: 0; max-width: 100%; font-size: 16px; text-overflow: ellipsis }
+.weather-row button:hover, .weather-row button[data-weather-use] { color: var(--pink-dark); background: var(--pink-softer) }
+.weather-layer { position: absolute; inset: 0; pointer-events: none; z-index: 1; overflow: hidden }
+.weather-layer canvas { display: block; width: 100%; height: 100% }
+.weather-layer small {
+    position: absolute; right: 16px; bottom: 2px; padding: 2px 6px; color: var(--ink);
+    border-radius: 6px; font-size: 12px; line-height: 1.4; background: var(--paper);
+}
+.weather-layer[hidden], .weather-advice[hidden], .weather-advice [hidden],
+[data-reduce-motion=true] .weather-layer { display: none !important }
+@media (prefers-reduced-motion: reduce) { .weather-layer { display: none !important } }

@@ -1,0 +1,408 @@
+[
+  {
+    "format": "ccskin",
+    "schema": 2,
+    "key": "sparks",
+    "version": 1,
+    "name": "烟火初绽",
+    "suggestedFestivals": [
+      "new-year"
+    ],
+    "light": {
+      "paper": "#FFF8ED",
+      "surface": "#FFFDF9",
+      "ink": "#392638",
+      "muted": "#735654",
+      "line": "#EAD8C4",
+      "nav": "#FFF3DE",
+      "accent": "#90384A",
+      "wash": "#FFE2BA",
+      "primary": "#A13049",
+      "onPrimary": "#FFFFFF",
+      "ring": "#EC9733"
+    },
+    "dark": {
+      "paper": "#241B28",
+      "surface": "#322339",
+      "ink": "#FFF5DB",
+      "muted": "#E4C5BC",
+      "line": "#58364B",
+      "nav": "#281F30",
+      "accent": "#FFCF77",
+      "wash": "#522C37",
+      "primary": "#F7B24A",
+      "onPrimary": "#35212C",
+      "ring": "#FFCE75"
+    },
+    "art": {
+      "hero": "hero.webp",
+      "calendar": "boy.webp",
+      "avatarBoy": "boy.webp",
+      "avatarGirl": "girl.webp",
+      "corner": "girl.webp"
+    },
+    "pattern": "stars",
+    "reaction": "stars"
+  },
+  {
+    "format": "ccskin",
+    "schema": 2,
+    "key": "lanterns",
+    "version": 1,
+    "name": "桃枝灯暖",
+    "suggestedFestivals": [
+      "lunar-eve",
+      "spring-festival"
+    ],
+    "light": {
+      "paper": "#FFF3E5",
+      "surface": "#FFFCF6",
+      "ink": "#49221C",
+      "muted": "#815347",
+      "line": "#E8CEB6",
+      "nav": "#FFEDD3",
+      "accent": "#992E1B",
+      "wash": "#FFE1C4",
+      "primary": "#A52B21",
+      "onPrimary": "#FFF9EF",
+      "ring": "#C98522"
+    },
+    "dark": {
+      "paper": "#210F14",
+      "surface": "#3A191C",
+      "ink": "#FFEACD",
+      "muted": "#E3B7A3",
+      "line": "#733E34",
+      "nav": "#321316",
+      "accent": "#FFD080",
+      "wash": "#55201F",
+      "primary": "#FFC363",
+      "onPrimary": "#49170C",
+      "ring": "#FFBA58"
+    },
+    "art": {
+      "hero": "hero.webp",
+      "calendar": "boy.webp",
+      "avatarBoy": "boy.webp",
+      "avatarGirl": "girl.webp",
+      "corner": "girl.webp"
+    },
+    "pattern": "petals",
+    "reaction": "petals"
+  },
+  {
+    "format": "ccskin",
+    "schema": 2,
+    "key": "roses",
+    "version": 1,
+    "name": "玫瑰来信",
+    "suggestedFestivals": [
+      "valentine"
+    ],
+    "light": {
+      "paper": "#FFF5F5",
+      "surface": "#FFFFFB",
+      "ink": "#472332",
+      "muted": "#835368",
+      "line": "#EED6D7",
+      "nav": "#FFE8E9",
+      "accent": "#9C3555",
+      "wash": "#FFDADF",
+      "primary": "#AD3358",
+      "onPrimary": "#FFFFFF",
+      "ring": "#EF7894"
+    },
+    "dark": {
+      "paper": "#2F1626",
+      "surface": "#401F34",
+      "ink": "#FFE9EE",
+      "muted": "#E9B8CB",
+      "line": "#704256",
+      "nav": "#381829",
+      "accent": "#FFA9C9",
+      "wash": "#57293B",
+      "primary": "#FF9CAE",
+      "onPrimary": "#410F20",
+      "ring": "#FF728E"
+    },
+    "art": {
+      "hero": "hero.webp",
+      "calendar": "boy.webp",
+      "avatarBoy": "boy.webp",
+      "avatarGirl": "girl.webp",
+      "corner": "girl.webp"
+    },
+    "pattern": "hearts",
+    "reaction": "hearts"
+  },
+  {
+    "format": "ccskin",
+    "schema": 2,
+    "key": "tangyuan",
+    "version": 1,
+    "name": "一碗团圆",
+    "suggestedFestivals": [
+      "lantern"
+    ],
+    "light": {
+      "paper": "#FFF9F2",
+      "surface": "#FFFCFA",
+      "ink": "#362E36",
+      "muted": "#7A5C50",
+      "line": "#EBDACC",
+      "nav": "#FFF0DE",
+      "accent": "#774428",
+      "wash": "#FDE6C9",
+      "primary": "#965125",
+      "onPrimary": "#FFFFFF",
+      "ring": "#E99D42"
+    },
+    "dark": {
+      "paper": "#261F27",
+      "surface": "#362932",
+      "ink": "#FFF5DF",
+      "muted": "#E4C4AD",
+      "line": "#53414A",
+      "nav": "#302630",
+      "accent": "#FFCA87",
+      "wash": "#503333",
+      "primary": "#FFBE71",
+      "onPrimary": "#361A19",
+      "ring": "#EFA258"
+    },
+    "art": {
+      "hero": "hero.webp",
+      "calendar": "boy.webp",
+      "avatarBoy": "boy.webp",
+      "avatarGirl": "girl.webp",
+      "corner": "girl.webp"
+    },
+    "pattern": "stars",
+    "reaction": "stars"
+  },
+  {
+    "format": "ccskin",
+    "schema": 2,
+    "key": "bamboo",
+    "version": 1,
+    "name": "粽叶清香",
+    "suggestedFestivals": [
+      "dragon-boat"
+    ],
+    "light": {
+      "paper": "#F2F8EE",
+      "surface": "#FFFFFA",
+      "ink": "#183D35",
+      "muted": "#48695C",
+      "line": "#CDDFD0",
+      "nav": "#E6F2E3",
+      "accent": "#11644D",
+      "wash": "#D4EBD6",
+      "primary": "#17654D",
+      "onPrimary": "#FFFFF7",
+      "ring": "#79A868"
+    },
+    "dark": {
+      "paper": "#0F2420",
+      "surface": "#1A322E",
+      "ink": "#E6F9E7",
+      "muted": "#ABD1BF",
+      "line": "#345148",
+      "nav": "#122A27",
+      "accent": "#A6EBC7",
+      "wash": "#1E453C",
+      "primary": "#8ADABB",
+      "onPrimary": "#12332B",
+      "ring": "#73C9A4"
+    },
+    "art": {
+      "hero": "hero.webp",
+      "calendar": "boy.webp",
+      "avatarBoy": "boy.webp",
+      "avatarGirl": "girl.webp",
+      "corner": "girl.webp"
+    },
+    "pattern": "leaves",
+    "reaction": "petals"
+  },
+  {
+    "format": "ccskin",
+    "schema": 2,
+    "key": "magpies",
+    "version": 1,
+    "name": "鹊桥星河",
+    "suggestedFestivals": [
+      "qixi"
+    ],
+    "light": {
+      "paper": "#F5F4FF",
+      "surface": "#FEFCFF",
+      "ink": "#312956",
+      "muted": "#675D85",
+      "line": "#DBD4ED",
+      "nav": "#EEEAFE",
+      "accent": "#55438B",
+      "wash": "#E7DFFF",
+      "primary": "#594090",
+      "onPrimary": "#FFFFFF",
+      "ring": "#9784DD"
+    },
+    "dark": {
+      "paper": "#141629",
+      "surface": "#212442",
+      "ink": "#EEEBFF",
+      "muted": "#BFBDDE",
+      "line": "#3D4068",
+      "nav": "#1B1D37",
+      "accent": "#D2C6FF",
+      "wash": "#38315F",
+      "primary": "#CAB9FF",
+      "onPrimary": "#23194A",
+      "ring": "#B399FA"
+    },
+    "art": {
+      "hero": "hero.webp",
+      "calendar": "boy.webp",
+      "avatarBoy": "boy.webp",
+      "avatarGirl": "girl.webp",
+      "corner": "girl.webp"
+    },
+    "pattern": "stars",
+    "reaction": "stars"
+  },
+  {
+    "format": "ccskin",
+    "schema": 2,
+    "key": "moon",
+    "version": 1,
+    "name": "桂花月兔",
+    "suggestedFestivals": [
+      "mid-autumn"
+    ],
+    "light": {
+      "paper": "#FFFAEE",
+      "surface": "#FFFEFA",
+      "ink": "#443224",
+      "muted": "#735A43",
+      "line": "#E9D8B8",
+      "nav": "#FBF2D9",
+      "accent": "#82521B",
+      "wash": "#F9E6AB",
+      "primary": "#8A541C",
+      "onPrimary": "#FFFDF3",
+      "ring": "#E4B144"
+    },
+    "dark": {
+      "paper": "#182136",
+      "surface": "#212F48",
+      "ink": "#FFF4D6",
+      "muted": "#D5CFBE",
+      "line": "#4B5265",
+      "nav": "#1B2842",
+      "accent": "#F9D999",
+      "wash": "#393E52",
+      "primary": "#FFE19F",
+      "onPrimary": "#35250C",
+      "ring": "#F4C965"
+    },
+    "art": {
+      "hero": "hero.webp",
+      "calendar": "boy.webp",
+      "avatarBoy": "boy.webp",
+      "avatarGirl": "girl.webp",
+      "corner": "girl.webp"
+    },
+    "pattern": "stars",
+    "reaction": "stars"
+  },
+  {
+    "format": "ccskin",
+    "schema": 2,
+    "key": "pumpkin",
+    "version": 1,
+    "name": "南瓜小夜灯",
+    "suggestedFestivals": [
+      "halloween"
+    ],
+    "light": {
+      "paper": "#FBF2E9",
+      "surface": "#FFFCF8",
+      "ink": "#392442",
+      "muted": "#74536A",
+      "line": "#E7CFCA",
+      "nav": "#FFF8EF",
+      "accent": "#663777",
+      "wash": "#F8DECE",
+      "primary": "#A4430B",
+      "onPrimary": "#FFFFFF",
+      "ring": "#EE8C36"
+    },
+    "dark": {
+      "paper": "#21172F",
+      "surface": "#30203D",
+      "ink": "#FFF0DE",
+      "muted": "#D8BDD8",
+      "line": "#59405C",
+      "nav": "#291C36",
+      "accent": "#FFC08B",
+      "wash": "#4C304D",
+      "primary": "#FFA95A",
+      "onPrimary": "#3A1430",
+      "ring": "#FFAA53"
+    },
+    "art": {
+      "hero": "hero.webp",
+      "calendar": "calendar.webp",
+      "avatarBoy": "boy.webp",
+      "avatarGirl": "girl.webp",
+      "corner": "corner.webp"
+    },
+    "pattern": "stars",
+    "reaction": "stars"
+  },
+  {
+    "format": "ccskin",
+    "schema": 2,
+    "key": "winter",
+    "version": 1,
+    "name": "冬青与雪",
+    "suggestedFestivals": [
+      "christmas"
+    ],
+    "light": {
+      "paper": "#F2F7F1",
+      "surface": "#FFFDF9",
+      "ink": "#223A35",
+      "muted": "#51695F",
+      "line": "#D1DFD6",
+      "nav": "#E0F0E8",
+      "accent": "#185D4C",
+      "wash": "#D4EADB",
+      "primary": "#9F3038",
+      "onPrimary": "#FFFFFF",
+      "ring": "#CA5350"
+    },
+    "dark": {
+      "paper": "#102622",
+      "surface": "#19362F",
+      "ink": "#FBEED8",
+      "muted": "#BCD3C5",
+      "line": "#35574C",
+      "nav": "#13332B",
+      "accent": "#FFA49D",
+      "wash": "#234D41",
+      "primary": "#FFB0A3",
+      "onPrimary": "#42141A",
+      "ring": "#E98678"
+    },
+    "art": {
+      "hero": "hero.webp",
+      "calendar": "boy.webp",
+      "avatarBoy": "boy.webp",
+      "avatarGirl": "girl.webp",
+      "corner": "girl.webp"
+    },
+    "pattern": "snow",
+    "reaction": "stars"
+  }
+]

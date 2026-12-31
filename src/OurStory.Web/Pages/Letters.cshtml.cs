@@ -11,7 +11,8 @@ using OurStory.Web.Infrastructure;
 namespace OurStory.Web.Pages;
 
 [Authorize]
-public sealed class LettersModel(OurStoryDbContext db, Mailbox box, SiteClock clock, PactCare care) : PageModel {
+[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+public sealed class LettersModel(OurStoryDbContext db, Mailbox box, SiteClock clock, PactCare care, StickerLibrary stickers) : PageModel {
     public int Me => User.UserId()!.Value;
     public DateOnly Today => clock.Today;
     public List<LoveNote> Posted { get; private set; } = [];
@@ -23,6 +24,9 @@ public sealed class LettersModel(OurStoryDbContext db, Mailbox box, SiteClock cl
     public int LaterCount { get; private set; }
     public int Batch { get; private set; }
     public bool More { get; private set; }
+    public StickerShelf Shelf { get; private set; } = new([], []);
+    public LoveNote? Kept { get; private set; }
+    [BindProperty] public string? Sticker { get; set; }
     [BindProperty] public string? Text { get; set; }
     [BindProperty] public DateOnly? OpenOn { get; set; }
     [BindProperty] public Guid? ReplyTo { get; set; }
@@ -58,7 +62,8 @@ public sealed class LettersModel(OurStoryDbContext db, Mailbox box, SiteClock cl
                 .Where(g => g.LetterId.HasValue).ToDictionary(g => g.LetterId!.Value);
         }
         if (View != "all") return Page();
-        Private = await box.Sealed(Me).OrderBy(n => n.OpenOn).ToListAsync(ct);
+        Shelf = await stickers.PickerAsync(Me, ct);
+        Private = await box.Sealed(Me).Where(n => n.RecipientId == partner).OrderBy(n => n.OpenOn).ToListAsync(ct);
         Text = text;
         OpenOn = date;
         ReplyTo = reply;
@@ -68,6 +73,10 @@ public sealed class LettersModel(OurStoryDbContext db, Mailbox box, SiteClock cl
             Edit = edit;
             Version = note.Version;
             Text = note.Body;
+            if (note.StickerAssetId.HasValue) {
+                Kept = note;
+                Sticker = "keep";
+            }
             OpenOn = note.OpenOn;
             Automatic = note.AutoSend;
             ReplyTo = note.ReplyTo;
@@ -97,12 +106,15 @@ public sealed class LettersModel(OurStoryDbContext db, Mailbox box, SiteClock cl
 
     public async Task<IActionResult> OnPostAsync(string action, CancellationToken ct) {
         if (await box.PartnerAsync(Me, ct) is not int partner) return Forbid();
+        if (action is "send" or "seal" && Request.Headers.XRequestedWith != "XMLHttpRequest")
+            Shelf = await stickers.PickerAsync(Me, ct);
         if (!ModelState.IsValid) return Error("日期或信件信息不完整，请再检查一下。");
         LoveNote note;
         if (Edit.HasValue) {
             var stored = await box.Sealed(Me).SingleOrDefaultAsync(n => n.Id == Edit && n.RecipientId == partner, ct);
             if (stored is null || stored.Version != Version) return Error("信件已经变动，请先回信箱查看。");
             note = stored;
+            if (stored.StickerAssetId.HasValue) Kept = stored;
         } else {
             note = new LoveNote { SenderId = Me, RecipientId = partner, ReplyTo = ReplyTo };
             db.Add(note);
@@ -113,7 +125,9 @@ public sealed class LettersModel(OurStoryDbContext db, Mailbox box, SiteClock cl
         } else if (action == "deliver" && Edit.HasValue && note.OpenOn <= Today) {
             note.SentAt = SiteClock.UtcNow;
         } else if (action is "send" or "seal") {
-            if (Text?.Trim() is not { Length: > 0 and <= 4000 } message) return Error("请写下 1 到 4000 字。");
+            var message = Text?.Trim() ?? "";
+            if (message.Length > 4000) return Error("信的正文最多 4000 字。");
+            if (message.Length == 0 && string.IsNullOrEmpty(Sticker)) return Error("请写几个字，或挑一张表情。");
             if (note.ReplyTo.HasValue) {
                 var original = await box.Received(Me, partner).Where(n => n.Id == note.ReplyTo && n.Seen).Select(n => n.Body).SingleOrDefaultAsync(ct);
                 if (original == null) return Error("没有找到要回复的信。");
@@ -136,7 +150,15 @@ public sealed class LettersModel(OurStoryDbContext db, Mailbox box, SiteClock cl
         note.Version++;
         try {
             await using var tx = await db.Database.BeginTransactionAsync(ct);
+            var previous = note.StickerAssetId;
+            if (await box.PartnerAsync(Me, ct) != partner) return Forbid();
+            if (action is "send" or "seal" && !await stickers.BindAsync(note, Sticker, ct))
+                return Error("这张表情已变动，请重新选择或只寄文字。");
+            if (action == "deliver" && previous != null && !await stickers.BindAsync(note, "keep", ct))
+                return Error("这封信的表情已不可用，请重新检查。");
             await db.SaveChangesAsync(ct);
+            if (previous.HasValue && (action == "withdraw" || previous != note.StickerAssetId))
+                await stickers.CleanupAsync(Me, ct);
             if (note.SentAt.HasValue && note.ReplyTo is Guid original)
                 await box.ClearLaterAsync(Me, partner, original, ct);
             await tx.CommitAsync(ct);

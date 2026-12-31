@@ -12,6 +12,8 @@ public sealed class LoveNote {
     public bool Seen { get; set; }
     public bool ReplyLater { get; set; }
     public Guid? ReplyTo { get; set; }
+    public Guid? StickerAssetId { get; set; }
+    public string? StickerAlt { get; set; }
     public int Version { get; set; }
 }
 

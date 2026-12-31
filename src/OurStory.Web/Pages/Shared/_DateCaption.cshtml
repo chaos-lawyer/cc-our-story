@@ -1,0 +1,18 @@
+@model DateCaption
+@if (Model.Badge.Length > 0)
+{
+    <span class="date-badge @(Model.Badge == "班" ? "is-work" : "is-off")" aria-hidden="true">@Model.Badge</span>
+}
+@if (Model.Text.Length > 0)
+{
+    <small class="date-caption @(Model.Highlight ? "is-festival" : "")" aria-hidden="true">
+        @if (Model.Text == Model.ShortText)
+        {
+            @Model.Text
+        }
+        else
+        {
+            <span class="date-full">@Model.Text</span><span class="date-short">@Model.ShortText</span>
+        }
+    </small>
+}

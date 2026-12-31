@@ -1,0 +1,144 @@
+@page "/admin/stickers"
+@model OurStory.Web.Areas.Admin.Pages.StickersModel
+@inject AssetVersionProvider Assets
+@{
+    ViewData["ActiveMenu"] = "stickers";
+    ViewData["Eyebrow"] = "OUR STICKERS";
+    ViewData["Title"] = "专属表情";
+    var versions = new[] { ("boy", "男生版"), ("girl", "女生版"), ("couple", "双人版") };
+    var shelf = Model.Shelf;
+    var images = ".webp,.png,.jpg,.jpeg,.gif";
+}
+<link rel="stylesheet" href="@Assets.Url("assets/stickers.css")" />
+<div class="sticker-admin">
+    @if (Model.Notice != null) { <p class="admin-panel" role="status">@Model.Notice</p> }
+    @if (Model.Warning != null) { <p class="admin-error" role="alert">@Model.Warning</p> }
+    <section class="admin-panel">
+        <div class="panel-head">
+            <h2>@Icon("heart")两个人的表情</h2>
+            <small>@shelf.Entries.Count 张 · @((shelf.Used / 1048576d).ToString("0.##")) / @(shelf.Limit / 1048576) MiB</small>
+        </div>
+        <p class="admin-panel-hint">两位主人都能查看和管理全部版本。写信时各自只看到已上架的本人版和双人版。</p>
+        <nav aria-label="表情预览">
+            <a href="/admin/stickers" aria-current="@(Model.Preview == null ? "page" : null)">全部管理</a>
+            <a href="/admin/stickers?preview=boy" aria-current="@(Model.Preview == "boy" ? "page" : null)">男生预览</a>
+            <a href="/admin/stickers?preview=girl" aria-current="@(Model.Preview == "girl" ? "page" : null)">女生预览</a>
+        </nav>
+        @if (Model.Preview is string preview) {
+            var shown = shelf.Entries.Where(e => e.Published && (e.Variant == preview || e.Variant == "couple")).ToList();
+            @if (shown.Count == 0) { <p>还没有上架可用的表情。</p> }
+            <div class="sticker-grid" data-preview="@preview">
+                @foreach (var e in shown) {
+                    <img loading="lazy" src="/private/stickers/admin/@e.AssetId/poster" alt="@e.Alt"
+                         data-sticker-motion="@(e.Animated ? $"/private/stickers/admin/{e.AssetId}/motion" : null)" />
+                }
+            </div>
+        }
+    </section>
+    @if (Model.Preview == null) {
+        @if (Model.HasLocalPack) {
+            <form method="post" asp-page-handler="Local" class="admin-panel">
+                <p class="admin-panel-hint">发现数据目录中的预置表情包，导入后两位主人都能查看。确认导入成功后可从服务器移走原包。</p>
+                <button class="btn" type="submit">导入预置表情</button>
+            </form>
+        }
+        <form class="admin-panel sticker-form" method="post" enctype="multipart/form-data" asp-page-handler="Import" data-sticker-import>
+            <h2>添加表情</h2>
+            <p class="admin-panel-hint">一次可选多张图片，或一个 .ccstickers.zip 包。每张 ≤ 8 MiB，每批 ≤ 24 MiB、32 个文件。GIF、WebP 动画最长 5 秒、80 帧。</p>
+            <label>选择图片或表情包<input name="files" type="file" accept="@(images + ",.zip")" required multiple /></label>
+            <details>
+                <summary>单图或多图设置</summary>
+                <p>同名的男生版、女生版会自动配对。批量导入时留空可沿用文件名，填写动作名则按顺序编号。</p>
+                <div class="sticker-fields">
+                    <label>版本<select name="variant"><option value="couple">双人版</option><option value="boy">男生版</option><option value="girl">女生版</option></select></label>
+                    <label>动作名<input name="label" maxlength="32" placeholder="默认取文件名" /></label>
+                    <label>读屏描述<input name="alt" maxlength="64" placeholder="默认取动作名" /></label>
+                </div>
+                <partial name="_StickerOptions" />
+            </details>
+            <label class="sticker-checkbox"><input type="checkbox" name="publish" value="true" />确认导入后直接上架</label>
+            <button class="btn" type="submit">导入表情</button>
+        </form>
+        @if (shelf.Entries.Count > 0) {
+            <form method="post" asp-page-handler="Publish" class="admin-panel" id="sticker-batch">
+                <h2>批量上下架</h2>
+                <p class="admin-panel-hint">勾选下方的版本。下架只会从写信面板移除，已经写进信里的图会保留。</p>
+                <div class="sticker-batch-actions">
+                    <button class="btn" type="button" data-select-drafts hidden>选择未上架</button>
+                    <button class="btn" type="button" data-clear-selection hidden>取消选择</button>
+                    <button class="btn" type="submit" name="publish" value="true">上架所选</button>
+                    <button class="btn" type="submit" name="publish" value="false">下架所选</button>
+                </div>
+            </form>
+        }
+        @foreach (var group in shelf.Entries.GroupBy(e => e.Label)) {
+            <section class="admin-panel" data-sticker-group>
+                <div class="panel-head"><h2>@group.Key</h2><small>排序 @group.First().SortOrder</small></div>
+                <div class="sticker-pair">
+                    @foreach (var (code, name) in versions.Where(v => (v.Item1 == "couple") == (group.First().Variant == "couple"))) {
+                        var item = group.SingleOrDefault(e => e.Variant == code);
+                        @if (item == null) {
+                            <div class="sticker-missing">@name · 待补</div>
+                        } else {
+                            <div class="sticker-slot" data-version="@item.Variant">
+                                <img src="/private/stickers/admin/@item.AssetId/poster" alt="@item.Alt" loading="lazy"
+                                     data-sticker-motion="@(item.Animated ? $"/private/stickers/admin/{item.AssetId}/motion" : null)" />
+                                <label class="sticker-checkbox">
+                                    <input type="checkbox" form="sticker-batch" name="selected[@item.Id]" value="@item.Version"
+                                           data-listed="@(item.Published ? "true" : "false")" aria-label="选择@(item.Label)@(name)" />
+                                    <strong>@name · @(item.Published ? "已上架" : "未上架")</strong>
+                                </label>
+                                <small>@(item.Animated ? "动态" : "静态") · @item.Alt</small>
+                                <details>
+                                    <summary>编辑与上下架</summary>
+                                    <form class="sticker-form" method="post" enctype="multipart/form-data" asp-page-handler="Save">
+                                        <input type="hidden" name="id" value="@item.Id" /><input type="hidden" name="version" value="@item.Version" />
+                                        <label>动作名<input name="label" required maxlength="32" value="@item.Label" /></label>
+                                        <label>版本<select name="variant">
+                                            @foreach (var v in versions) { <option value="@v.Item1" selected="@(v.Item1 == code)">@v.Item2</option> }
+                                        </select></label>
+                                        <label>读屏描述<input name="alt" required maxlength="64" value="@item.Alt" /></label>
+                                        <label>动作排序（小的在前）<input name="order" required type="number" min="0" max="9999" value="@item.SortOrder" /></label>
+                                        <details>
+                                            <summary>替换图片</summary>
+                                            <label>已写进信里的图会保留原样<input type="file" name="replacement" accept="@images" /></label>
+                                            <partial name="_StickerOptions" />
+                                        </details>
+                                        <label class="sticker-checkbox"><input type="checkbox" name="publish" value="true" checked="@item.Published" />上架</label>
+                                        <button class="btn" type="submit">保存</button>
+                                    </form>
+                                    <details>
+                                        <summary>移除这一版</summary>
+                                        <form method="post" asp-page-handler="Remove">
+                                            <input type="hidden" name="id" value="@item.Id" /><input type="hidden" name="version" value="@item.Version" />
+                                            <p>信里用过的版本会保留，其余文件会清理。</p>
+                                            <button class="btn" type="submit">确认移除</button>
+                                        </form>
+                                    </details>
+                                </details>
+                            </div>
+                        }
+                    }
+                </div>
+            </section>
+        }
+        @if (shelf.Archived.Count > 0) {
+            <section class="admin-panel">
+                <h2>已移出的旧图</h2>
+                <p class="admin-panel-hint">撤图会同时影响两人的所有旧信和待寄信，只留下文字和「表情已撤下」提示。不会删除历史备份和已下载的副本。</p>
+                @foreach (var id in shelf.Archived) {
+                    <form method="post" asp-page-handler="Revoke" class="sticker-slot">
+                        <input type="hidden" name="asset" value="@id" />
+                        <img src="/private/stickers/admin/@id/poster" alt="旧图封面" loading="lazy" />
+                        <details>
+                            <summary>从所有信中永久撤下这张图</summary>
+                            <label class="sticker-checkbox"><input type="checkbox" name="confirm" value="true" required />我知道此操作无法撤销</label>
+                            <button class="btn" type="submit">确认永久撤图</button>
+                        </details>
+                    </form>
+                }
+            </section>
+        }
+    }
+</div>
+@section Scripts { <script src="@Assets.Url("assets/stickers.js")" defer></script> }
