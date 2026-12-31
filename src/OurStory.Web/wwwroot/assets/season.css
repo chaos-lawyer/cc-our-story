@@ -69,6 +69,8 @@
 }
 :root.is-dressed [data-person=girl] .season-pin { background-image:var(--ss-avatarGirl,none) }
 :root.is-dressed .person-right .season-pin { right:-12%; left:auto }
+:root.is-dressed .person-right [data-person=boy] .season-pin,
+:root.is-dressed .person-left [data-person=girl] .season-pin { transform:var(--ss-swapped-pin,none) }
 :root.is-dressed[data-skin-level=color] .season-pin { display:none }
 :root.is-dressed[data-skin-level=full] .season-scene {
     position:absolute; display:block; inset:0; overflow:hidden;

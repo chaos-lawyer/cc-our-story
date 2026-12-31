@@ -158,6 +158,26 @@ public sealed class SkinTests {
     }
 
     [Fact]
+    public void MirroringIsOptInAndOnlyAppliesToAvatarPins() {
+        var design = Pumpkin with { Art = new() { ["hero"]="hero.png", ["avatarBoy"]="hero.png" } };
+        var original = JsonSerializer.Serialize(design, SkinManifest.Json);
+        Assert.DoesNotContain("mirrorPinsOnSwap", original);
+        var old = SkinPackage.Parse(Pack(original), "original.zip");
+        var optedIn = JsonSerializer.Serialize(design with { MirrorPinsOnSwap = true }, SkinManifest.Json);
+        var updated = SkinPackage.Parse(Pack(optedIn), "mirrored.zip");
+        Assert.NotEqual(old.Digest, updated.Digest);
+        var clock = TestDoubles.Clock();
+        string? Style(SkinManifest skin, string level) =>
+            SkinState.Create(1, clock, clock.Today, new SkinChoice("test", skin, "/"), level).Style;
+        Assert.DoesNotContain("--ss-swapped-pin", Style(old.Design, "full"));
+        Assert.DoesNotContain("--ss-swapped-pin", Style(updated.Design, "color"));
+        foreach (var level in new[] { "pins", "full" })
+            Assert.Contains("--ss-swapped-pin:scaleX(-1)", Style(updated.Design, level));
+        Assert.Throws<InvalidDataException>(() =>
+            (updated.Design with { Art = new() { ["hero"]="hero.png" } }).Validate());
+    }
+
+    [Fact]
     public void PrivateArchiveRejectsMismatchesAndReencodesImages() {
         var design = Pumpkin with { Art = new() { ["hero"]="hero.png", ["avatarBoy"]="hero.png" } };
         var manifest = JsonSerializer.Serialize(design,SkinManifest.Json);

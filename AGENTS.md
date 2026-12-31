@@ -77,6 +77,7 @@ pumpkin.ccskin.zip
     "corner": "corner.webp"
   },
   "pattern": "stars",
+  "mirrorPinsOnSwap": false,
   "reaction": "stars"
 }
 ```
@@ -109,7 +110,8 @@ pumpkin.ccskin.zip
 
 - `pattern` 可选，控制背景纹样。取值为 `none`、`stars`、`petals`、`hearts`、`leaves`、`snow`。雪花纹样不代表实况降雪。
 - `reaction` 可选，控制点击「想你」后的短暂反馈。取值为 `none`、`stars`、`hearts`、`petals`。
-- 两项省略时均为 `none`。只指定应用内置效果的名字，不传动画脚本或任意样式。
+- `pattern` 和 `reaction` 省略时均为 `none`。只指定应用内置效果的名字，不传动画脚本或任意样式。
+- `mirrorPinsOnSwap` 是 v2 清单的可选布尔字段，默认 `false`。要让角色始终面朝对方，男生挂件原图朝右、女生挂件原图朝左，在清单顶层设置 `"mirrorPinsOnSwap": true`。至少提供一个头像挂件。首页设为「女左男右」时，站点自动水平翻转挂件，头像照片和双人插画保持原样。文字、徽标等有固定方向的挂件请省略该字段。旧版导入器会拒绝未知字段，请先更新站点。
 
 ### 预览三档强度
 

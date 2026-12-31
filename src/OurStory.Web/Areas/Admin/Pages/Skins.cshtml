@@ -2,6 +2,7 @@
 @model SkinsModel
 @using OurStory.Core.Time
 @inject AssetVersionProvider Assets
+@inject ISettingsService SettingsService
 @{
     ViewData["Title"] = "皮肤管理";
     ViewData["ActiveMenu"] = "skins";
@@ -51,7 +52,7 @@
                 </div>
             </div>
         </details>
-        <div data-import-preview aria-live="polite"></div>
+        <div data-import-preview data-girl-left="@((await SettingsService.GetAsync()).HomeGirlOnLeft ? "true" : "false")" aria-live="polite"></div>
         <label><input type="checkbox" name="share" value="true"> 新安装后也允许对方选择</label>
         <p class="admin-panel-hint">同款更新保留原来的共享和启用状态，以及上一版文件。站点备份会包含这些图片。</p>
         <div><button class="btn" type="submit">确认安装</button></div>

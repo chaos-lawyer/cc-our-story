@@ -11,6 +11,8 @@ public sealed record SkinState(int Viewer, string Day, string Zone, long NextDay
         if (skin != null) {
             foreach (var (key,value) in skin.Design.Light) colors.Add($"--sl-{key}:{value}");
             foreach (var (key,value) in skin.Design.Dark) colors.Add($"--sd-{key}:{value}");
+            if (level != "color" && skin.Design.MirrorPinsOnSwap)
+                colors.Add("--ss-swapped-pin:scaleX(-1)");
             foreach (var slot in new[] { "hero","calendar","corner","avatarBoy","avatarGirl" }) {
                 if (level == "color" || (level == "pins" && !slot.StartsWith("avatar",StringComparison.Ordinal))) continue;
                 string url = skin.Url(slot);

@@ -11,6 +11,8 @@
     const labels = [...form.elements.festival.options].filter(o => (pack?.suggestedFestivals || [form.elements.festival.value]).includes(o.value));
     const name = pack?.name || form.elements.title.value || '我的装扮';
     const slots = pack?.art || { hero: 'image' };
+    const girlLeft = out.dataset.girlLeft === 'true';
+    const pins = girlLeft ? ['avatarGirl','avatarBoy'] : ['avatarBoy','avatarGirl'];
     const title = document.createElement('b');
     title.textContent = name + ' · v' + (pack?.version || 1) + ' · ' + Math.ceil(file.size/1024) + ' KiB · ' + (labels.map(o=>o.text).join('、') || '不限节日');
     out.append(title);
@@ -20,11 +22,12 @@
       const color = (x,fallback) => /^#[0-9a-f]{6}$/i.test(x) ? x : fallback;
       article.style.backgroundColor = color(colors?.wash,day?'#ffe1c4':'#452935');
       article.style.color = color(colors?.accent,form.elements[scheme].value);
-      for (const key of ['hero','avatarBoy','avatarGirl']) {
+      for (const key of ['hero', ...pins]) {
         const image = blobs.get(slots[key]);
         if (!image) continue;
         const img = new Image();
         img.alt = {hero:'插画',avatarBoy:'男生挂件',avatarGirl:'女生挂件'}[key];
+        if (key !== 'hero' && girlLeft && pack?.mirrorPinsOnSwap === true) img.style.transform = 'scaleX(-1)';
         img.src = URL.createObjectURL(image);
         urls.push(img.src); article.append(img);
       }

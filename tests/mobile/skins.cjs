@@ -6,13 +6,63 @@ const { execFileSync } = require('node:child_process');
 const base = path.resolve(__dirname,'../../src/OurStory.Web');
 const source = require(base + '/Infrastructure/Skins/Festivals.json').find(x => x.key === 'pumpkin');
 const art = base + '/wwwroot/assets/season/pumpkin/';
-function pack(version, name = '灯火') {
+function pack(version, name = '灯火', options = {}) {
   const dir = fs.mkdtempSync(process.env.OURSTORY_TEST_DATA + '/pkg-');
-  const model = { ...source, key:'test', version, name };
+  const model = { ...source, key:'test', version, name, ...options };
   fs.writeFileSync(dir+'/manifest.json',JSON.stringify(model));
   for (const f of Object.values(model.art)) fs.copyFileSync(art+f,dir+'/'+f);
   execFileSync('zip',['-X','-0','skin.ccskin.zip','manifest.json', ...new Set(Object.values(model.art))],{cwd:dir});
   return dir+'/skin.ccskin.zip';
+}
+async function checkPinDirection(page, file) {
+  const preview = await page.getAttribute('[data-edition] a[href^="/?trySkin="]', 'href');
+  const order = async girlLeft => {
+    await page.goto('/admin/settings');
+    await page.selectOption('#Input_HomeGirlOnLeft',String(girlLeft));
+    await submit(page,'[data-settings-form] button[type=submit]');
+    await page.waitForSelector('.admin-flash');
+  };
+  const check = async (url,leftRole,mirrored) => {
+    await page.goto(url);
+    assert.equal(await page.locator('.season-pin:visible').count(),2);
+    for (const role of ['boy','girl']) {
+      const side = role === leftRole ? 'left' : 'right';
+      const portrait = page.locator('.person-' + side + ' [data-person=' + role + ']');
+      const result = await portrait.evaluate(el => {
+        const pin = getComputedStyle(el.querySelector('.season-pin'));
+        return {
+          image:pin.backgroundImage,
+          scale:pin.transform === 'none' ? 1 : new DOMMatrixReadOnly(pin.transform).a,
+          wrapper:getComputedStyle(el).transform,
+          avatar:getComputedStyle(el.querySelector('.avatar')).transform
+        };
+      });
+      assert.ok(result.image.includes('/' + role + '.webp'),role);
+      assert.equal(result.scale,mirrored ? -1 : 1,role);
+      assert.equal(result.wrapper,'none');
+      assert.equal(result.avatar,'none');
+    }
+  };
+  await check(preview,'boy',false);
+  try {
+    await order(true);
+    await check(preview,'girl',true);
+    await check('/','girl',false); // 未声明镜像的内置皮肤保留原方向。
+    await page.goto('/admin/skins');
+    await page.setInputFiles('#skin-upload [name=package]',file);
+    await page.waitForSelector('[data-import-preview] article');
+    const rows = await page.locator('[data-import-preview] article').evaluateAll(articles =>
+      articles.map(article => [...article.querySelectorAll('img')].map(img => {
+        const transform = getComputedStyle(img).transform;
+        return [img.alt,transform === 'none' ? 1 : new DOMMatrixReadOnly(transform).a];
+      })));
+    const expected = [['插画',1],['女生挂件',-1],['男生挂件',-1]];
+    assert.deepEqual(rows,[expected,expected]);
+    await page.setInputFiles('#skin-upload [name=package]',[]);
+  } finally {
+    await order(false);
+  }
+  await page.goto('/admin/skins');
 }
 async function run() {
   const browser = await engine.launch();
@@ -72,7 +122,9 @@ async function run() {
     assert.match(await boy.innerText('main'),/已经安装/);
     await push(pack(1,'新名字'));
     assert.match(await boy.innerText('main'),/更高版本/);
-    await push(pack(2));
+    const directional = pack(2,'灯火',{mirrorPinsOnSwap:true});
+    await push(directional);
+    await checkPinDirection(boy,directional);
     await submit(boy,'[value=rollback]');
     assert.match(await boy.innerText('[data-edition] h3'),/v1/);
     const first = await boy.getAttribute('[data-edition]','data-edition');
