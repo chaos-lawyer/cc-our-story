@@ -64,19 +64,19 @@
     display: grid; place-items: center; background: #8da4b3; color: white;
     border: 3px solid var(--surface); box-shadow: var(--shadow-sm); font: 500 22px var(--serif);
 }
-.pc-portraits .avatar:last-child { background: #ca8292 }
+.pc-portraits .person-right .avatar { background: #ca8292 }
 .pc-portraits img { width: 100%; height: 100%; object-fit: cover; min-height: 0 }
-.pc-portraits i {
-    display: grid; place-items: center; z-index: 1; width: 28px; height: 28px; margin-inline: -7px;
+.pc-portraits > i {
+    display: grid; place-items: center; z-index: 2; width: 28px; height: 28px; margin-inline: -7px;
     border-radius: 50%; background: var(--surface); color: var(--pink); box-shadow: var(--shadow-sm)
 }
-.pc-portraits i .icon { fill: currentColor; width: 15px }
+.pc-portraits > i .icon { fill: currentColor; width: 15px }
 .pc-toolbar { justify-content: center; margin: 20px auto 14px; gap: 12px }
 .pc-page :is(.pc-soft,.pc-primary) { border-radius: 99px; padding: 8px 18px; text-align: center }
 .pc-page .pc-soft, .pc-page [aria-current=page] { background: var(--pink-soft) }
-.pc-page .pc-primary { background: #a23e5c; color: white }
-.pc-page .pc-primary:hover { background: #8f3352 }
-:root[data-theme=dark] .pc-page .pc-primary { background: var(--pink-dark); color: var(--paper) }
+.pc-page .pc-primary { background: var(--season-primary, #a23e5c); color: var(--season-onPrimary, white) }
+.pc-page .pc-primary:hover { background: color-mix(in srgb, var(--season-primary, #a23e5c) 86%, var(--ink)) }
+:root[data-theme=dark] .pc-page .pc-primary { background: var(--season-primary, var(--pink-dark)); color: var(--season-onPrimary, var(--paper)) }
 .pc-toolbar > a { min-width: min(40%,168px) }
 .pc-links { justify-content: center; gap: 0 18px; margin: -4px 0 10px }
 .pc-links [aria-current] { border-radius: 12px; padding-inline: 9px }

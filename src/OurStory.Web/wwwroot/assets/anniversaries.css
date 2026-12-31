@@ -1,16 +1,16 @@
 /* 纪念日：总览、固定高度时间轴与即将到来。 */
 .memory-page,
 .anniversary-detail-page {
-    --memory-bg: #f6f4f3;
-    --memory-surface: #fff;
-    --memory-surface-soft: #fbf9f8;
-    --memory-ink: #292527;
-    --memory-muted: #777073;
-    --memory-faint: #aaa3a6;
-    --memory-line: #e9e4e4;
-    --memory-line-strong: #d9d2d4;
-    --memory-accent: #b85e75;
-    --memory-accent-soft: #f9eaf0;
+    --memory-bg: var(--paper);
+    --memory-surface: var(--surface);
+    --memory-surface-soft: var(--surface-soft);
+    --memory-ink: var(--ink);
+    --memory-muted: var(--muted);
+    --memory-faint: var(--faint);
+    --memory-line: var(--line);
+    --memory-line-strong: var(--line-strong);
+    --memory-accent: var(--pink-dark);
+    --memory-accent-soft: var(--pink-soft);
     --memory-love: #ca627e;
     --memory-birthday: #c68a3c;
     --memory-firstmeeting: #9a6eb0;
@@ -26,22 +26,12 @@
     overflow: hidden;
     color: var(--memory-ink);
     background:
-        radial-gradient(circle at 8% 4%, rgba(205, 111, 139, .06), transparent 25%),
+        radial-gradient(circle at 8% 4%, color-mix(in srgb, var(--memory-accent) 7%, transparent), transparent 25%),
         var(--memory-bg);
 }
 
 :root[data-theme="dark"] .memory-page,
 :root[data-theme="dark"] .anniversary-detail-page {
-    --memory-bg: #151416;
-    --memory-surface: #1e1c1f;
-    --memory-surface-soft: #242124;
-    --memory-ink: #f2edef;
-    --memory-muted: #b5adb0;
-    --memory-faint: #756f72;
-    --memory-line: #322f32;
-    --memory-line-strong: #494449;
-    --memory-accent: #e18ba1;
-    --memory-accent-soft: #38252c;
     --memory-love: #e2839b;
     --memory-birthday: #dfa65d;
     --memory-firstmeeting: #c598da;

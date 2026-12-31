@@ -15,6 +15,8 @@ public sealed record SkinManifest(string Format, int Schema, string Key, int Ver
     // 旧包的摘要包含序列化后的清单，默认值必须保持省略。
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool MirrorPinsOnSwap { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool PinsOnTop { get; init; }
 
     public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) {
         PropertyNameCaseInsensitive = false, AllowDuplicateProperties = false, MaxDepth = 6,
@@ -40,8 +42,8 @@ public sealed record SkinManifest(string Format, int Schema, string Key, int Ver
             !(a.Key is "hero" or "calendar" || (Schema == 2 && a.Key is "avatarBoy" or "avatarGirl" or "corner")) ||
             a.Value == null || !Regex.IsMatch(a.Value, @"\A[a-z0-9-]{1,48}\.(webp|png|jpg)\z")))
             throw new InvalidDataException("请检查 art 中的插画位置和文件名。");
-        if (MirrorPinsOnSwap && (Schema != 2 || !(Art.ContainsKey("avatarBoy") || Art.ContainsKey("avatarGirl"))))
-            throw new InvalidDataException("启用挂件镜像需要 v2 皮肤和至少一张头像挂件。");
+        if ((MirrorPinsOnSwap || PinsOnTop) && (Schema != 2 || !(Art.ContainsKey("avatarBoy") || Art.ContainsKey("avatarGirl"))))
+            throw new InvalidDataException("挂件镜像或顶部佩戴需要 v2 皮肤和至少一张头像挂件。");
         string[] keys = Schema == 1 ? ["accent", "wash"] : AllColors;
         foreach (var colors in new[] { Light, Dark }) {
             if (colors == null || colors.Count != keys.Length || keys.Any(k => !Color(colors.GetValueOrDefault(k))))

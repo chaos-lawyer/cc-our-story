@@ -18,9 +18,9 @@
     </header>
     <section class="pc-cover">
         <div class="pc-portraits" aria-label="@(site.BoyName)与@(site.GirlName)">
-            <partial name="_Avatar" model="Avatar(first)" />
+            <div class="person-left"><div class="season-portrait" data-person="@(first == UserRole.Girl ? "girl" : "boy")"><partial name="_Avatar" model="Avatar(first)" /><i class="season-pin" aria-hidden="true"></i></div></div>
             <i>@Icon("heart")</i>
-            <partial name="_Avatar" model="Avatar(second)" />
+            <div class="person-right"><div class="season-portrait" data-person="@(second == UserRole.Girl ? "girl" : "boy")"><partial name="_Avatar" model="Avatar(second)" /><i class="season-pin" aria-hidden="true"></i></div></div>
         </div>
         <h1>恋爱公约</h1>
         <p><span>因为想和你走很远，</span><span>所以有些事情，我们提前说好。</span></p>

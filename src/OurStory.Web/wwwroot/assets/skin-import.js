@@ -15,6 +15,7 @@
     const pins = girlLeft ? ['avatarGirl','avatarBoy'] : ['avatarBoy','avatarGirl'];
     const title = document.createElement('b');
     title.textContent = name + ' · v' + (pack?.version || 1) + ' · ' + Math.ceil(file.size/1024) + ' KiB · ' + (labels.map(o=>o.text).join('、') || '不限节日');
+    if (pack?.pinsOnTop === true) title.append(' · 头像顶部佩戴');
     out.append(title);
     for (const scheme of ['light','dark']) {
       const day = scheme === 'light', article = document.createElement('article');

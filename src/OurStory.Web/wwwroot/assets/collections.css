@@ -40,7 +40,7 @@
 .sc-cover { display:flex; position:relative; align-items:center; border-radius:8px 26px 26px 8px; background:linear-gradient(125deg,var(--card-rose),var(--card-peach)); min-height:200px; isolation:isolate; overflow:hidden; box-shadow:var(--shadow-sm) }
 .sc-cover.sc-trip { background:linear-gradient(115deg,var(--card-blue),var(--card-mint)) }
 .sc-cover::before { content:""; position:absolute; inset:0 auto 0 12px; border-left:1px dashed var(--line-strong) }
-.sc-cover svg { position:absolute; height:100%; width:66%; bottom:0; right:0; color:#cb617f; z-index:-1; opacity:.74 }
+.sc-cover svg { position:absolute; height:100%; width:66%; bottom:0; right:0; color:var(--season-ring, #cb617f); z-index:-1; opacity:.74 }
 .sc-trip svg { color:#478673 }
 .sc-cover > div { padding:30px 28% 35px 34px }
 .sc-cover :is(small,time) { font:600 12px/1.6 var(--sans); letter-spacing:.065em; color:var(--ink); opacity:.8 }

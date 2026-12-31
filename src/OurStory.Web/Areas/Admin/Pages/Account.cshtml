@@ -68,9 +68,14 @@
     <h2 id="avatar-title">@Icon("user-round")我的头像</h2>
     @Html.AntiForgeryToken()
     <div class="avatar-row">
-        <div class="avatar-current">
+        @{ var person = User.Role() == UserRole.Girl ? "girl" : User.Role() == UserRole.Boy ? "boy" : null; }
+        <div class="avatar-current season-portrait" data-person="@person">
             @Icon("user-round")
             <img src="@(string.IsNullOrWhiteSpace(avatar) ? null : avatar)" alt="当前头像" data-avatar-current>
+            @if (person != null)
+            {
+                <i class="season-pin" aria-hidden="true"></i>
+            }
         </div>
         <div>
             <p>「@site.RoleName(User.Role())」的头像跟随站点访问设置。开启访客访问后，访客也能看到裁剪后的头像。</p>

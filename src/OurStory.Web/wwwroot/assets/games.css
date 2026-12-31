@@ -5,9 +5,9 @@
     --sky: var(--card-lilac);
     --iris: #65569d;
     --sheet: var(--surface);
-    --stamp: #be546f;
-    --back: #fbe0df;
-    --soft: #fff1ea;
+    --stamp: var(--pink-dark);
+    --back: var(--pink-soft);
+    --soft: var(--surface-soft);
     width: min(100%, 738px);
     min-height: 80vh;
     margin: 0 auto;
@@ -17,7 +17,7 @@
     overflow-wrap: anywhere;
 }
 [data-theme="dark"] .games-page {
-    --iris: #c6beff; --stamp: #f49fb1; --back: #532f40; --soft: #453340;
+    --iris: #c6beff;
 }
 .games-page [hidden] { display: none !important }
 .games-page :is(h1, h2, p) { margin: 0 }

@@ -21,8 +21,8 @@
 .cl-page [hidden] { display:none }
 .cl-page .icon { font-size:18px; flex:none }
 .cl-page [aria-current=page], .cl-page .cl-pill, .cl-page .cl-primary { padding:0 18px; background:var(--pink-soft); border-radius:99px }
-.cl-page .cl-primary { background:#aa3f5f; color:white; flex:none }
-.cl-page .cl-primary:hover { background:#93344f }
+.cl-page .cl-primary { background:var(--season-primary, #aa3f5f); color:var(--season-onPrimary, white); flex:none }
+.cl-page .cl-primary:hover { background:color-mix(in srgb, var(--season-primary, #aa3f5f) 86%, var(--ink)) }
 .cl-page .cl-danger { color:var(--danger-strong) }
 .cl-heading,.cl-heading span,.cl-links,.cl-actions,.cl-tabs,.cl-progress,.cl-group header,.cl-pager {
     display:flex; align-items:center; gap:12px
@@ -84,7 +84,7 @@
 .cl-item[data-selected=true] { border-color:color-mix(in srgb,var(--pink) 65%,transparent) }
 .cl-toggle button { width:44px; height:44px }
 .cl-toggle button span { display:grid; place-items:center; width:24px; height:24px; border:1.5px solid var(--muted); border-radius:50% }
-.is-done .cl-toggle span { border:none; color:#fff; background:#b84867 }
+.is-done .cl-toggle span { border:none; color:var(--season-onPrimary, #fff); background:var(--season-primary, #b84867) }
 .cl-toggle .icon { stroke-width:3 }
 .cl-copy { padding:9px 0 7px; min-width:0 }
 .cl-copy h2 { font:600 17px/1.55 var(--sans); padding-right:66px }

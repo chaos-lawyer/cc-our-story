@@ -9,13 +9,17 @@
     var initial = System.Globalization.StringInfo.GetNextTextElement(Model.Name);
 }
 <span class="story-author" data-author="@key" title="@label · @Model.Name">
-    <span class="story-author-avatar" aria-hidden="true">
+    <span class="story-author-avatar" data-person="@(key is "boy" or "girl" ? key : null)" aria-hidden="true">
         @initial
         @if (!string.IsNullOrWhiteSpace(Model.Avatar))
         {
             <span data-cover>
                 <img src="@Model.Avatar" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">
             </span>
+        }
+        @if (key is "boy" or "girl")
+        {
+            <i class="season-pin" aria-hidden="true"></i>
         }
     </span>
     <span class="story-author-label">记录人，@label，</span>

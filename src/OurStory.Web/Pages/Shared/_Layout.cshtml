@@ -51,6 +51,7 @@
 <!doctype html>
 <html lang="zh-CN" class="@(skin?.Id != null ? "is-dressed" : null)" data-color-mode="@site.ColorMode" data-reduce-motion="@(reduceMotion ? "true" : null)"
       data-skin="@skin?.Id" data-skin-level="@skin?.Level" data-pattern="@skin?.Pattern" data-reaction="@skin?.Reaction"
+      data-pins-on-top="@(skin?.PinsOnTop == true ? "true" : null)"
       data-site-day="@skin?.Day" data-site-zone="@skin?.Zone" data-next-day="@skin?.NextDay" style="@skin?.Style">
 <head>
     <meta charset="utf-8">

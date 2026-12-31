@@ -92,7 +92,7 @@
 .calendar-day-count { position: absolute; top: 8px; right: 8px; display: grid; min-width: 16px; height: 16px; padding: 0 4px; place-items: center; border-radius: 999px; background: var(--surface-muted, var(--cal-line)); color: var(--cal-muted); font: 700 8px/1 Arial, sans-serif }
 .calendar-day.is-weekend .calendar-day-number { color: color-mix(in srgb, var(--cal-accent) 50%, var(--cal-muted)) }
 .calendar-day.has-records .calendar-day-number { color: var(--cal-ink) }
-.calendar-day.is-today .calendar-day-number { background: var(--cal-accent); color: #fff; box-shadow: 0 3px 9px color-mix(in srgb, var(--cal-accent) 42%, transparent) }
+.calendar-day.is-today .calendar-day-number { background: var(--season-primary, var(--cal-accent)); color: var(--season-onPrimary, #fff); box-shadow: 0 3px 9px color-mix(in srgb, var(--cal-accent) 42%, transparent) }
 
 .calendar-agenda { min-width: 0; min-height: 0; overflow: hidden; contain: size; display: flex; flex-direction: column; border-left: 1px solid var(--cal-line); background: var(--cal-surface-soft) }
 .calendar-agenda > header { padding: 24px 24px 20px; border-bottom: 1px solid var(--cal-line) }

@@ -158,6 +158,24 @@ public sealed class SkinTests {
     }
 
     [Fact]
+    public void TopPlacementIsOptionalAndRequiresAnAvatarPin() {
+        var design = Pumpkin with { Art = new() { ["hero"]="hero.png", ["avatarGirl"]="hero.png" } };
+        var original = JsonSerializer.Serialize(design, SkinManifest.Json);
+        Assert.DoesNotContain("pinsOnTop", original);
+        var optedIn = JsonSerializer.Serialize(design with { PinsOnTop = true }, SkinManifest.Json);
+        var pack = SkinPackage.Parse(Pack(optedIn), "test.zip");
+        var clock = TestDoubles.Clock();
+        bool OnTop(SkinManifest skin, string level) =>
+            SkinState.Create(1, clock, clock.Today, new SkinChoice("test", skin, "/"), level).PinsOnTop;
+        Assert.False(OnTop(design, "full"));
+        Assert.False(OnTop(pack.Design, "color"));
+        Assert.True(OnTop(pack.Design, "pins"));
+        Assert.True(OnTop(pack.Design, "full"));
+        Assert.Throws<InvalidDataException>(() =>
+            (pack.Design with { Art = new() { ["hero"]="hero.png" } }).Validate());
+    }
+
+    [Fact]
     public void MirroringIsOptInAndOnlyAppliesToAvatarPins() {
         var design = Pumpkin with { Art = new() { ["hero"]="hero.png", ["avatarBoy"]="hero.png" } };
         var original = JsonSerializer.Serialize(design, SkinManifest.Json);

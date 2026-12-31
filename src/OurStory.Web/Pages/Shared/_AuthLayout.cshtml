@@ -1,25 +1,39 @@
 @inject AssetVersionProvider Assets
+@inject SkinLibrary Wardrobe
+@{
+    var skin = User.IsOwner() && User.UserId() is int wearer
+        ? await Wardrobe.State(wearer, Context.RequestAborted)
+        : await Wardrobe.GuestState(Context.RequestAborted);
+}
 @*
     登录页：用后台那套样式，不加载前台主题的脚本。
 *@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" class="@(skin?.Id != null ? "is-dressed" : null)"
+      data-skin="@skin?.Id" data-skin-level="@skin?.Level" data-pattern="@skin?.Pattern" data-reaction="@skin?.Reaction"
+      data-site-day="@skin?.Day" data-site-zone="@skin?.Zone" data-next-day="@skin?.NextDay" style="@skin?.Style">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-    <meta name="theme-color" content="#fffaf8" media="(prefers-color-scheme: light)">
-    <meta name="theme-color" content="#17151b" media="(prefers-color-scheme: dark)">
+    <meta name="theme-color" content="#fffaf8" media="(prefers-color-scheme: light)" data-theme-color="light">
+    <meta name="theme-color" content="#17151b" media="(prefers-color-scheme: dark)" data-theme-color="dark">
     <title>@ViewData["Title"] · CC Our Story</title>
     <link rel="icon" href="/favicon.ico">
     <link rel="stylesheet" href="@Assets.Url("assets/variables.css")">
     <link rel="stylesheet" href="@Assets.Url("assets/admin.css")">
     <link rel="stylesheet" href="@Assets.Url("assets/shell.css")">
+    @if (skin != null)
+    {
+        <link rel="stylesheet" href="@Assets.Url("assets/season.css")">
+        <script defer src="@Assets.Url("assets/season.js")"></script>
+    }
     <link rel="manifest" href="/manifest.webmanifest">
     <script src="@Assets.Url("assets/pwa.js")" defer></script>
     <script nonce="@Context.Items["ScriptNonce"]">
         (function () {
             var mode = null;
             try { mode = localStorage.getItem('cc-color-mode'); } catch (e) {}
+            document.documentElement.dataset.themeMode = mode === 'light' || mode === 'dark' ? mode : 'auto';
             if (mode !== 'light' && mode !== 'dark') {
                 mode = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
             }

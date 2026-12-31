@@ -3,7 +3,7 @@
     "format": "ccskin",
     "schema": 2,
     "key": "sparks",
-    "version": 1,
+    "version": 2,
     "name": "烟火初绽",
     "suggestedFestivals": [
       "new-year"
@@ -36,10 +36,10 @@
     },
     "art": {
       "hero": "hero.webp",
-      "calendar": "boy.webp",
+      "calendar": "calendar.webp",
       "avatarBoy": "boy.webp",
       "avatarGirl": "girl.webp",
-      "corner": "girl.webp"
+      "corner": "corner.webp"
     },
     "pattern": "stars",
     "reaction": "stars"
@@ -48,7 +48,7 @@
     "format": "ccskin",
     "schema": 2,
     "key": "lanterns",
-    "version": 1,
+    "version": 2,
     "name": "桃枝灯暖",
     "suggestedFestivals": [
       "lunar-eve",
@@ -82,10 +82,10 @@
     },
     "art": {
       "hero": "hero.webp",
-      "calendar": "boy.webp",
+      "calendar": "calendar.webp",
       "avatarBoy": "boy.webp",
       "avatarGirl": "girl.webp",
-      "corner": "girl.webp"
+      "corner": "corner.webp"
     },
     "pattern": "petals",
     "reaction": "petals"
@@ -94,7 +94,7 @@
     "format": "ccskin",
     "schema": 2,
     "key": "roses",
-    "version": 1,
+    "version": 2,
     "name": "玫瑰来信",
     "suggestedFestivals": [
       "valentine"
@@ -127,10 +127,10 @@
     },
     "art": {
       "hero": "hero.webp",
-      "calendar": "boy.webp",
+      "calendar": "calendar.webp",
       "avatarBoy": "boy.webp",
       "avatarGirl": "girl.webp",
-      "corner": "girl.webp"
+      "corner": "corner.webp"
     },
     "pattern": "hearts",
     "reaction": "hearts"
@@ -139,7 +139,7 @@
     "format": "ccskin",
     "schema": 2,
     "key": "tangyuan",
-    "version": 1,
+    "version": 2,
     "name": "一碗团圆",
     "suggestedFestivals": [
       "lantern"
@@ -172,10 +172,10 @@
     },
     "art": {
       "hero": "hero.webp",
-      "calendar": "boy.webp",
+      "calendar": "calendar.webp",
       "avatarBoy": "boy.webp",
       "avatarGirl": "girl.webp",
-      "corner": "girl.webp"
+      "corner": "corner.webp"
     },
     "pattern": "stars",
     "reaction": "stars"
@@ -184,7 +184,7 @@
     "format": "ccskin",
     "schema": 2,
     "key": "bamboo",
-    "version": 1,
+    "version": 2,
     "name": "粽叶清香",
     "suggestedFestivals": [
       "dragon-boat"
@@ -217,10 +217,10 @@
     },
     "art": {
       "hero": "hero.webp",
-      "calendar": "boy.webp",
+      "calendar": "calendar.webp",
       "avatarBoy": "boy.webp",
       "avatarGirl": "girl.webp",
-      "corner": "girl.webp"
+      "corner": "corner.webp"
     },
     "pattern": "leaves",
     "reaction": "petals"
@@ -229,7 +229,7 @@
     "format": "ccskin",
     "schema": 2,
     "key": "magpies",
-    "version": 1,
+    "version": 2,
     "name": "鹊桥星河",
     "suggestedFestivals": [
       "qixi"
@@ -262,10 +262,10 @@
     },
     "art": {
       "hero": "hero.webp",
-      "calendar": "boy.webp",
+      "calendar": "calendar.webp",
       "avatarBoy": "boy.webp",
       "avatarGirl": "girl.webp",
-      "corner": "girl.webp"
+      "corner": "corner.webp"
     },
     "pattern": "stars",
     "reaction": "stars"
@@ -274,7 +274,7 @@
     "format": "ccskin",
     "schema": 2,
     "key": "moon",
-    "version": 1,
+    "version": 2,
     "name": "桂花月兔",
     "suggestedFestivals": [
       "mid-autumn"
@@ -307,10 +307,10 @@
     },
     "art": {
       "hero": "hero.webp",
-      "calendar": "boy.webp",
+      "calendar": "calendar.webp",
       "avatarBoy": "boy.webp",
       "avatarGirl": "girl.webp",
-      "corner": "girl.webp"
+      "corner": "corner.webp"
     },
     "pattern": "stars",
     "reaction": "stars"
@@ -319,7 +319,7 @@
     "format": "ccskin",
     "schema": 2,
     "key": "pumpkin",
-    "version": 1,
+    "version": 2,
     "name": "南瓜小夜灯",
     "suggestedFestivals": [
       "halloween"
@@ -364,7 +364,7 @@
     "format": "ccskin",
     "schema": 2,
     "key": "winter",
-    "version": 1,
+    "version": 2,
     "name": "冬青与雪",
     "suggestedFestivals": [
       "christmas"
@@ -397,10 +397,10 @@
     },
     "art": {
       "hero": "hero.webp",
-      "calendar": "boy.webp",
+      "calendar": "calendar.webp",
       "avatarBoy": "boy.webp",
       "avatarGirl": "girl.webp",
-      "corner": "girl.webp"
+      "corner": "corner.webp"
     },
     "pattern": "snow",
     "reaction": "stars"

@@ -13,6 +13,10 @@
     --season-primary: var(--sl-primary, #ac425f);
     --season-onPrimary: var(--sl-onPrimary, #ffffff);
     --season-ring: var(--sl-ring, #df728d);
+    --pink: var(--season-ring);
+    --pink-dark: var(--season-accent);
+    --pink-soft: var(--season-wash);
+    --pink-softer: var(--surface-soft);
 }
 :root.is-dressed[data-theme=dark] {
     --paper: var(--sd-paper, #17151b);
@@ -26,6 +30,10 @@
     --season-primary: var(--sd-primary, #f0a3b6);
     --season-onPrimary: var(--sd-onPrimary, #33222b);
     --season-ring: var(--sd-ring, #ef91a8);
+    --pink: var(--season-ring);
+    --pink-dark: var(--season-accent);
+    --pink-soft: var(--season-wash);
+    --pink-softer: var(--surface-soft);
 }
 :root.is-dressed {
     --nav-bg: var(--season-nav);
@@ -33,26 +41,35 @@
     --surface-soft: color-mix(in srgb,var(--surface) 78%,var(--season-wash));
     --surface-muted: color-mix(in srgb,var(--surface) 36%,var(--season-wash));
     --line-strong: color-mix(in srgb,var(--line) 75%,var(--season-accent));
-    --hero-bg: radial-gradient(ellipse at 50% 47%,var(--surface) 0,transparent 64%),linear-gradient(141deg,var(--season-wash),var(--paper) 60%,var(--season-wash));
+    --hero-bg: linear-gradient(var(--season-nav),transparent 140px),
+        radial-gradient(ellipse at 50% 47%,var(--surface) 0,transparent 64%),
+        linear-gradient(141deg,var(--season-wash),var(--paper) 60%,var(--season-wash));
     --footer-bg: var(--season-nav);
     --footer-ink: var(--muted);
+    --card-rose: var(--season-wash);
+    --scrollbar-track: var(--paper);
+    --scrollbar-thumb: var(--line-strong);
+    --scrollbar-thumb-hover: var(--season-accent);
 }
-:root.is-dressed :is(.site-nav,.mobile-dock,.more-places,.home-hero,.home-actions,.home-links,.daily-note,
-    .section-title,.moments-heading,.moment-card,.recent-card,.letter-filters,.days-title,.wardrobe,.nest:has(#inbox),.nest:has([data-letter])) {
-    --pink-dark:var(--season-accent);
-    --pink-soft:var(--season-wash);
-    --pink-softer:var(--surface-soft);
-}
-:root.is-dressed .site-nav, :root.is-dressed.dock-ready .use-dock .site-nav:is(.is-scrolled,:has(~ main.nest)),
+:root.is-dressed .site-footer { border-top: 1px solid var(--line) }
+:root.is-dressed .site-footer :is(p, > span) { color: var(--footer-ink) }
+/* 首页置顶时透出首屏渐变。内页和滚动后的顶栏仍要遮住下方正文。 */
+:root.is-dressed .site-nav:is(.is-scrolled, :not(:has(~ main > .home-hero))),
 :root.is-dressed.dock-ready .mobile-dock {
     background:var(--season-nav); box-shadow:0 1px 0 var(--line)
 }
+:root.is-dressed :is(.admin-side, .admin-bar) { background: var(--season-nav) }
 :root.is-dressed :is(.home-hero h1 span,.heart,.together-letter .icon,.heart-count .icon,.logo .icon) { color:var(--season-primary) }
 :root.is-dressed .site-nav nav .active, :root.is-dressed .mobile-dock > :is([aria-current],.is-active) {
     color:var(--season-accent); background:var(--season-wash); border-radius:14px
 }
 :root.is-dressed .nest button.primary,:root.is-dressed .mobile-dock .dock-compose span,
 :root.is-dressed .admin-link { background:var(--season-primary); color:var(--season-onPrimary) }
+:root.is-dressed :is(.btn:not(.btn-ghost,.btn-danger,.btn-solid-danger,:disabled,.is-busy):hover,
+    .auth-card button:hover, .comment-form button:hover, .article-body form.protected input.submit:hover) {
+    background: var(--season-primary); color: var(--season-onPrimary)
+}
+:root.is-dressed ::selection { background: var(--season-primary); color: var(--season-onPrimary) }
 :root.is-dressed .feature-card { background:linear-gradient(150deg,var(--season-wash),var(--surface-soft)); box-shadow:inset 0 0 0 1px var(--line) }
 :root.is-dressed .feature-card:nth-child(2n) { background:linear-gradient(150deg,var(--surface),var(--surface-muted)) }
 :root.is-dressed .mem-day.picked {
@@ -60,6 +77,10 @@
 }
 :root.is-dressed .mem-day[aria-current=date] b { box-shadow:0 0 0 1.5px var(--season-accent); color:var(--season-accent) }
 :root.is-dressed .story-author-avatar { outline:1px solid var(--season-ring); outline-offset:1px }
+:root.is-dressed .story-author-avatar .season-pin { width:56%; bottom:-12%; left:-14% }
+:root.is-dressed .pc-portraits .season-portrait { display:block }
+:root.is-dressed .pc-portraits .season-portrait .avatar { outline-offset:2px }
+:root.is-dressed .avatar-current.season-portrait { outline:2px solid var(--season-ring); outline-offset:3px }
 :root.is-dressed .season-portrait .avatar { outline:2px solid var(--season-ring); outline-offset:3px; background:var(--season-accent) }
 :root.is-dressed .season-portrait .avatar span { color:var(--season-wash) }
 :root.is-dressed .season-pin {
@@ -69,6 +90,10 @@
 }
 :root.is-dressed [data-person=girl] .season-pin { background-image:var(--ss-avatarGirl,none) }
 :root.is-dressed .person-right .season-pin { right:-12%; left:auto }
+:root.is-dressed[data-pins-on-top=true] .season-pin {
+    inset:-16% auto auto 5%; width:90%; aspect-ratio:3.5;
+    filter:drop-shadow(0 1px 1px #482a331f)
+}
 :root.is-dressed .person-right [data-person=boy] .season-pin,
 :root.is-dressed .person-left [data-person=girl] .season-pin { transform:var(--ss-swapped-pin,none) }
 :root.is-dressed[data-skin-level=color] .season-pin { display:none }
@@ -86,7 +111,7 @@
     content:var(--season-symbol); position:absolute; top:14%; left:18%; color:var(--season-accent); opacity:.25;
     font-size:clamp(12px,1.55vw,22px); text-shadow:6vw 9rem, -12vw 16rem, 20vw 1.5rem, 56vw 6rem, 45vw 0, 76vw 17rem, 63vw 21rem,-4vw 23rem;
 }
-.is-dressed[data-skin-level=full] :is(.home-actions h2,.nest:has(.letter-filters) header h1,.days-title h1,.moments-heading h1)::after {
+.is-dressed[data-skin-level=full] :where(.home-actions h2,.nest:has(.letter-filters) header h1,.days-title h1,.moments-heading h1)::after {
     content:"";display:inline-block;vertical-align:middle;margin-inline-start:.3em;
     width:1.45em;height:1.45em;background:var(--ss-corner,none) center/contain no-repeat;pointer-events:none
 }
@@ -100,9 +125,13 @@
     :root.is-dressed[data-skin-level=full] .season-scene {background-size:9vw auto,12vw auto;background-position:left 2% top 94px, right 2% top 94px}
 }
 @media(max-width:760px) {
+    /* 与首屏渐变起点和浏览器主题色相同，填满刘海区域预留的内边距。 */
+    :root.is-dressed body.use-dock:has(main > .home-hero) {
+        background: linear-gradient(var(--season-nav),var(--season-nav)) top / 100% env(safe-area-inset-top) no-repeat var(--paper)
+    }
     :root.is-dressed[data-skin-level=full] .hero-content {padding-top:113px}
     :root.is-dressed[data-skin-level=full] .season-scene {
-        background-size:clamp(44px,14vw,66px) 54px,clamp(57px,18vw,87px) 60px;
+        background-size:54px 54px,70px 60px;
         background-position:left 5% top 60px, right 5% top 59px
     }
     .season-scene::after {top:84px;text-shadow:17vw -.6rem,42vw 0,69vw 8rem,-12vw 7rem}

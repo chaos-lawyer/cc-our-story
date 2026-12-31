@@ -16,7 +16,7 @@
 .home-hero:before {
     width: 420px;
     height: 420px;
-    border: 1px solid rgba(223, 114, 141, .13);
+    border: 1px solid color-mix(in srgb, var(--pink) 16%, transparent);
     left: -180px;
     top: 200px;
 }
@@ -283,13 +283,13 @@ button.heart.is-capped > .icon { animation: none }
     border: 1px solid transparent;
     border-radius: 13px;
     background: linear-gradient(var(--surface-soft), var(--surface-soft)) padding-box,
-                linear-gradient(145deg, rgba(223, 114, 141, .2), transparent 55%, rgba(177, 153, 220, .2)) border-box;
+                linear-gradient(145deg, color-mix(in srgb, var(--pink) 24%, transparent), transparent 55%, color-mix(in srgb, var(--pink-dark) 20%, transparent)) border-box;
 }
 .board-grid strong { position: relative; font: 400 23px Georgia, serif; letter-spacing: -.03em; font-variant-numeric: tabular-nums }
 .board-grid span { font-size: 9px; color: var(--faint); letter-spacing: .08em }
 .board-grid strong.is-milestone {
     color: var(--pink-dark);
-    text-shadow: 0 0 10px rgba(223, 114, 141, .22);
+    text-shadow: 0 0 10px color-mix(in srgb, var(--pink) 28%, transparent);
 }
 .board-grid strong.is-milestone:after {
     content: "";
@@ -362,7 +362,7 @@ button.heart.is-capped > .icon { animation: none }
     animation: celebration-banner 3.2s ease forwards;
 }
 
-.celebration-banner small { display: block; margin-top: 3px; color: #f4afc0; font: 700 8px/1.4 Arial, sans-serif; letter-spacing: .22em }
+.celebration-banner small { display: block; margin-top: 3px; color: var(--pink); font: 700 8px/1.4 Arial, sans-serif; letter-spacing: .22em }
 
 .together-letter {
     margin: 0 0 14px;
@@ -668,7 +668,7 @@ button.heart.is-capped > .icon { animation: none }
 @keyframes heart-tap { 0% { transform: scale(1) } 32% { transform: scale(1.24) } 100% { transform: scale(1) } }
 @keyframes count-bump {
     0%, 100% { color: var(--ink); text-shadow: none }
-    45% { color: var(--pink-dark); text-shadow: 0 0 8px rgba(223, 114, 141, .32) }
+    45% { color: var(--pink-dark); text-shadow: 0 0 8px color-mix(in srgb, var(--pink) 36%, transparent) }
 }
 @keyframes feedback-remind { 50% { opacity: .58 } }
 @keyframes celebration-burst {

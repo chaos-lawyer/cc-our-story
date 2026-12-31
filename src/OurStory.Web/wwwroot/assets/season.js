@@ -34,7 +34,7 @@
     const style = document.createElement('span').style;
     style.cssText = state?.style || '';
     for (const key of style) if (/^--s[lds]-/.test(key)) root.style.setProperty(key,style.getPropertyValue(key));
-    for (const [key,value] of Object.entries({skin:state?.id,skinLevel:state?.level,pattern:state?.pattern,reaction:state?.reaction})) {
+    for (const [key,value] of Object.entries({skin:state?.id,skinLevel:state?.level,pattern:state?.pattern,reaction:state?.reaction,pinsOnTop:state?.pinsOnTop})) {
       if (value) root.dataset[key] = value; else delete root.dataset[key];
     }
     if (!state?.id) bars.forEach(bar => { bar.content = (root.dataset.themeMode === 'auto' ? bar.dataset.themeColor : root.dataset.theme) === 'dark' ? '#17151b' : '#fffaf8'; });

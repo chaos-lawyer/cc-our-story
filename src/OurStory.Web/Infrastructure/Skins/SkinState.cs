@@ -4,7 +4,7 @@ using OurStory.Core.Time;
 namespace OurStory.Web.Infrastructure;
 
 public sealed record SkinState(int Viewer, string Day, string Zone, long NextDay, string? Id, string Level,
-    string? Pattern, string? Reaction, string? Style, bool ReduceMotion = false) {
+    string? Pattern, string? Reaction, string? Style, bool ReduceMotion = false, bool PinsOnTop = false) {
     public static SkinState Create(int viewer, SiteClock clock, DateOnly day, SkinChoice? skin, string level) {
         var next = clock.ToUtc(day.AddDays(1).ToDateTime(TimeOnly.MinValue)).ToUnixTimeMilliseconds();
         var colors = new List<string>();
@@ -21,7 +21,8 @@ public sealed record SkinState(int Viewer, string Day, string Zone, long NextDay
         }
         return new(viewer, day.ToString("yyyy-MM-dd"), clock.TimeZone.Id, next, skin?.Id, level,
             level == "full" ? skin?.Design.Pattern : null, level == "full" ? skin?.Design.Reaction : null,
-            colors.Count > 0 ? string.Join(';',colors) : null);
+            colors.Count > 0 ? string.Join(';',colors) : null,
+            PinsOnTop: level != "color" && skin?.Design.PinsOnTop == true);
     }
 
     public static void Map(WebApplication app) {
