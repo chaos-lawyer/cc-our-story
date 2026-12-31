@@ -1,5 +1,5 @@
 @inject WeatherPreferences Preferences
-@inject CaiyunWeather Service
+@inject QWeatherService Service
 @{
     var current = await Preferences.ServiceAsync(User.UserId()!.Value, Context.RequestAborted);
     var credentials = Service.Credentials;
@@ -7,37 +7,56 @@
     var message = TempData["WeatherNotice"] as string;
     var state = current.Enabled ? (credentials.Configured ? "已开启" : "缺少凭证，已暂停") : "未开启";
     var source = credentials.Source switch {
-        "admin" => "已配置应用凭证 · 后台保存",
-        "deployment" => "已配置应用凭证 · 部署配置",
+        "admin" => "已配置 JWT 凭证 · 后台保存",
+        "deployment" => "已配置 JWT 凭证 · 部署配置",
         "unreadable" => "后台凭证无法读取，请重新填写或清除",
-        _ => "尚未配置应用凭证"
+        _ => "尚未配置 JWT 凭证"
     };
 }
 <section class="admin-panel weather-admin" id="weather" aria-labelledby="weather-title" data-credential-source="@credentials.Source">
     <h2 id="weather-title">@Icon("sun")天气服务</h2>
-    <p class="admin-panel-hint">彩云天气 · @state</p>
+    <p class="admin-panel-hint">和风天气 · @state</p>
     @if (!string.IsNullOrEmpty(message)) {
         <p class="weather-feedback" role="status">@message</p>
     }
     <p class="weather-source">@source</p>
     <details data-credential-editor open="@(!credentials.Configured)">
-        <summary>@(credentials.Configured ? "更换或管理凭证" : "配置彩云天气")</summary>
+        <summary>@(credentials.Configured ? "更换或管理凭证" : "配置和风天气")</summary>
         <form method="post" asp-page-handler="WeatherCredentials" asp-fragment="weather" data-weather-credentials autocomplete="off">
             <input type="hidden" name="credentialRevision" value="@credentials.Revision">
-            <p>填写<a href="https://platform.caiyunapp.com/" rel="noreferrer noopener" target="_blank">彩云开放平台</a>的应用凭证。两人共用，保存后立即生效，已有凭证不会显示在页面上。</p>
+            <p>按<a href="https://dev.qweather.com/docs/configuration/authentication/" rel="noreferrer noopener" target="_blank">和风天气 JWT 指南</a>生成 Ed25519 密钥对，在<a href="https://console.qweather.com/" rel="noreferrer noopener" target="_blank">控制台</a>为项目添加 JWT 凭据并上传公钥。本站用对应私钥自动签发短期令牌。</p>
+            <p>两人共用以下配置。保存后立即生效，已有凭证不会回显。更换时请重新填写全部五项。</p>
             @if (credentials.HasDeployment) {
                 <p>后台保存的凭证优先。清除后会恢复部署配置。</p>
             }
             <div class="field-grid">
                 <label class="field">
-                    <span>App Key</span>
-                    <input type="password" name="appKey" autocomplete="new-password" spellcheck="false" autocapitalize="none"
-                           maxlength="256" placeholder="应用 Key" required>
+                    <span>专属 API Host</span>
+                    <input type="text" name="apiHost" spellcheck="false" autocapitalize="none"
+                           maxlength="253" placeholder="示例 abc.xy.qweatherapi.com" required>
+                    <small>控制台 → 设置。只填主机名，省略 https:// 和路径。</small>
                 </label>
                 <label class="field">
-                    <span>App Secret</span>
-                    <input type="password" name="appSecret" autocomplete="new-password" spellcheck="false" autocapitalize="none"
-                           maxlength="1024" placeholder="应用 Secret" required>
+                    <span>开发者 ID（iss）</span>
+                    <input type="text" name="developerId" spellcheck="false" autocapitalize="none"
+                           maxlength="10" pattern="Q[A-Za-z0-9]{9}" placeholder="Q 开头的 10 位字母数字" required>
+                    <small>控制台 → 设置</small>
+                </label>
+                <label class="field">
+                    <span>项目 ID（sub）</span>
+                    <input type="text" name="projectId" spellcheck="false" autocapitalize="none"
+                           maxlength="64" placeholder="项目管理中的项目 ID" required>
+                </label>
+                <label class="field">
+                    <span>凭据 ID（kid）</span>
+                    <input type="text" name="keyId" spellcheck="false" autocapitalize="none"
+                           maxlength="64" placeholder="该项目的 JWT 凭据 ID" required>
+                </label>
+                <label class="field weather-private-key">
+                    <span>Ed25519 私钥（PKCS#8 PEM）</span>
+                    <textarea name="privateKey" rows="4" maxlength="4096" autocomplete="off" spellcheck="false"
+                              autocapitalize="none" autocorrect="off" placeholder="粘贴完整私钥，保留 BEGIN PRIVATE KEY 和 END PRIVATE KEY 行" required></textarea>
+                    <small>请通过 HTTPS 访问本站并妥善保管原始私钥。</small>
                 </label>
             </div>
             <button type="submit" class="btn" name="operation" value="save">@Icon("save")保存凭证</button>

@@ -93,7 +93,21 @@ public class IndexModel(
     public string LoveLetter { get; private set; } = string.Empty;
 
     public sealed record TaskLink(string Url, string Label, string Detail);
-    public sealed record Reminder(string Url, string Icon, string Title, string Detail, TaskLink[]? Tasks = null);
+    public sealed record ReminderHeading(string Title, string Url, string LinkText) {
+        public static readonly ReminderHeading Today = new("今天", "/calendar", "看今天");
+        public static readonly ReminderHeading Mixed = new("近期提醒", "/calendar", "看日历");
+
+        public static ReminderHeading ForDate(DateOnly date, DateOnly today) =>
+            (date.DayNumber - today.DayNumber) switch {
+                0 => Today,
+                1 => new("明天", CalendarLinks.Day(date), "看明天"),
+                _ => new($"{date:M 月 d 日}", CalendarLinks.Day(date), "看日历")
+            };
+    }
+
+    public sealed record Reminder(string Url, string Icon, string Title, string Detail, TaskLink[]? Tasks = null) {
+        public ReminderHeading Heading { get; init; } = ReminderHeading.Today;
+    }
     public string HomeLine { get; private set; } = "";
     public string? HomeLineUrl { get; private set; }
     public List<Reminder> Today { get; } = [];
@@ -182,7 +196,10 @@ public class IndexModel(
         if (hints.RemainingHabits > 0) Notify("habits", $"今天可打卡 {hints.RemainingHabits} 项");
         else if (hints.ActiveHabits > 0) PinStatus["habits"] = "今天的打卡已完成";
         if (HasDrafts) Today.Add(new("/admin/moments?filter=drafts", "pen-line", "继续写", "有未完成的日记"));
-        if (next is { IsToday: false }) Today.Add(new(next.Url, "calendar-heart", next.Title, $"还有 {next.DaysUntil} 天"));
+        if (next is { IsToday: false, NextDate: { } nextDate })
+            Today.Add(new(next.Url, "calendar-heart", next.Title, $"还有 {next.DaysUntil} 天") {
+                Heading = ReminderHeading.ForDate(nextDate, today)
+            });
         if (plans.Upcoming != null) Today.Add(plans.Upcoming);
         if (letter == null) {
             var hearts = await db.Heartbeats.CountAsync(h => h.UserId == partner && h.ClickDay == clock.TodayKey, ct);
@@ -202,25 +219,32 @@ public class IndexModel(
         var waiting = rows.Count - count;
         var other = Site.RoleName(me == pair.Boy ? UserRole.Girl : UserRole.Boy);
         string Who(int? id) => id == me ? "我来" : id == null ? "一起" : other;
+        string Detail(DateOnly due, int? assigned, ReminderHeading heading) =>
+            heading.Title + (due < today ? " · 换个时间" : "") + " · " + Who(assigned);
         Reminder? current = null;
         if (rows.Count == 1) {
             var p = rows[0];
-            var when = waiting == 0 ? "今天" : $"{p.Due:M 月 d 日} · 换个时间";
-            current = new(PlanBook.Link(p.SharedPlanId, p.Id), "users-round", p.Title, $"{when} · {Who(p.AssignedTo)}");
+            var day = ReminderHeading.ForDate(p.Due, today);
+            current = new(PlanBook.Link(p.SharedPlanId, p.Id), "users-round", p.Title,
+                Detail(p.Due, p.AssignedTo, day)) { Heading = day };
         } else if (rows.Count > 1) {
             var label = count == 0 ? $"有 {waiting} 件事，换个时间吧" :
                 $"今天 {count} 件" + (mine == 0 ? "" : $" · 我负责 {mine} 件");
             var detail = rows[0].Title + (waiting == 0 || count == 0 ? "" : $" · 另有 {waiting} 件待改期");
             var links = rows.Select(p => new TaskLink(PlanBook.Link(p.SharedPlanId, p.Id), p.Title,
-                (p.Due == today ? "今天" : $"{p.Due:M 月 d 日} · 换个时间") + " · " + Who(p.AssignedTo))).ToArray();
-            current = new("", "users-round", label, detail, links);
+                Detail(p.Due, p.AssignedTo, ReminderHeading.ForDate(p.Due, today)))).ToArray();
+            current = new("", "users-round", label, detail, links) {
+                Heading = rows[0].Due == rows[^1].Due ? ReminderHeading.ForDate(rows[0].Due, today) : ReminderHeading.Mixed
+            };
         }
         if (count != 0) return (current, null);
         var soon = await items.Where(p => p.Due > today && p.Due <= end).OrderBy(p => p.Due)
             .ThenBy(p => p.AssignedTo == me ? 0 : p.AssignedTo == null ? 1 : 2).ThenBy(p => p.Id)
             .Select(p => new { p.Id, p.SharedPlanId, p.Due, p.AssignedTo, p.Title }).FirstOrDefaultAsync(ct);
-        return (current, soon == null ? null : new(PlanBook.Link(soon.SharedPlanId, soon.Id), "users-round",
-            soon.Title, $"{soon.Due:M 月 d 日} · {Who(soon.AssignedTo)}"));
+        if (soon == null) return (current, null);
+        var upcoming = ReminderHeading.ForDate(soon.Due, today);
+        return (current, new(PlanBook.Link(soon.SharedPlanId, soon.Id), "users-round",
+            soon.Title, Detail(soon.Due, soon.AssignedTo, upcoming)) { Heading = upcoming });
     }
 
     private async Task PersonalLineAsync(int me, int partner, DateOnly today, AnniversaryOccurrence? next, CancellationToken ct) {

@@ -29,6 +29,8 @@ async function run() {
     await boy.waitForSelector('[data-trying]');
     assert.equal(await skin(boy),'pumpkin');
     await boy.goto('/appearance');
+    assert(await boy.isChecked('[name=scope][value=all]'));
+    await boy.click('label:has([name=scope][value=self])');
     await boy.click('label:has([name=fixedSkin][value=pumpkin])');
     assert(await boy.isChecked('[name=mode][value=fixed]'));
     await submit(boy,'.outfits .primary');
@@ -51,6 +53,12 @@ async function run() {
     }
     await girl.goto('/');
     assert.equal(await skin(girl),before);
+    await boy.goto('/appearance');
+    assert(await boy.isChecked('[name=scope][value=self]'));
+    await boy.click('label:has([name=scope][value=all])');
+    await submit(boy,'.outfits .primary');
+    await girl.reload();
+    assert.equal(await skin(girl),'pumpkin');
     await boy.goto('/admin/skins');
     await fit(boy,'skins-admin');
     const push = async file => {
@@ -80,12 +88,14 @@ async function run() {
     await check(girl,true);
     await girl.goto('/appearance');
     assert.equal(await girl.locator('.outfit').count(),10);
+    await girl.click('label:has([name=scope][value=self])');
     await girl.click('label:has([name=fixedSkin][value^="p-"])');
     await girl.click('label:has([name=level][value=color])');
     await submit(girl,'.outfits .primary');
     assert.match(await skin(girl),/^p-/);
     await girl.goto('/');
     assert.equal(await girl.locator('.season-pin:visible').count(),0);
+    assert.equal((await (await boy.request.get('/api/appearance')).json()).id,'pumpkin');
     await boy.uncheck('[name=shared]');
     await submit(boy,'[value=update]');
     await check(girl,false);

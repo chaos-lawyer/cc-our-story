@@ -28,7 +28,8 @@ public sealed class SkinsModel(SkinLibrary library) : PageModel {
     public string Uses(string id) {
         var names = Preferences.Rules.Where(r => r.Value == id)
             .Select(r => ChineseAlmanac.FestivalNames.GetValueOrDefault(r.Key)).ToList();
-        if (Preferences.Mode == "fixed" && Preferences.Fixed == id) names.Add("固定使用");
+        if (Preferences.Mode == "fixed" && Preferences.Fixed == id)
+            names.Add(Preferences.KeepFestivalAuto ? "日常固定" : "固定使用");
         return names.Count > 0 ? string.Join("、",names) : "尚未指定";
     }
 

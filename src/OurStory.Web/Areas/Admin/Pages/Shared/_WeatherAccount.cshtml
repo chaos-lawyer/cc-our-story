@@ -1,6 +1,6 @@
 @using System.Globalization
 @inject WeatherPreferences Preferences
-@inject CaiyunWeather Service
+@inject QWeatherService Service
 @{
     var user = User.UserId()!.Value;
     var p = await Preferences.ReadAsync(user, Context.RequestAborted);
@@ -8,7 +8,7 @@
 }
 <section class="admin-panel" id="weather" aria-labelledby="weather-title">
     <h2 id="weather-title">@Icon("sun")天气与动效</h2>
-    <p class="admin-panel-hint">只影响我的账号。向彩云天气查询时使用城市中心点，不会写入日记地点。首页不请求定位。</p>
+    <p class="admin-panel-hint">只影响我的账号。向和风天气查询时使用城市中心点，不会写入日记地点。首页不请求定位。</p>
     @if (!available) {
         <p>可以先保存偏好。请在<a href="/admin/settings#weather">站点设置</a>开启天气服务后使用实况。</p>
     }

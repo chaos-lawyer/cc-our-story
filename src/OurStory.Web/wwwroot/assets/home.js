@@ -16,10 +16,22 @@
       const later = today.querySelector('.home-later');
       const overflow = today.querySelector('.home-overflow');
       const limit = Number(today.dataset.limit);
+      const headings = new Set();
       let count = 0;
       for (const row of reminders) {
         row.hidden = shortcuts.includes(row.getAttribute('href'));
-        if (!row.hidden) (count++ < limit ? now : later).append(row);
+        if (row.hidden) continue;
+        headings.add(row.dataset.heading);
+        (count++ < limit ? now : later).append(row);
+      }
+      // 固定或取消固定入口后，按仍在提醒区的事项同步标题和日历落点。
+      if (count) {
+        const heading = JSON.parse(headings.size === 1 ? headings.values().next().value : today.dataset.mixed);
+        const link = today.querySelector('.home-today-link');
+        today.setAttribute('aria-label', heading.Title);
+        today.querySelector('h2 > span').textContent = heading.Title;
+        link.setAttribute('href', heading.Url);
+        link.querySelector('span').textContent = heading.LinkText;
       }
       overflow.hidden = count <= limit;
       if (overflow.hidden) overflow.open = false;
@@ -90,6 +102,7 @@
     window.addEventListener('pageshow', e => { if (e.persisted) refreshToday(); });
     window.addEventListener('focus', refreshToday);
     window.addEventListener('online', refreshToday);
+    window.addEventListener('site-day-changed', refreshToday);
     setInterval(refreshToday, 60000);
   }
 

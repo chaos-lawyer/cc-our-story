@@ -16,9 +16,11 @@
         ? Context.Items[typeof(NavigationSnapshot)] as NavigationSnapshot
             ?? await Preferences.ReadAsync(viewer, Context.RequestAborted) : null;
     var trySkin = Context.Request.Path == "/" ? Context.Request.Query["trySkin"].FirstOrDefault() : null;
-    var skin = owner && User.UserId() is int wearer && Context.Request.Path != "/login"
-        ? await Wardrobe.State(wearer, Context.RequestAborted, trySkin, Context.Request.Query["level"].FirstOrDefault()) : null;
-    var reduceMotion = skin != null && (await Weather.ReadAsync(skin.Viewer, Context.RequestAborted)).ReduceMotion;
+    var skin = Context.Request.Path == "/login" ? null
+        : owner && User.UserId() is int wearer
+            ? await Wardrobe.State(wearer, Context.RequestAborted, trySkin, Context.Request.Query["level"].FirstOrDefault())
+            : await Wardrobe.GuestState(Context.RequestAborted);
+    var reduceMotion = owner && skin != null && (await Weather.ReadAsync(skin.Viewer, Context.RequestAborted)).ReduceMotion;
     var desktop = SiteNavigation.Desktop(owner, navigation?.Desktop.Keys);
     var activePlace = ViewData["ActivePlace"] as string ?? activeNav;
     var activeParent = SiteNavigation.ParentOf(activeNav);

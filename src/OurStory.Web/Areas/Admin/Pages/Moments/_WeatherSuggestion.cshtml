@@ -1,7 +1,7 @@
 @inject OurStory.Core.Time.SiteClock Clock
 @inject WeatherPreferences Preferences
 @inject AssetVersionProvider Assets
-@inject CaiyunWeather Service
+@inject QWeatherService Service
 @if (User.UserId() is int viewer && Service.Configured
      && await Preferences.ReadAsync(viewer, Context.RequestAborted) is { Suggest: true } choices
      && (await Preferences.ServiceAsync(viewer, Context.RequestAborted)).Enabled) {
@@ -35,7 +35,7 @@
                     </select>
                     <button type="button" data-weather-query>查询实况</button>
                 </div>
-                <p>只影响本次建议。定位会将约一公里精度的位置交给本站与彩云天气，不会写入日记或常用城市。请先核对所在区域。</p>
+                <p>只影响本次建议。定位会将约一公里精度的位置交给本站与和风天气，不会写入日记或常用城市。请先核对所在区域。</p>
                 <div class="weather-row">
                     <select aria-label="定位区域和坐标系" data-weather-region>
                         <option value="mainland">中国大陆 · 浏览器标准定位</option>

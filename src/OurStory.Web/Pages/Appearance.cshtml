@@ -11,18 +11,28 @@
     <header>
         <div class="nest-row"><a href="/">← 回家</a><a href="/admin/skins">@Icon("sparkles") 管理和导入</a></div>
         <h1>节日装扮</h1>
-        <p>今天穿的是「@Model.Today」。你的选择会跟随账号，不影响对方。</p>
+        <p>今天穿的是「@Model.Today」。@(prefs.Scope == "self" ? "当前为仅自己生效的个人装扮。" : "当前为全站生效，保存后双方及访客都会同步看到。")</p>
     </header>
     @if (Model.Notice != null) { <p role="status">@Model.Notice</p> }
     @if (Model.Unavailable) { <p role="status">有皮肤已停用或不再共享。已恢复默认外观，保存前请重新选择。</p> }
     <form method="post" class="outfits">
         <input type="hidden" name="version" value="@prefs.Version">
+        <fieldset class="outfit-modes outfit-scope">
+            <legend>生效范围</legend>
+            @foreach (var (value,text) in new[] { ("all","全部生效"), ("self","仅自己生效") }) {
+                <label><input type="radio" name="scope" value="@value" checked="@(prefs.Scope == value)"> @text</label>
+            }
+        </fieldset>
         <fieldset class="outfit-modes">
             <legend>什么时候换装</legend>
             @foreach (var (value,text) in new[] { ("auto","跟随节日"), ("fixed","固定一款"), ("off","关闭") }) {
                 <label><input type="radio" name="mode" value="@value" checked="@(prefs.Mode == value)"> @text</label>
             }
         </fieldset>
+        <label class="nest-check outfit-keep-festival">
+            <input type="checkbox" name="keepFestivalAuto" value="true" checked="@prefs.KeepFestivalAuto">
+            固定皮肤时不影响节日自动换装（平日用所选皮肤，节日当天仍自动换装）
+        </label>
         <fieldset class="outfit-modes">
             <legend>装扮到什么程度</legend>
             @foreach (var (value,text) in new[] { ("color","仅配色"), ("pins","加挂件"), ("full","完整装扮") }) {
@@ -48,7 +58,7 @@
         </div>
         <details class="nest-card">
             <summary>给每个节日单独指定皮肤</summary>
-            <small>在「跟随节日」时生效。节日重叠时优先手动指定，再按顺序从小到大选择。关闭当天装扮优先。</small>
+            <small>在「跟随节日」或勾选「不影响节日自动换装」时生效。节日重叠时优先手动指定，再按顺序从小到大选择。关闭当天装扮优先。</small>
             <label class="nest-check"><input type="checkbox" name="extendSpring" value="true" checked="@prefs.ExtendSpring"> 春节延续到正月初三</label>
             @foreach (var (id,title) in ChineseAlmanac.FestivalNames) {
                 var selected = prefs.Rules.GetValueOrDefault(id);

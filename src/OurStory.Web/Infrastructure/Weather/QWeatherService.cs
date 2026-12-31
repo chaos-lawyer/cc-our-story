@@ -1,41 +1,37 @@
 // Licensed under the MIT License.
-using System.Globalization;
-using System.Security.Cryptography;
-using System.Text;
+using System.Net;
 using System.Text.Json;
 
 namespace OurStory.Web.Infrastructure;
 
 public sealed record Sky(string Description, string? Label, string? Effect = null, int Strength = 0) {
-    public static Sky From(string? skycon) => skycon switch {
-        "CLEAR_DAY" or "CLEAR_NIGHT" => new("晴", "晴"),
-        "PARTLY_CLOUDY_DAY" or "PARTLY_CLOUDY_NIGHT" => new("多云", "多云"),
-        "CLOUDY" => new("阴", "阴"),
-        "LIGHT_RAIN" => new("小雨", "小雨", "rain", 1),
-        "MODERATE_RAIN" => new("中雨", "雨", "rain", 2),
-        "HEAVY_RAIN" => new("大雨", "大雨", "rain", 3),
-        "STORM_RAIN" => new("暴雨", "大雨", "rain", 3),
-        "LIGHT_SNOW" => new("小雪", "雪", "snow", 1),
-        "MODERATE_SNOW" => new("中雪", "雪", "snow", 2),
-        "HEAVY_SNOW" => new("大雪", "雪", "snow", 3),
-        "STORM_SNOW" => new("暴雪", "雪", "snow", 3),
-        "FOG" => new("雾", "雾"),
-        "WIND" => new("大风", "大风"),
-        "DUST" => new("浮尘", null),
-        "SAND" => new("沙尘", null),
-        "LIGHT_HAZE" or "MODERATE_HAZE" or "HEAVY_HAZE" => new("霾", null),
-        _ => new("暂无对应天气", null)
+    // https://dev.qweather.com/docs/api/weather/weather-conditions/
+    // 原样显示本地化描述，建议只用日记已有标签。混合降水、霾等留给用户手选。
+    public static Sky From(string code, string description) => code switch {
+        "100" => new(description, "晴"),
+        "101" or "102" or "103" => new(description, "多云"),
+        "104" => new(description, "阴"),
+        "300" or "306" or "313" or "314" or "315" or "399" => new(description, "雨", "rain", 2),
+        "302" => new(description, "雷雨", "rain", 2),
+        "303" or "304" => new(description, "雷雨", "rain", 3),
+        "305" or "309" => new(description, "小雨", "rain", 1),
+        "301" or "307" or "308" or "310" or "311" or "312" or "316" or "317" or "318" => new(description, "大雨", "rain", 3),
+        "400" or "407" => new(description, "雪", "snow", 1),
+        "401" or "408" or "409" or "499" => new(description, "雪", "snow", 2),
+        "402" or "403" or "410" => new(description, "雪", "snow", 3),
+        "500" or "501" or "509" or "510" or "514" or "515" => new(description, "雾"),
+        _ => new(description, null)
     };
 }
 
-public sealed record WeatherReading(Sky Sky, decimal? Celsius, DateTimeOffset Obtained);
+public sealed record WeatherReading(Sky Sky, decimal? Celsius, DateTimeOffset Obtained, string[] Attributions);
 public sealed record WeatherStatus(int Calls, int Successes, string Notice);
 
 /// <summary>只有站内的主人可以取到所需的少数字段。原始响应、定位和密钥不写入日志或数据库。</summary>
-public sealed class CaiyunWeather : IDisposable {
+public sealed class QWeatherService : IDisposable {
     private readonly WeatherCredentialStore? _store;
-    private readonly CaiyunPair? _deployment;
-    private CaiyunPair? _current;
+    private readonly QWeatherCredentials? _deployment;
+    private QWeatherCredentials? _current;
     private WeatherCredentialStatus _credentials;
     private DateTimeOffset _nextTest;
     private readonly HttpClient _http;
@@ -44,19 +40,21 @@ public sealed class CaiyunWeather : IDisposable {
     private readonly Dictionary<(int User, WeatherPoint Place, DateOnly Day), Task<WeatherReading?>> _requests = [];
     private readonly Dictionary<int, Queue<DateTimeOffset>> _recent = [];
     private DateTimeOffset _cooldown;
+    private bool _authPaused;
     private WeatherStatus _status = new(0, 0, "尚未查询");
     public WeatherCredentialStatus Credentials { get { lock (_sync) return _credentials; } }
     public bool Configured => Credentials.Configured;
     public WeatherStatus Status { get { lock (_sync) return _status; } }
     public static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(15);
 
-    public CaiyunWeather(IConfiguration config, HttpMessageHandler handler, TimeProvider time, WeatherCredentialStore? store = null) {
+    public QWeatherService(IConfiguration config, HttpMessageHandler handler, TimeProvider time, WeatherCredentialStore? store = null) {
         _store = store;
-        _deployment = CaiyunPair.Parse(Secret(config, "OURSTORY_CAIYUN_APP_KEY"), Secret(config, "OURSTORY_CAIYUN_APP_SECRET"));
+        _deployment = QWeatherCredentials.FromDeployment(config, out var deploymentError);
         try {
             var saved = store?.Read();
             _current = saved ?? _deployment;
             _credentials = Describe(saved);
+            if (saved == null && deploymentError != null) _status = new(0, 0, "部署配置无效。" + deploymentError);
         } catch (Exception ex) when (WeatherCredentialStore.StorageError(ex)) {
             // 已保存的凭证损坏时先暂停，避免静默使用另一账户的额度。
             _credentials = new(Guid.NewGuid(), "unreadable", _deployment != null);
@@ -67,37 +65,31 @@ public sealed class CaiyunWeather : IDisposable {
     }
     public void Dispose() => _http.Dispose();
 
-    private static string Secret(IConfiguration config, string name) {
-        var path = config[name + "_FILE"];
-        if (string.IsNullOrWhiteSpace(path)) return config[name]?.Trim() ?? "";
-        try {
-            if (!Path.IsPathFullyQualified(path) || new FileInfo(path).Length > 4096) return "";
-            return File.ReadAllText(path).Trim();
-        } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) {
-            return "";
-        }
-    }
-
-    private WeatherCredentialStatus Describe(CaiyunPair? local) => new(Guid.NewGuid(),
+    private WeatherCredentialStatus Describe(QWeatherCredentials? local) => new(Guid.NewGuid(),
         local != null ? "admin" : _deployment != null ? "deployment" : "none", _deployment != null);
 
     private const string Changed = "凭证已经变化，请核对后重试。";
 
-    public string UpdateCredentials(Guid revision, string? key, string? secret, bool clear) {
-        var pair = clear ? null : CaiyunPair.Parse(key, secret);
-        if (!clear && pair == null) return "请填写格式正确的 App Key 和 App Secret，原配置未更改。";
+    public string UpdateCredentials(Guid revision, string? host, string? developerId, string? projectId, string? keyId,
+        string? privateKey, bool clear) {
+        QWeatherCredentials? saved = null;
+        if (!clear) {
+            saved = QWeatherCredentials.Parse(host, developerId, projectId, keyId, privateKey, out var error);
+            if (saved == null) return error + "原配置未更改。";
+        }
         lock (_sync) {
             if (_credentials.Revision != revision || (clear && !_credentials.HasLocal)) return Changed;
             if (_store == null) return "凭证存储不可用。";
             try {
-                _store.Write(pair);
+                _store.Write(saved);
             } catch (Exception ex) when (WeatherCredentialStore.StorageError(ex)) {
                 return "无法保存凭证，请检查数据目录权限和站点密钥，原配置未更改。";
             }
-            _current = pair ?? _deployment;
-            _credentials = Describe(pair);
+            _current = saved ?? _deployment;
+            _credentials = Describe(saved);
             _requests.Clear();
             _cooldown = default;
+            _authPaused = false;
             _status = _status with { Notice = "当前凭证尚未查询。" };
             if (clear) return _deployment == null ? "已清除后台凭证，实况查询已暂停。" : "已清除后台凭证，恢复使用部署凭证。";
             return "后台凭证已保存，无需重启。请测试连接并确认天气开关。";
@@ -109,10 +101,10 @@ public sealed class CaiyunWeather : IDisposable {
         Task<WeatherReading?> probe;
         lock (_sync) {
             if (_credentials.Revision != revision) return Changed;
-            if (_current == null) return "请先保存有效的彩云凭证。";
+            if (_current == null) return "请先保存有效的和风天气凭证。";
             var now = _time.GetUtcNow();
             if (now < _nextTest) return "测试过于频繁，请稍后重试。";
-            if (_cooldown > now && _cooldown != DateTimeOffset.MaxValue) return _status.Notice;
+            if (_cooldown > now) return _status.Notice;
             _nextTest = now.AddSeconds(15);
             _status = _status with { Calls = _status.Calls + 1 };
             probe = FetchAsync(WeatherPlaces.Cities["北京"], _current, revision);
@@ -121,16 +113,16 @@ public sealed class CaiyunWeather : IDisposable {
         lock (_sync) {
             if (_credentials.Revision != revision) return Changed;
             if (result == null) return "连接测试失败。" + _status.Notice;
-            if (_cooldown == DateTimeOffset.MaxValue) _cooldown = default;
+            _authPaused = false;
             _status = _status with { Notice = "最近一次连接测试成功。" };
-            return "连接成功，彩云实况接口可用。";
+            return "连接成功，和风天气实况接口可用。";
         }
     }
 
     public Task<WeatherReading?> LookupAsync(int user, WeatherPoint point, DateOnly day, bool oneTime = false) {
         lock (_sync) {
             var now = _time.GetUtcNow();
-            if (_current == null || now < _cooldown) return Task.FromResult<WeatherReading?>(null);
+            if (_current == null || _authPaused || now < _cooldown) return Task.FromResult<WeatherReading?>(null);
             // 限额按账号独立计算，最多保留一个短时间窗口内的请求。
             foreach (var (place, job) in _requests.ToArray()) {
                 if (job.IsCompleted && (!job.IsCompletedSuccessfully || job.Result == null ||
@@ -159,61 +151,62 @@ public sealed class CaiyunWeather : IDisposable {
 
     private WeatherReading? Failure(Guid revision, string notice, TimeSpan? pause = null) {
         lock (_sync) {
-            if (_credentials.Revision == revision && _cooldown != DateTimeOffset.MaxValue) {
+            if (_credentials.Revision == revision) {
                 _status = _status with { Notice = notice };
-                var waitUntil = pause.HasValue ? _time.GetUtcNow() + pause.Value : DateTimeOffset.MaxValue;
-                if (waitUntil > _cooldown) _cooldown = waitUntil;
+                // 鉴权失败后只允许手动测试。即便测试也必须遵守服务商的限流时间。
+                if (pause is { } delay) {
+                    var until = _time.GetUtcNow() + delay;
+                    if (until > _cooldown) _cooldown = until;
+                } else _authPaused = true;
             }
         }
         return null;
     }
 
-    // https://docs.caiyunapp.com/weather-api/v2/v2.6/auth.html
-    // v2.6 的 URL Safe Base64 保留末尾等号。查询串为空时仍保留分隔符。
-    private async Task<WeatherReading?> FetchAsync(WeatherPoint point, CaiyunPair credentials, Guid revision) {
-        var path = FormattableString.Invariant($"/v2.6/{credentials.Key}/{point.Longitude:F2},{point.Latitude:F2}/realtime");
-        var nonce = Guid.NewGuid().ToString("D");
-        var timestamp = _time.GetUtcNow().ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture);
-        var payload = $"GET:{path}::{credentials.Key}:{nonce}:{timestamp}";
-        var signature = HMACSHA256.HashData(Encoding.UTF8.GetBytes(credentials.Secret), Encoding.UTF8.GetBytes(payload));
-        using var request = new HttpRequestMessage(HttpMethod.Get, "https://api.caiyunapp.com" + path);
-        request.Headers.Add("x-cy-nonce", nonce);
-        request.Headers.Add("x-cy-timestamp", timestamp);
-        request.Headers.Add("x-cy-signature", Convert.ToBase64String(signature).Replace('+', '-').Replace('/', '_'));
+    private sealed record CurrentWeather(Metadata? Metadata, DateTimeOffset? ValidTime, Condition? Condition, Temperature? Temperature);
+    private sealed record Metadata(bool? ZeroResult, string[]? Attributions);
+    private sealed record Condition(string? Code, string? Text);
+    private sealed record Temperature(decimal? Value, string? Unit);
+
+    // https://dev.qweather.com/docs/api/weather/weather-current/ — v1 路径先纬度后经度。
+    private async Task<WeatherReading?> FetchAsync(WeatherPoint point, QWeatherCredentials credentials, Guid revision) {
+        var url = FormattableString.Invariant($"https://{credentials.Host}/weather/v1/current/{point.Latitude:F2}/{point.Longitude:F2}?lang=zh-hans");
+        using var request = new HttpRequestMessage(HttpMethod.Get, url);
+        request.Headers.Authorization = new("Bearer", credentials.CreateToken(_time.GetUtcNow()));
         try {
             using var response = await _http.SendAsync(request);
-            switch ((int)response.StatusCode) {
-                case 400 or 401 or 403:
-                    return Failure(revision, "鉴权未通过，已暂停。请核对凭证、权限和系统时间后重新测试。");
-                case 429:
+            switch (response.StatusCode) {
+                case HttpStatusCode.BadRequest:
+                    return Failure(revision, "无法查询这个位置，请尝试其他城市。", TimeSpan.Zero);
+                case HttpStatusCode.Unauthorized:
+                    return Failure(revision, "JWT 鉴权未通过，已暂停。请核对三个 ID、密钥配对和系统时间后重新测试。");
+                case HttpStatusCode.Forbidden:
+                    return Failure(revision, "和风天气拒绝访问，已暂停。请核对 API Host、权限和额度后重新测试。");
+                case HttpStatusCode.TooManyRequests:
                     var retry = response.Headers.RetryAfter;
                     var delay = retry?.Delta ?? retry?.Date - _time.GetUtcNow() ?? Lifetime;
-                    return Failure(revision, "调用受限，已暂停。请检查彩云用量。", TimeSpan.FromSeconds(Math.Clamp(delay.TotalSeconds, 60, 86400)));
-                case 200: break;
-                default: return Failure(revision, "彩云服务暂时不可用。", TimeSpan.FromMinutes(1));
+                    return Failure(revision, "调用受限，已暂停。请检查和风天气用量。", TimeSpan.FromSeconds(Math.Clamp(delay.TotalSeconds, 60, 86400)));
+                case HttpStatusCode.OK: break;
+                default: return Failure(revision, "和风天气服务暂时不可用。", TimeSpan.FromMinutes(1));
             }
-            using var doc = JsonDocument.Parse(await response.Content.ReadAsByteArrayAsync());
-            var root = doc.RootElement;
-            if (root.GetProperty("status").GetString() != "ok") return Failure(revision, "实况查询未成功。", Lifetime);
-            var live = root.GetProperty("result").GetProperty("realtime");
-            if (live.GetProperty("status").GetString() != "ok") return Failure(revision, "暂时没有实况。", Lifetime);
+            var live = JsonSerializer.Deserialize<CurrentWeather>(await response.Content.ReadAsByteArrayAsync(), JsonSerializerOptions.Web);
+            if (live?.Metadata?.ZeroResult == true) return Failure(revision, "该位置暂无实况。", TimeSpan.Zero);
+            if (live?.Condition is not { Code: { Length: > 0 } code, Text: { Length: > 0 and <= 64 } text }
+                || string.IsNullOrWhiteSpace(text) || text.Any(char.IsControl) || live.ValidTime is not { } validTime)
+                return Failure(revision, "实况数据不完整。", TimeSpan.FromMinutes(1));
             var obtained = _time.GetUtcNow();
-            if (root.TryGetProperty("server_time", out var stamp) &&
-                (!stamp.TryGetInt64(out var seconds) || seconds < obtained.ToUnixTimeSeconds() - Lifetime.TotalSeconds ||
-                 seconds > obtained.ToUnixTimeSeconds() + 300))
+            if (obtained - validTime > Lifetime || validTime - obtained > TimeSpan.FromMinutes(5))
                 return Failure(revision, "实况已过期，请检查系统时间。", TimeSpan.FromMinutes(1));
-            var sky = Sky.From(live.TryGetProperty("skycon", out var code) ? code.GetString() : null);
-            decimal? temp = live.TryGetProperty("temperature", out var t) && t.ValueKind == JsonValueKind.Number &&
-                t.TryGetDecimal(out var value) && value is >= -100 and <= 100 ? Math.Round(value, 1) : null;
+            decimal? temp = live.Temperature is { Unit: "°C", Value: decimal value } && value is >= -100 and <= 100
+                ? Math.Round(value, 1) : null;
             lock (_sync) {
                 if (_credentials.Revision != revision) return null;
-                _status = new(_status.Calls, _status.Successes + 1, _cooldown > obtained ? _status.Notice : "最近一次查询成功");
+                _status = new(_status.Calls, _status.Successes + 1, _authPaused || _cooldown > obtained ? _status.Notice : "最近一次查询成功");
             }
-            return new(sky, temp, obtained);
+            return new(Sky.From(code, text), temp, obtained, live.Metadata?.Attributions ?? []);
         } catch (OperationCanceledException) {
             return Failure(revision, "查询超时。", TimeSpan.FromMinutes(1));
-        } catch (Exception ex) when (ex is HttpRequestException or IOException or InvalidOperationException or
-            JsonException or KeyNotFoundException or FormatException) {
+        } catch (Exception ex) when (ex is HttpRequestException or IOException or JsonException) {
             return Failure(revision, "无法取得实况，请稍后再试。", TimeSpan.FromMinutes(1));
         }
     }

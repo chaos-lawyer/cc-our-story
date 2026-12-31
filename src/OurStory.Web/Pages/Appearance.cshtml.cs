@@ -26,9 +26,18 @@ public sealed class AppearanceModel(SkinLibrary skins, SiteClock clock) : PageMo
         return Page();
     }
 
-    public async Task<IActionResult> OnPostAsync(string mode, string level, string fixedSkin, bool extendSpring, int version, CancellationToken ct) {
+    public async Task<IActionResult> OnPostAsync(string? scope, string mode, string level, string fixedSkin, bool keepFestivalAuto, bool extendSpring, int version, CancellationToken ct) {
         if (User.UserId() is not int viewer) return NotFound();
-        var prefs = new SkinPreferences { Mode = mode, Level = level, Fixed = fixedSkin, ExtendSpring = extendSpring, Version = version };
+        var normalizedScope = string.IsNullOrEmpty(scope) ? "all" : scope;
+        var prefs = new SkinPreferences {
+            Scope = normalizedScope,
+            Mode = mode,
+            Level = level,
+            Fixed = fixedSkin,
+            KeepFestivalAuto = keepFestivalAuto,
+            ExtendSpring = extendSpring,
+            Version = version
+        };
         try {
             if (!ModelState.IsValid) throw new InvalidDataException("请选择装扮和使用方式。");
             foreach (var id in ChineseAlmanac.FestivalNames.Keys) {
@@ -38,7 +47,7 @@ public sealed class AppearanceModel(SkinLibrary skins, SiteClock clock) : PageMo
                 if (order != 50) prefs.Priorities[id] = order;
             }
             await skins.Save(viewer,prefs,ct);
-            Notice = "装扮已保存，只改变你的页面。";
+            Notice = normalizedScope == "all" ? "装扮已保存，已对所有人生效。" : "装扮已保存，仅改变你的页面。";
         } catch (InvalidDataException e) {
             Notice = e.Message;
         }

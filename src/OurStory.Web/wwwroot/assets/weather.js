@@ -7,6 +7,8 @@
   const diary = document.querySelector('[data-weather-diary]');
   if (!viewer || !(home || diary)) return;
   const scope = home || diary.closest('form');
+  // 来源中可能包含 URL 和声明，按原文显示，不解析成 HTML 或主动访问外站。
+  const source = data => ['数据来自和风天气', ...(data.attributions ?? [])].join(' · ');
   let request;
   async function query(body) {
     request?.abort();
@@ -63,7 +65,7 @@
       if (!data || data.today !== day) { result.textContent = manual; return; }
       const temp = Number.isFinite(data.celsius) ? data.celsius + '°C' : null;
       const suffix = !data.label ? '请手选天气' : data.label === data.description ? null : '记为' + data.label;
-      result.textContent = [data.city, data.description, temp, data.time + ' 取得', suffix, '数据来自彩云天气'].filter(Boolean).join(' · ');
+      result.textContent = [data.city, data.description, temp, data.time + ' 取得', suffix, source(data)].filter(Boolean).join(' · ');
       if (data.label && Array.from(weather.options).some(option => option.value === data.label)) {
         proposal = { day, label: data.label, until: Date.now() + data.validFor * 1000 };
         use.hidden = false;
@@ -251,6 +253,7 @@
     timer = setTimeout(update, Math.max(1000, until - Date.now() + 50));
     if (!frame && ['snow', 'rain'].includes(reading?.effect)) {
       root.dataset.weatherActive = reading.effect;
+      home.querySelector('[data-weather-source]').textContent = source(reading);
       home.hidden = false;
       size();
       frame = requestAnimationFrame(draw);

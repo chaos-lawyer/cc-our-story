@@ -110,6 +110,8 @@
 .skin-preview-bar a {color:inherit;text-decoration:underline;margin-left:12px;padding-block:10px}
 .wardrobe .outfits {gap:20px}
 .outfit-modes { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); padding:0; border:0; margin:0; width:100%; min-width:0; gap:6px }
+.outfit-scope { grid-template-columns:repeat(2,minmax(0,1fr)) }
+.outfits:not(:has([name=mode][value=fixed]:checked)) .outfit-keep-festival { opacity:.72 }
 .outfit-modes legend {font:600 18px/1.6 var(--serif);margin-bottom:8px}
 .wardrobe .outfit-modes label { min-height:46px; display:flex; align-items:center;justify-content:center; border-radius:14px; border:1px solid var(--line);background:var(--surface);cursor:pointer;font-size:clamp(14px,3vw,16px) }
 .wardrobe .outfit-modes label:has(:checked),.outfits:has([value=fixed]:checked) .outfit:has(:checked) { color:var(--pink-dark);box-shadow:inset 0 0 0 2px var(--pink-dark) }

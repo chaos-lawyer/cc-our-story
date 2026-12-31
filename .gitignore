@@ -36,4 +36,9 @@ node_modules/
 # 私人装扮与专属表情在仓库之外编辑、保存
 *.ccskin.zip
 *.ccstickers.zip
+
+# 天气服务凭证、临时文件和本地密钥
 caiyun.credentials*
+qweather.credentials*
+*.pem
+*.key

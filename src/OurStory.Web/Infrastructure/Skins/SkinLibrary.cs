@@ -15,33 +15,37 @@ public sealed record SkinChoice(string Id, SkinManifest Design, string BasePath,
 
 public sealed record SkinPreferences {
     public int Version { get; init; }
+    public string Scope { get; init; } = "all";
     public string Mode { get; init; } = "auto";
     public string Level { get; init; } = "full";
     public string Fixed { get; init; } = "pumpkin";
+    public bool KeepFestivalAuto { get; init; }
     public bool ExtendSpring { get; init; }
     public Dictionary<string,string> Rules { get; init; } = [];
     public Dictionary<string,int> Priorities { get; init; } = [];
 
     public string? Resolve(DateOnly day, IEnumerable<string> available) {
         if (Mode == "off") return null;
-        if (Mode == "fixed") return available.Contains(Fixed) ? Fixed : null;
+        var ids = available as ICollection<string> ?? available.ToHashSet(StringComparer.Ordinal);
+        if (Mode == "fixed" && !KeepFestivalAuto) return ids.Contains(Fixed) ? Fixed : null;
         var festivals = ChineseAlmanac.FestivalIds(day).OrderBy(k => Priorities.GetValueOrDefault(k, 50)).ToList();
         if (festivals.Any(f => Rules.GetValueOrDefault(f) == "off")) return null;
-        var chosen = festivals.Select(f => Rules.GetValueOrDefault(f)).FirstOrDefault(id => id != null && available.Contains(id));
+        var chosen = festivals.Select(f => Rules.GetValueOrDefault(f)).FirstOrDefault(id => id != null && ids.Contains(id));
         if (chosen != null) return chosen;
         var builtIn = festivals.Select(SkinLibrary.DefaultFor).FirstOrDefault(id => id != null);
         if (builtIn != null) return builtIn;
         if (ExtendSpring && day.Year > 1 && Enumerable.Range(1,2).Any(n => ChineseAlmanac.FestivalIds(day.AddDays(-n)).Contains("spring-festival"))) {
             var spring = Rules.GetValueOrDefault("spring-festival");
             if (spring == "off") return null;
-            return spring != null && available.Contains(spring) ? spring : SkinLibrary.DefaultFor("spring-festival");
+            return spring != null && ids.Contains(spring) ? spring : SkinLibrary.DefaultFor("spring-festival");
         }
-        return null;
+        return Mode == "fixed" && ids.Contains(Fixed) ? Fixed : null;
     }
 }
 
 public sealed class SkinLibrary(OurStoryDbContext db, SiteClock clock) {
     public const int Capacity = 128 * 1024 * 1024;
+    private const string SharedKey = "appearance.shared";
     public static IReadOnlyList<SkinChoice> BuiltIns { get; } = Load();
     private static SkinChoice[] Load() {
         using var stream = typeof(SkinLibrary).Assembly.GetManifestResourceStream("OurStory.Web.Infrastructure.Skins.Festivals.json");
@@ -51,6 +55,14 @@ public sealed class SkinLibrary(OurStoryDbContext db, SiteClock clock) {
     public static string? DefaultFor(string festival) =>
         BuiltIns.FirstOrDefault(c => c.Design.SuggestedFestivals?.Contains(festival) == true)?.Id;
     private static string Key(int viewer) => $"appearance.{viewer}";
+    private static SkinPreferences? Decode(string? saved, string scope) {
+        if (saved == null) return null;
+        try {
+            if (JsonSerializer.Deserialize<SkinPreferences>(saved) is { Fixed: not null, Rules: not null, Priorities: not null } prefs)
+                return prefs with { Scope = scope };
+        } catch (JsonException) { }
+        return null;
+    }
     private Task<int?> Relation(int viewer, CancellationToken ct) => db.Users
         .Where(u => u.Id == viewer && u.IsActive && u.CoupleRelationship!.IsActive).Select(u => u.CoupleRelationshipId)
         .SingleOrDefaultAsync(ct);
@@ -77,15 +89,18 @@ public sealed class SkinLibrary(OurStoryDbContext db, SiteClock clock) {
     }
 
     public async Task<SkinPreferences> Read(int viewer, CancellationToken ct) {
-        var key = Key(viewer);
-        var saved = await db.Settings.AsNoTracking().Where(x => x.Key == key).Select(x => x.Value).SingleOrDefaultAsync(ct);
-        if (saved != null) {
-            try {
-                if (JsonSerializer.Deserialize<SkinPreferences>(saved) is { Fixed: not null, Rules: not null, Priorities: not null } prefs)
-                    return prefs;
-            } catch (JsonException) { }
-        }
-        return new();
+        var personal = Key(viewer);
+        var values = await db.Settings.AsNoTracking()
+            .Where(x => x.Key == personal || x.Key == SharedKey)
+            .ToDictionaryAsync(x => x.Key, x => x.Value, ct);
+        return Decode(values.GetValueOrDefault(personal), "self")
+            ?? Decode(values.GetValueOrDefault(SharedKey), "all")
+            ?? new();
+    }
+
+    public async Task<SkinPreferences> ReadShared(CancellationToken ct) {
+        var saved = await db.Settings.AsNoTracking().Where(x => x.Key == SharedKey).Select(x => x.Value).SingleOrDefaultAsync(ct);
+        return Decode(saved, "all") ?? new();
     }
 
     public async Task Save(int viewer, SkinPreferences prefs, CancellationToken ct) {
@@ -93,18 +108,56 @@ public sealed class SkinLibrary(OurStoryDbContext db, SiteClock clock) {
         var choices = await Choices(viewer,ct);
         bool Known(string id) => choices.Any(c => c.Id == id);
         if ((await Read(viewer,ct)).Version != prefs.Version)
-            throw new InvalidDataException("另一台设备已修改装扮，请刷新后重试。");
-        if (prefs.Mode is not ("off" or "fixed" or "auto") || prefs.Level is not ("color" or "pins" or "full") ||
+            throw new InvalidDataException("装扮已被修改，请刷新后重试。");
+        if (prefs.Scope is not ("all" or "self") || prefs.Mode is not ("off" or "fixed" or "auto") || prefs.Level is not ("color" or "pins" or "full") ||
             !Known(prefs.Fixed) || prefs.Rules.Any(x => !ChineseAlmanac.FestivalNames.ContainsKey(x.Key) || x.Value != "off" && !Known(x.Value)) ||
             prefs.Priorities.Any(x => !ChineseAlmanac.FestivalNames.ContainsKey(x.Key) || x.Value is < 1 or > 99))
             throw new InvalidDataException("请检查皮肤是否可用，节日顺序范围为 1 到 99。");
-        var entry = await db.Settings.FindAsync([Key(viewer)], ct);
-        if (entry == null) {
-            entry = new SettingEntry { Key = Key(viewer) };
-            db.Settings.Add(entry);
+        var now = DateTimeOffset.UtcNow;
+        if (prefs.Scope == "all") {
+            var sharedEntry = await db.Settings.FindAsync([SharedKey], ct);
+            var nextVersion = Math.Max(Decode(sharedEntry?.Value, "all")?.Version ?? 0, prefs.Version) + 1;
+            if (sharedEntry == null) {
+                sharedEntry = new SettingEntry { Key = SharedKey };
+                db.Settings.Add(sharedEntry);
+            }
+            sharedEntry.Value = JsonSerializer.Serialize(prefs with { Scope = "all", Version = nextVersion });
+            sharedEntry.UpdatedAt = now;
+
+            var relation = await Relation(viewer, ct);
+            var memberKeys = relation is int relId
+                ? (await db.Users.AsNoTracking().Where(u => u.CoupleRelationshipId == relId).Select(u => u.Id).ToListAsync(ct))
+                    .Select(Key).Append(Key(viewer)).Distinct().ToList()
+                : [Key(viewer)];
+            var overrides = await db.Settings.Where(x => memberKeys.Contains(x.Key)).ToListAsync(ct);
+            if (overrides.Count > 0) db.Settings.RemoveRange(overrides);
+
+            var referenced = new HashSet<string>(StringComparer.Ordinal);
+            if (prefs.Mode == "fixed") referenced.Add(prefs.Fixed);
+            foreach (var val in prefs.Rules.Values)
+                if (val != "off") referenced.Add(val);
+            if (relation is int activeRel && referenced.Any(id => id.StartsWith($"p-{viewer}-", StringComparison.Ordinal))) {
+                var ownedPrivate = await db.Set<SkinEdition>()
+                    .Where(e => e.OwnerId == viewer && e.RelationshipId == activeRel && e.Current && e.Enabled && !e.Shared)
+                    .ToListAsync(ct);
+                foreach (var edition in ownedPrivate) {
+                    if (referenced.Contains($"p-{edition.OwnerId}-{edition.Key}")) {
+                        edition.Shared = true;
+                        edition.Revision++;
+                    }
+                }
+            }
+        } else {
+            var personalKey = Key(viewer);
+            var entry = await db.Settings.FindAsync([personalKey], ct);
+            var nextVersion = Math.Max(Decode(entry?.Value, "self")?.Version ?? 0, prefs.Version) + 1;
+            if (entry == null) {
+                entry = new SettingEntry { Key = personalKey };
+                db.Settings.Add(entry);
+            }
+            entry.Value = JsonSerializer.Serialize(prefs with { Scope = "self", Version = nextVersion });
+            entry.UpdatedAt = now;
         }
-        entry.Value = JsonSerializer.Serialize(prefs with { Version = prefs.Version + 1 });
-        entry.UpdatedAt = DateTimeOffset.UtcNow;
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
     }
@@ -117,6 +170,13 @@ public sealed class SkinLibrary(OurStoryDbContext db, SiteClock clock) {
         string? id = preview ?? prefs.Resolve(day,choices.Select(c => c.Id));
         return SkinState.Create(viewer, clock, day, choices.FirstOrDefault(c => c.Id == id),
             preview != null && level is "full" or "pins" or "color" ? level : prefs.Level);
+    }
+
+    public async Task<SkinState> GuestState(CancellationToken ct) {
+        var prefs = await ReadShared(ct);
+        var day = clock.Today;
+        string? id = prefs.Resolve(day, BuiltIns.Select(c => c.Id));
+        return SkinState.Create(0, clock, day, BuiltIns.FirstOrDefault(c => c.Id == id), prefs.Level);
     }
 
     public async Task<List<SkinEdition>> Owned(int viewer, CancellationToken ct) {

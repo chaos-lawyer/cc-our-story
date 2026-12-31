@@ -28,6 +28,7 @@
 		<EntityFrameworkVersion>10.0.12</EntityFrameworkVersion>
 		<SQLitePCLRawVersion>3.0.5</SQLitePCLRawVersion>
 		<MarkdigVersion>1.4.0</MarkdigVersion>
+		<BouncyCastleVersion>2.7.0</BouncyCastleVersion>
 		<MailKitVersion>4.18.1</MailKitVersion>
 		<PkcsVersion>10.0.16</PkcsVersion>
 		<XunitVersion>2.9.3</XunitVersion>

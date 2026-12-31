@@ -1,19 +1,22 @@
 // 仅使用 run.sh 的临时站点和伪凭证。对所有天气接口请求均在浏览器内响应。
 const { assert, engine, errors, open, fit, submit } = require('./story-fixture.cjs');
+const { generateKeyPairSync } = require('node:crypto');
 const editor = '/admin/moments/edit';
 const account = '/admin/account#weather';
 const saveChoices = '#weather button[type=submit]';
 const toggleWeather = '[data-weather-switch] button[type=submit]';
 const settings = '/admin/settings#weather';
 const credentials = '[data-weather-credentials]';
+const fields = ['apiHost', 'developerId', 'projectId', 'keyId', 'privateKey'];
+const attributions = ['https://developer.qweather.com/attribution.html', '天气来源 <b>模拟</b>'];
 
 async function checkCredentials(page, source) {
   assert.equal(await page.getAttribute('#weather', 'data-credential-source'), source);
-  assert.match(await page.innerText('#weather'), /已配置应用凭证/);
-  const forbidden = /mobiletest|not-a-key|fakeCaiyunKey|fakeCaiyunSecret|invalidCaiyun/;
+  assert.match(await page.innerText('#weather'), /已配置 JWT 凭证/);
+  const forbidden = /mobiletest|QDEMO12345|fakeweather|QTEST12345|fakeProject|fakeKey|-----BEGIN (PRIVATE|PUBLIC) KEY-----|MC4CAQAwBQYDK2Vw/;
   assert.ok(!forbidden.test(await page.content()), '页面不能包含部署凭证、后台凭证或失败时的输入');
   assert.ok(!forbidden.test(decodeURIComponent(page.url())), '凭证不能出现在 URL 中');
-  for (const name of ['appKey', 'appSecret']) {
+  for (const name of fields) {
     assert.equal(await page.inputValue(credentials + ' [name=' + name + ']'), '');
   }
 }
@@ -23,13 +26,14 @@ async function expandCredentials(page) {
   if (!(await details.evaluate(el => el.open))) await details.locator('summary').first().click();
 }
 
-async function saveCredentials(page, key, secret) {
+async function saveCredentials(page, overrides = {}) {
   await expandCredentials(page);
   const form = page.locator(credentials);
-  await form.locator('[name=appKey]').fill(key);
-  await form.locator('[name=appSecret]').fill(secret);
-  // 无效的 Key 也交给服务端验证，不依赖浏览器的格式限制。
-  if (key.includes('/')) await form.evaluate(el => { el.noValidate = true; });
+  const values = {
+    apiHost: 'fakeweather.xy.qweatherapi.com', developerId: 'QTEST12345', projectId: 'fakeProject', keyId: 'fakeKey',
+    privateKey: generateKeyPairSync('ed25519').privateKey.export({ type: 'pkcs8', format: 'pem' }), ...overrides
+  };
+  for (const name of fields) await form.locator('[name=' + name + ']').fill(values[name]);
   await submit(page, credentials + ' button[value=save]');
 }
 
@@ -38,13 +42,18 @@ async function credentialFlow(girl, boy) {
   await checkCredentials(girl, 'deployment');
   await expandCredentials(girl);
   await fit(girl, 'weather-credentials');
-  await saveCredentials(girl, 'invalidCaiyun/key', 'fakeCaiyunSecretInvalid');
+  await saveCredentials(girl, { apiHost: 'fakeweather.qweatherapi.com.invalid' });
+  assert.match(await girl.innerText('.weather-feedback'), /原配置未更改/);
   await checkCredentials(girl, 'deployment');
-  await saveCredentials(girl, 'fakeCaiyunKeyFirst', 'fakeCaiyunSecretFirst');
+  await saveCredentials(girl, { privateKey: generateKeyPairSync('ed25519').publicKey.export({ type: 'spki', format: 'pem' }) });
+  assert.match(await girl.innerText('.weather-feedback'), /原配置未更改/);
+  await checkCredentials(girl, 'deployment');
+  await saveCredentials(girl);
   await checkCredentials(girl, 'admin');
   await boy.goto(settings);
   await checkCredentials(boy, 'admin');
-  await saveCredentials(boy, 'fakeCaiyunKeySecond', 'fakeCaiyunSecretSecond');
+  await saveCredentials(boy, { keyId: 'fakeKeyTwo' });
+  assert.match(await boy.innerText('.weather-feedback'), /已保存/);
   await checkCredentials(boy, 'admin');
   await girl.reload();
   await checkCredentials(girl, 'admin');
@@ -77,7 +86,7 @@ async function run() {
           { viewer: data.viewer, effect, strength: 3, validFor: 300 } :
           { viewer: data.viewer, today: data.day, city: data.city || '太原', label: '雪', description: '小雪',
             celsius: -1.5, time: '17:58', validFor: 300 };
-        await route.fulfill({ json }).catch(() => {});
+        await route.fulfill({ json: { ...json, attributions } }).catch(() => {});
       });
     }
     assert.ok([401, 403, 404].includes((await guest.request.post('/api/weather', { data: {} })).status()));
@@ -113,7 +122,9 @@ async function run() {
     assert.equal(queries.length, 0);
     await girl.goto(editor);
     await girl.waitForSelector('[data-weather-use]');
-    assert.match(await girl.innerText('[data-weather-result]'), /太原.*小雪.*-1.5°C.*记为雪.*彩云天气/);
+    assert.match(await girl.innerText('[data-weather-result]'), /太原.*小雪.*-1.5°C.*记为雪.*和风天气/);
+    assert.ok((await girl.innerText('[data-weather-result]')).endsWith(attributions.join(' · ')));
+    assert.equal(await girl.locator('[data-weather-result] b').count(), 0);
     assert.equal(await girl.inputValue('#Input_Weather'), '');
     await girl.click('[data-weather-diary] summary');
     await girl.selectOption('[data-weather-city]', '上海');
@@ -169,6 +180,8 @@ async function run() {
     assert.equal(queries.filter(q => q.purpose === 'home').length, 0);
     await girl.emulateMedia({ reducedMotion: 'no-preference' });
     await girl.waitForSelector('html[data-weather-active=rain]');
+    assert.equal(await girl.innerText('[data-weather-source]'), '数据来自和风天气 · ' + attributions.join(' · '));
+    assert.equal(await girl.locator('[data-weather-source] b').count(), 0);
     await fit(girl, 'weather-rain');
     await girl.evaluate(() => { document.documentElement.dataset.reduceMotion = 'true'; });
     await girl.waitForSelector('html[data-weather-active]', { state: 'detached' });

@@ -34,9 +34,15 @@ run_case() {
     echo "Running $suite ($size)"
     (
         cd "$web"
-        local test_key= test_secret=
-        if [[ "$suite" == weather ]]; then test_key=mobiletest; test_secret=not-a-key; fi
-        exec env -i OURSTORY_CAIYUN_APP_KEY="$test_key" OURSTORY_CAIYUN_APP_SECRET="$test_secret" HOME="$HOME" PATH="$PATH" ASPNETCORE_URLS=http://127.0.0.1:0 \
+        local server_env=(HOME="$HOME" PATH="$PATH" ASPNETCORE_URLS=http://127.0.0.1:0)
+        if [[ "$suite" == weather ]]; then
+            local key_file="$run_dir/$suite/private.pem"
+            node -e 'const key = require("node:crypto").generateKeyPairSync("ed25519").privateKey;
+                require("node:fs").writeFileSync(process.argv[1], key.export({type:"pkcs8", format:"pem"}), {mode:0o600, flag:"wx"})' "$key_file"
+            server_env+=(OURSTORY_QWEATHER_API_HOST=mobiletest.xy.qweatherapi.com OURSTORY_QWEATHER_DEVELOPER_ID=QDEMO12345
+                OURSTORY_QWEATHER_PROJECT_ID=mobiletest OURSTORY_QWEATHER_KEY_ID=mobiletestkey OURSTORY_QWEATHER_PRIVATE_KEY_FILE="$key_file")
+        fi
+        exec env -i "${server_env[@]}" \
             OURSTORY_DATA_DIR="$OURSTORY_TEST_DATA" OURSTORY_BACKUP_DIR="$OURSTORY_TEST_DATA/backups" \
             Mobile__Navigation="$enabled" Mobile__Editor="$enabled" Mobile__Picker="$enabled" \
             OURSTORY_SYNOLOGY_URL=http://127.0.0.1:19999 dotnet bin/Release/net10.0/OurStory.Web.dll

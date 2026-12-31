@@ -1,6 +1,6 @@
 @inject WeatherPreferences Preferences
 @inject AssetVersionProvider Assets
-@inject CaiyunWeather Service
+@inject QWeatherService Service
 @if (User.UserId() is int viewer && Service.Configured
      && await Preferences.ReadAsync(viewer, Context.RequestAborted) is { Effects: true, Point: not null }
      && (await Preferences.ServiceAsync(viewer, Context.RequestAborted)).Enabled) {
@@ -8,7 +8,7 @@
     <div class="weather-layer" data-weather-home hidden>
         @Html.AntiForgeryToken()
         <canvas aria-hidden="true"></canvas>
-        <small>数据来自彩云天气</small>
+        <small data-weather-source></small>
     </div>
     <script src="@Assets.Url("assets/weather.js")" defer></script>
 }

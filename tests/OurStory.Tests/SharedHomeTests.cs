@@ -14,6 +14,19 @@ using Xunit;
 namespace OurStory.Tests;
 
 public sealed class SharedHomeTests {
+    [Theory]
+    [InlineData(0, "今天", "/calendar", "看今天")]
+    [InlineData(1, "明天", "/calendar?year=2027&month=1#day-1", "看明天")]
+    [InlineData(2, "1 月 2 日", "/calendar?year=2027&month=1#day-2", "看日历")]
+    [InlineData(-1, "12 月 30 日", "/calendar?year=2026&month=12#day-30", "看日历")]
+    public void HomeReminderFollowsSiteDateAcrossNewYear(int offset, string title, string url, string linkText) {
+        var today = new DateOnly(2026, 12, 31);
+        var heading = Web.Pages.IndexModel.ReminderHeading.ForDate(today.AddDays(offset), today);
+        Assert.Equal(title, heading.Title);
+        Assert.Equal(url, heading.Url);
+        Assert.Equal(linkText, heading.LinkText);
+    }
+
     [Fact]
     public async Task UpgradePreservesDiaryCommentAndExistingStart() {
         await using var harness = SqliteHarness.Create(createSchema: false);

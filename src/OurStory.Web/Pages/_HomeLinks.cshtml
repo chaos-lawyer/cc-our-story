@@ -1,4 +1,5 @@
 @model IndexModel
+@using System.Text.Json
 @inject NavigationPreferences Preferences
 @{
     var navigation = await Preferences.ReadAsync(User.UserId()!.Value, Context.RequestAborted);
@@ -10,9 +11,10 @@
     const int limit = 2;
     void Reminder(IndexModel.Reminder item, int order, bool merged)
     {
+        var heading = JsonSerializer.Serialize(item.Heading);
         @if (item.Tasks is {} tasks)
         {
-            <details class="home-agenda" data-order="@order">
+            <details class="home-agenda" data-order="@order" data-heading="@heading">
                 <summary>
                     @Icon(item.Icon)
                     <span><strong>@item.Title</strong><small>@item.Detail</small></span>
@@ -25,7 +27,7 @@
             </details>
             return;
         }
-        <a href="@item.Url" data-order="@order" hidden="@merged">
+        <a href="@item.Url" data-order="@order" data-heading="@heading" hidden="@merged">
             @Icon(item.Icon)
             <span><strong>@item.Title</strong><small>@item.Detail</small></span>
             @Icon("chevron-right")
@@ -42,8 +44,11 @@
     }
     @if (reminders.Length > 0)
     {
-        <section class="home-actions" aria-label="今天" data-limit="@limit" hidden="@(shown.Length == 0)">
-            <h2>今天<a href="/calendar" class="home-today-link">看今天 @Icon("calendar-days")</a></h2>
+        var first = shown.FirstOrDefault().item?.Heading ?? IndexModel.ReminderHeading.Today;
+        var heading = shown.All(r => r.item.Heading == first) ? first : IndexModel.ReminderHeading.Mixed;
+        <section class="home-actions" aria-label="@heading.Title" data-limit="@limit" hidden="@(shown.Length == 0)"
+                 data-mixed="@JsonSerializer.Serialize(IndexModel.ReminderHeading.Mixed)">
+            <h2><span>@heading.Title</span><a href="@heading.Url" class="home-today-link"><span>@heading.LinkText</span> @Icon("calendar-days")</a></h2>
             <div class="home-now">
                 @foreach (var entry in shown.Take(limit).Concat(reminders.Where(r => r.merged)))
                 {
@@ -62,7 +67,7 @@
         </section>
     }
     <nav class="home-pins" aria-label="我的常用入口" hidden="@(pins.Length == 0)"
-         data-status="@System.Text.Json.JsonSerializer.Serialize(Model.PinStatus)">
+         data-status="@JsonSerializer.Serialize(Model.PinStatus)">
         @foreach (var place in pins)
         {
             <a href="@place.Url">

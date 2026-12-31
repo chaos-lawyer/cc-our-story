@@ -22,6 +22,7 @@
 **/*.log
 **/*.pfx
 **/*.pem
+**/*.key
 **/key-*.xml
 
 # 私有字库仅限本地使用
@@ -29,3 +30,4 @@ src/OurStory.Web/Fonts/*.woff2
 **/*.ccskin.zip
 **/*.ccstickers.zip
 **/caiyun.credentials*
+**/qweather.credentials*

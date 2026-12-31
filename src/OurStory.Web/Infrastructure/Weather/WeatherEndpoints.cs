@@ -11,10 +11,11 @@ namespace OurStory.Web.Infrastructure;
 public static class WeatherEndpoints {
     public static void AddStoryWeather(this IServiceCollection services, IConfiguration config) {
         services.AddScoped<WeatherPreferences>();
-        // 该接口的 URI 包含坐标和 App Key。独立 HTTP 传输，不记录请求管线、不传递追踪头。
+        // 该接口的 URI 包含坐标和专属域名。独立 HTTP 传输，不记录请求管线、不传递追踪头。
         services.AddSingleton<WeatherCredentialStore>();
-        services.AddSingleton(sp => new CaiyunWeather(config, new SocketsHttpHandler {
+        services.AddSingleton(sp => new QWeatherService(config, new SocketsHttpHandler {
             AllowAutoRedirect = false, UseCookies = false, ActivityHeadersPropagator = null,
+            AutomaticDecompression = System.Net.DecompressionMethods.GZip,
             PooledConnectionLifetime = TimeSpan.FromMinutes(10)
         }, TimeProvider.System, sp.GetRequiredService<WeatherCredentialStore>()));
     }
@@ -28,7 +29,7 @@ public static class WeatherEndpoints {
         decimal? Longitude, decimal? Latitude, string? Region);
 
     private static async Task<IResult> ReadAsync(HttpContext context, WeatherPreferences preferences,
-        IAntiforgery protection, SiteClock clock, CaiyunWeather weather, CancellationToken ct) {
+        IAntiforgery protection, SiteClock clock, QWeatherService weather, CancellationToken ct) {
         context.Response.Headers.CacheControl = "private, no-store";
         if (context.User.Role() is not (UserRole.Boy or UserRole.Girl) || context.User.UserId() is not int user || user <= 0)
             return Results.Unauthorized();
@@ -66,15 +67,15 @@ public static class WeatherEndpoints {
         // 某一页取消等待不应中断同一账号其他页面正在复用的查询。
         var reading = await weather.LookupAsync(user, point.Value, today, oneTime: temporary).WaitAsync(ct);
         if (reading == null || today != clock.Today) return Results.NoContent();
-        var expires = reading.Obtained + CaiyunWeather.Lifetime;
+        var expires = reading.Obtained + QWeatherService.Lifetime;
         var validFor = (int)((expires < midnight ? expires : midnight) - DateTimeOffset.UtcNow).TotalSeconds;
         if (validFor <= 0) return Results.NoContent();
         if (query.Purpose == "home") return Results.Json(new {
-            viewer = user, validFor, reading.Sky.Effect, reading.Sky.Strength
+            viewer = user, validFor, reading.Sky.Effect, reading.Sky.Strength, reading.Attributions
         });
         return Results.Json(new {
             viewer = user, today, city, validFor, reading.Sky.Label, reading.Sky.Description,
-            reading.Celsius, time = clock.ToLocal(reading.Obtained).ToString("HH:mm", CultureInfo.InvariantCulture)
+            reading.Celsius, reading.Attributions, time = clock.ToLocal(reading.Obtained).ToString("HH:mm", CultureInfo.InvariantCulture)
         });
     }
 }

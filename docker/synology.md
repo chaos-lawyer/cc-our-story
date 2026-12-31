@@ -17,8 +17,7 @@ HTTP_PORT=8080
 
 - 填写容器能访问、证书受信任且域名匹配的 **DSM 根地址**。不要添加 Photos 路径、分享链接、账号或密码。建议让容器将该域名解析到 NAS 的内网地址。
 - 日记站点使用另一个域名，例如 `story.example.com`。保留回环监听，通过同一台 NAS 的 HTTPS 反向代理访问。若 8080 已占用，可更改 `HTTP_PORT`，并同步调整下文的目标端口。
-
-- 可选的彩云天气默认关闭。在「后台 → 站点设置 → 天气服务」填写 App Key 和 App Secret、保存并测试连接。开启后由两人各自在「账号设置 → 天气与动效」选择城市和功能。也支持部署环境变量和只读密钥文件，详见[天气配置](https://github.com/chaos-lawyer/cc-our-story/blob/main/docker/weather.md)。
+- 和风天气默认关闭。启用前请校准 NAS 时间，在「后台 → 站点设置 → 天气服务」填写 API Host、开发者 ID、项目 ID、凭据 ID 和 Ed25519 私钥，保存后测试连接。也可通过环境变量和只读文件部署。原彩云凭证无法复用，详见[和风天气 JWT 配置与迁移](https://github.com/chaos-lawyer/cc-our-story/blob/main/docker/weather.md)。
 
 ## 2. 启动并保存初始口令
 
